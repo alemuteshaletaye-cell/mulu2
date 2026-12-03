@@ -1,0 +1,257 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --fgbc-blue: #0066B3;
+  --fgbc-dark: #003B6F;
+  --fgbc-deep: #002347;
+  --fgbc-crimson: #D84374;
+}
+
+@layer base {
+  body {
+    font-family: 'Noto Sans Ethiopic', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+/* ================= GLASSMORPHISM & ATMOSPHERIC SURFACES ================= */
+.glass-stage {
+  position: relative;
+  background:
+    radial-gradient(640px circle at 12% 8%, rgba(0, 102, 179, 0.14), transparent 62%),
+    radial-gradient(520px circle at 88% 18%, rgba(216, 67, 116, 0.11), transparent 58%),
+    radial-gradient(600px circle at 50% 96%, rgba(0, 59, 111, 0.08), transparent 64%);
+}
+
+.dark .glass-stage {
+  background:
+    radial-gradient(680px circle at 12% 8%, rgba(0, 102, 179, 0.28), transparent 60%),
+    radial-gradient(520px circle at 88% 18%, rgba(216, 67, 116, 0.19), transparent 58%),
+    radial-gradient(600px circle at 50% 96%, rgba(15, 23, 42, 0.7), transparent 64%);
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 12px 36px -14px rgba(0, 35, 71, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .glass-panel {
+  background: rgba(15, 23, 42, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 18px 44px -16px rgba(2, 6, 23, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-panel-rose {
+  background: linear-gradient(135deg, rgba(255, 241, 246, 0.84) 0%, rgba(255, 255, 255, 0.76) 100%);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(216, 67, 116, 0.24);
+  box-shadow:
+    0 12px 32px -14px rgba(216, 67, 116, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .glass-panel-rose {
+  background: linear-gradient(135deg, rgba(136, 19, 55, 0.32) 0%, rgba(15, 23, 42, 0.72) 100%);
+  border: 1px solid rgba(244, 114, 182, 0.22);
+  box-shadow:
+    0 16px 38px -16px rgba(2, 6, 23, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-subtile {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(203, 213, 225, 0.65);
+}
+
+.dark .glass-subtile {
+  background: rgba(30, 41, 59, 0.56);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.glass-hero-banner {
+  background: linear-gradient(135deg, rgba(0, 35, 71, 0.94) 0%, rgba(0, 59, 111, 0.9) 55%, rgba(0, 102, 179, 0.88) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* ================= EMBLEM & MICRO ANIMATIONS ================= */
+@keyframes logoScaleReveal {
+  0% { opacity: 0; transform: scale(0.72) translateY(16px); }
+  65% { opacity: 1; transform: scale(1.03) translateY(0); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ringExpand {
+  0% { transform: scale(0.8); opacity: 0.55; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
+@keyframes progressFill {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes doveHover {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-2.5px) rotate(-1.2deg); }
+}
+
+@keyframes holoShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes tickerSlide {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes ambientDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(18px, -14px, 0) scale(1.06); }
+}
+
+.splash-logo-wrap {
+  animation: logoScaleReveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-ring {
+  animation: ringExpand 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.splash-progress-bar {
+  transform-origin: left center;
+  animation: progressFill 1.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.svg-dove {
+  animation: doveHover 3.6s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.ambient-orb {
+  animation: ambientDrift 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.holo-id-card {
+  background: linear-gradient(135deg, #001D3D 0%, #003B6F 52%, #0066B3 100%);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.holo-id-card:hover {
+  transform: translateY(-2px);
+}
+
+.holo-id-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.14) 48%,
+    rgba(216, 67, 116, 0.16) 52%,
+    transparent 68%
+  );
+  background-size: 220% 100%;
+  animation: holoShimmer 6s linear infinite;
+  pointer-events: none;
+}
+
+.ticker-wrap {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ticker-track {
+  display: inline-flex;
+  animation: tickerSlide 34s linear infinite;
+}
+
+.ticker-wrap:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo-wrap,
+  .splash-ring,
+  .splash-progress-bar,
+  .svg-dove,
+  .ambient-orb,
+  .holo-id-card::after,
+  .ticker-track {
+    animation: none !important;
+  }
+}
+
+/* ================= PRINT MODES ================= */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  body.print-badge-mode #badge-printable-area,
+  body.print-badge-mode #badge-printable-area * {
+    visibility: visible;
+  }
+
+  body.print-badge-mode #badge-printable-area {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 360px;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  body.print-sheet-mode #printable-sheet-content,
+  body.print-sheet-mode #printable-sheet-content * {
+    visibility: visible;
+  }
+
+  body.print-sheet-mode #printable-sheet-content {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 24px !important;
+    box-shadow: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

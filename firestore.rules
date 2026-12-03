@@ -1,0 +1,498 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ================= GLOBAL PRIMITIVES =================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHexKey(k) {
+      return k is string && k.size() == 64 && k.matches('^[a-f0-9]{64}$');
+    }
+
+    function isOfficeMemberId(id) {
+      return id is string && id.size() == 34 && id.matches('^m_[a-f0-9]{32}$');
+    }
+
+    function isActiveOfficeMember(memberId) {
+      return isOfficeMemberId(memberId) &&
+        exists(/databases/$(database)/documents/members/$(memberId)) &&
+        get(/databases/$(database)/documents/members/$(memberId)).data.active == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'alemuteshaletaye@gmail.com' ||
+        request.auth.token.email == 'teshaletayealemu@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isDeptId(d) {
+      return d is string && d in ['choir', 'youth', 'deacons', 'children'];
+    }
+
+    function isValidDeptStatusValue(v) {
+      return v is string && v in ['none', 'pending', 'approved'];
+    }
+
+    function isValidDeptStatusMap(m) {
+      return m is map &&
+        m.keys().hasAll(['choir', 'youth', 'deacons', 'children']) &&
+        m.keys().hasOnly(['choir', 'youth', 'deacons', 'children']) &&
+        isValidDeptStatusValue(m.choir) &&
+        isValidDeptStatusValue(m.youth) &&
+        isValidDeptStatusValue(m.deacons) &&
+        isValidDeptStatusValue(m.children);
+    }
+
+    function isValidAbsencesMap(m) {
+      return m is map &&
+        m.keys().hasAll(['choir', 'youth', 'deacons', 'children']) &&
+        m.keys().hasOnly(['choir', 'youth', 'deacons', 'children']) &&
+        m.choir is int && m.choir >= 0 && m.choir <= 500 &&
+        m.youth is int && m.youth >= 0 && m.youth <= 500 &&
+        m.deacons is int && m.deacons >= 0 && m.deacons <= 500 &&
+        m.children is int && m.children >= 0 && m.children <= 500;
+    }
+
+    function didNotSelfApprove(nextMap, prevMap) {
+      return (nextMap.choir != 'approved' || prevMap.choir == 'approved') &&
+        (nextMap.youth != 'approved' || prevMap.youth == 'approved') &&
+        (nextMap.deacons != 'approved' || prevMap.deacons == 'approved') &&
+        (nextMap.children != 'approved' || prevMap.children == 'approved');
+    }
+
+    // ================= VALIDATION BLUEPRINTS =================
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'deptId', 'displayName', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.role is string && data.role in ['pastor', 'finance', 'membership', 'leader'] &&
+        (!('deptId' in data) || (data.deptId is string && data.deptId.size() <= 40)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChurchConfig(data) {
+      return data.keys().hasAll(['pastorEmails', 'financeEmails', 'membershipEmails', 'updatedAt']) &&
+        data.keys().hasOnly(['pastorEmails', 'financeEmails', 'membershipEmails', 'updatedAt']) &&
+        data.pastorEmails is list && data.pastorEmails.size() <= 10 &&
+        (data.pastorEmails.size() == 0 || (data.pastorEmails[0] is string && data.pastorEmails[0].size() <= 200)) &&
+        data.financeEmails is list && data.financeEmails.size() <= 10 &&
+        (data.financeEmails.size() == 0 || (data.financeEmails[0] is string && data.financeEmails[0].size() <= 200)) &&
+        data.membershipEmails is list && data.membershipEmails.size() <= 10 &&
+        (data.membershipEmails.size() == 0 || (data.membershipEmails[0] is string && data.membershipEmails[0].size() <= 200)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChurchStats(data) {
+      return data.keys().hasAll(['memberCount', 'departmentCount', 'prayerCount', 'attendanceCount', 'verifiedReceiptsCount', 'updatedAt']) &&
+        data.keys().hasOnly(['memberCount', 'departmentCount', 'prayerCount', 'attendanceCount', 'verifiedReceiptsCount', 'updatedAt']) &&
+        data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 1000000 &&
+        data.departmentCount is int && data.departmentCount >= 0 && data.departmentCount <= 100 &&
+        data.prayerCount is int && data.prayerCount >= 0 && data.prayerCount <= 1000000 &&
+        data.attendanceCount is int && data.attendanceCount >= 0 && data.attendanceCount <= 1000000 &&
+        data.verifiedReceiptsCount is int && data.verifiedReceiptsCount >= 0 && data.verifiedReceiptsCount <= 1000000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberLogin(data) {
+      return data.keys().hasAll(['memberId', 'username', 'badgeCode', 'active', 'issuedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['memberId', 'username', 'badgeCode', 'active', 'issuedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.memberId) &&
+        data.username is string && data.username.size() >= 3 && data.username.size() <= 32 && data.username.matches('^[a-z0-9._\\-]{3,32}$') &&
+        data.badgeCode is string && data.badgeCode.size() <= 40 &&
+        data.active is bool &&
+        data.issuedByUid is string && data.issuedByUid.size() >= 1 && data.issuedByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberAuthIndex(data) {
+      return data.keys().hasAll(['memberId', 'username', 'loginKey', 'updatedAt']) &&
+        data.keys().hasOnly(['memberId', 'username', 'loginKey', 'updatedAt']) &&
+        isValidId(data.memberId) &&
+        data.username is string && data.username.size() >= 3 && data.username.size() <= 32 &&
+        isValidHexKey(data.loginKey) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPastorPost(data) {
+      return data.keys().hasAll(['title', 'verse', 'body', 'weeklyProgram', 'specialProgram', 'announcement', 'prayer', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'verse', 'body', 'weeklyProgram', 'specialProgram', 'announcement', 'prayer', 'updatedBy', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.verse is string && data.verse.size() >= 2 && data.verse.size() <= 240 &&
+        data.body is string && data.body.size() >= 5 && data.body.size() <= 3000 &&
+        data.weeklyProgram is string && data.weeklyProgram.size() <= 600 &&
+        data.specialProgram is string && data.specialProgram.size() <= 600 &&
+        data.announcement is string && data.announcement.size() <= 800 &&
+        data.prayer is string && data.prayer.size() <= 800 &&
+        data.updatedBy is string && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['id', 'name', 'leader', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'leader', 'description', 'schedule', 'updatedAt']) &&
+        isDeptId(data.id) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.leader is string && data.leader.size() >= 2 && data.leader.size() <= 120 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+        (!('schedule' in data) || (data.schedule is string && data.schedule.size() <= 200)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDepartmentSecret(data) {
+      return data.keys().hasAll(['deptId', 'leaderEmail', 'accessCode', 'updatedAt']) &&
+        data.keys().hasOnly(['deptId', 'leaderEmail', 'accessCode', 'updatedAt']) &&
+        isDeptId(data.deptId) &&
+        data.leaderEmail is string && data.leaderEmail.size() >= 3 && data.leaderEmail.size() <= 200 &&
+        data.accessCode is string && data.accessCode.size() >= 3 && data.accessCode.size() <= 32 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDepartmentMessage(data) {
+      return data.keys().hasAll(['deptId', 'title', 'body', 'authorUid', 'authorName', 'createdAt']) &&
+        data.keys().hasOnly(['deptId', 'title', 'eventTime', 'body', 'authorUid', 'authorName', 'createdAt']) &&
+        isDeptId(data.deptId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        (!('eventTime' in data) || (data.eventTime is string && data.eventTime.size() <= 120)) &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 2000 &&
+        data.authorUid is string && data.authorUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['id', 'badgeCode', 'ownerUid', 'fullName', 'phone', 'address', 'registrationType', 'deptStatus', 'absences', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'badgeCode', 'ownerUid', 'fullName', 'phone', 'address', 'photoUrl', 'username', 'active', 'hasCredentials', 'registrationType', 'deptStatus', 'absences', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.badgeCode is string && data.badgeCode.size() <= 40 && data.badgeCode.matches('^FGBC-(BL|OFF)-[0-9]{4,6}$') &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+        data.address is string && data.address.size() >= 2 && data.address.size() <= 160 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 250000)) &&
+        (!('username' in data) || (data.username is string && data.username.size() >= 3 && data.username.size() <= 32 && data.username.matches('^[a-z0-9._\\-]{3,32}$'))) &&
+        (!('active' in data) || data.active is bool) &&
+        (!('hasCredentials' in data) || data.hasCredentials is bool) &&
+        data.registrationType is string && data.registrationType in ['Office (ጽህፈት ቤት)', 'Online', 'Offline (ጽህፈት ቤት)'] &&
+        isValidDeptStatusMap(data.deptStatus) &&
+        isValidAbsencesMap(data.absences) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDirectMessage(data) {
+      return data.keys().hasAll(['memberId', 'senderUid', 'senderName', 'text', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['memberId', 'senderUid', 'senderName', 'text', 'read', 'createdAt']) &&
+        isValidId(data.memberId) &&
+        data.senderUid is string && data.senderUid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() <= 120 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPrayer(data) {
+      return data.keys().hasAll(['authorUid', 'sender', 'isAnonymous', 'memberDepts', 'text', 'visibility', 'amenCount', 'prayed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['authorUid', 'sender', 'isAnonymous', 'memberDepts', 'text', 'visibility', 'amenCount', 'prayed', 'createdAt', 'updatedAt']) &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.sender is string && data.sender.size() >= 1 && data.sender.size() <= 120 &&
+        data.isAnonymous is bool &&
+        data.memberDepts is list && data.memberDepts.size() <= 4 &&
+        (data.memberDepts.size() == 0 || isDeptId(data.memberDepts[0])) &&
+        data.text is string && data.text.size() >= 3 && data.text.size() <= 1200 &&
+        data.visibility is string && data.visibility in ['public', 'pastor'] &&
+        data.amenCount is int && data.amenCount >= 1 && data.amenCount <= 100000 &&
+        data.prayed is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll(['ownerUid', 'memberId', 'memberName', 'phone', 'method', 'type', 'amount', 'ref', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'memberId', 'memberName', 'phone', 'method', 'type', 'amount', 'ref', 'status', 'createdAt', 'updatedAt']) &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isValidId(data.memberId) &&
+        data.memberName is string && data.memberName.size() >= 2 && data.memberName.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+        data.method is string && data.method in ['CBE Mobile', 'Telebirr', 'Bank Transfer'] &&
+        data.type is string && data.type in ['አስራት (Tithe)', 'መባ (Offering)', 'የህንፃ ግንባታ'] &&
+        data.amount is number && data.amount >= 10 && data.amount <= 100000000 &&
+        data.ref is string && data.ref.size() >= 4 && data.ref.size() <= 40 && data.ref.matches('^[A-Z0-9_\\-]{4,40}$') &&
+        data.status is string && data.status in ['pending', 'verified', 'flagged'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['deptId', 'eventName', 'eventDate', 'presentCount', 'absentCount', 'recordedByUid', 'createdAt']) &&
+        data.keys().hasOnly(['deptId', 'eventName', 'eventDate', 'presentCount', 'absentCount', 'recordedByUid', 'createdAt']) &&
+        isDeptId(data.deptId) &&
+        data.eventName is string && data.eventName.size() >= 2 && data.eventName.size() <= 160 &&
+        data.eventDate is string && data.eventDate.size() >= 8 && data.eventDate.size() <= 20 &&
+        data.presentCount is int && data.presentCount >= 0 && data.presentCount <= 10000 &&
+        data.absentCount is int && data.absentCount >= 0 && data.absentCount <= 10000 &&
+        data.recordedByUid is string && data.recordedByUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    // ================= COLLECTION RULES =================
+
+    // 1. Admins registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin() && isValidId(uid) && isValidAdminRole(incoming()) && incoming().uid == uid && incoming().createdAt == request.time;
+      allow update: if isBootstrappedAdmin() && isValidId(uid) && isValidAdminRole(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // 2. Church Config (Admin Emails — isolated to admins only)
+    match /church_config/{configId} {
+      allow get: if isValidId(configId) && isAdmin();
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(configId) && isValidChurchConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 3. Public Live Church Stats (Aggregated counts for Home Page live counters)
+    match /church_stats/{statId} {
+      allow get: if statId == 'public';
+      allow list: if false;
+      allow create, update: if isAdmin() && statId == 'public' && isValidChurchStats(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 4. Church Content (Pastor Daily Post & Public Church Press / Programs)
+    match /church_content/{docId} {
+      allow get: if docId == 'pastor_post';
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(docId) && isValidPastorPost(incoming()) && incoming().updatedBy == request.auth.uid && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 5. Office-Issued Member Login Lookup (Keyed by 256-bit PBKDF2 derived key — unguessable, never listable)
+    match /member_logins/{loginKey} {
+      allow get: if isValidHexKey(loginKey);
+      allow list: if false;
+      allow create: if isAdmin() && isValidHexKey(loginKey) && isValidMemberLogin(incoming()) &&
+        incoming().issuedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidHexKey(loginKey) && isValidMemberLogin(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidHexKey(loginKey);
+    }
+
+    // 6. Admin-Only Credential Rotation Index (Allows office clerks to revoke old PBKDF2 key on password reset)
+    match /member_auth_index/{memberId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(memberId) && isValidMemberAuthIndex(incoming()) &&
+        incoming().memberId == memberId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // 7. Departments (Public ministry catalog + protected messages subcollection)
+    match /departments/{deptId} {
+      allow get: if isDeptId(deptId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isDeptId(deptId) && isValidDepartment(incoming()) && incoming().id == deptId && incoming().updatedAt == request.time;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isDeptId(deptId) && isValidId(messageId) && (
+          isAdmin() ||
+          resource.data.deptId == deptId
+        );
+        allow list: if isAdmin() || (isDeptId(deptId) && resource.data.deptId == deptId);
+        allow create: if isAdmin() && isDeptId(deptId) && isValidId(messageId) && isValidDepartmentMessage(incoming()) &&
+          incoming().deptId == deptId &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/departments/$(deptId));
+        allow update: if isAdmin() && isDeptId(deptId) && isValidId(messageId) && isValidDepartmentMessage(incoming()) &&
+          incoming().deptId == existing().deptId &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isAdmin() && isDeptId(deptId) && isValidId(messageId);
+      }
+    }
+
+    // 8. Department Secrets (Access PINs & Leader Emails — strictly Admin or assigned leader email)
+    match /department_secrets/{deptId} {
+      allow get: if isVerifiedUser() && isDeptId(deptId) && (
+        isAdmin() || resource.data.leaderEmail == request.auth.token.email
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.leaderEmail == request.auth.token.email);
+      allow create, update: if isAdmin() && isDeptId(deptId) && isValidDepartmentSecret(incoming()) && incoming().deptId == deptId && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 9. Members (PII isolated: list strictly admin-only; get requires admin, owner, or 128-bit office capability ID)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (
+        isAdmin() ||
+        isOwner(memberId) ||
+        (isOfficeMemberId(memberId) && resource.data.active == true)
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(memberId) && isValidMember(incoming()) &&
+        incoming().id == memberId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId) && isValidMember(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().badgeCode == existing().badgeCode &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().registrationType == existing().registrationType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Church Office / Pastor / Leader actions
+          isAdmin() ||
+          // Tier 2: Office-authenticated Member (pending dept join request or photo update only; cannot self-approve)
+          ((isOwner(memberId) || (isOfficeMemberId(memberId) && existing().active == true)) &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'deptStatus', 'updatedAt']) &&
+           didNotSelfApprove(incoming().deptStatus, existing().deptStatus))
+        );
+      allow delete: if isAdmin() && isValidId(memberId);
+
+      // Direct Pastoral Messages subcollection (Master Gate verifies parent member)
+      match /direct_messages/{msgId} {
+        allow get: if isValidId(memberId) && isValidId(msgId) && (
+          isAdmin() ||
+          isOwner(memberId) ||
+          isActiveOfficeMember(memberId)
+        );
+        allow list: if isAdmin() ||
+          (isSignedIn() && resource.data.memberId == request.auth.uid) ||
+          (isActiveOfficeMember(memberId) && resource.data.memberId == memberId);
+        allow create: if isAdmin() && isValidId(memberId) && isValidId(msgId) && isValidDirectMessage(incoming()) &&
+          incoming().memberId == memberId &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().read == false &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/members/$(memberId));
+        allow update: if isValidId(memberId) && isValidId(msgId) && isValidDirectMessage(incoming()) &&
+          incoming().memberId == existing().memberId &&
+          incoming().senderUid == existing().senderUid &&
+          incoming().senderName == existing().senderName &&
+          incoming().text == existing().text &&
+          incoming().createdAt == existing().createdAt && (
+            isAdmin() ||
+            ((isOwner(memberId) || isActiveOfficeMember(memberId)) &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+             incoming().read == true)
+          );
+        allow delete: if isAdmin() && isValidId(memberId) && isValidId(msgId);
+      }
+    }
+
+    // 10. Prayers (Public Prayer Wall + Private Pastoral Requests)
+    match /prayers/{prayerId} {
+      allow get: if isValidId(prayerId) && (
+        isAdmin() || resource.data.visibility == 'public' || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || resource.data.visibility == 'public';
+      allow create: if isValidId(prayerId) && isValidPrayer(incoming()) &&
+        incoming().amenCount == 1 &&
+        incoming().prayed == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isVerifiedUser() && incoming().authorUid == request.auth.uid) ||
+          isActiveOfficeMember(incoming().authorUid)
+        );
+      allow update: if isValidId(prayerId) && isValidPrayer(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin marks prayer as prayed
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['prayed', 'updatedAt'])) ||
+          // Tier 2: Congregant joins public prayer (+1 amenCount only)
+          (existing().visibility == 'public' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['amenCount', 'updatedAt']) &&
+           incoming().amenCount == existing().amenCount + 1)
+        );
+      allow delete: if isAdmin() && isValidId(prayerId);
+    }
+
+    // 11. Tithe & Offering Receipts (Keyed by unique Transaction Reference)
+    match /receipts/{receiptId} {
+      allow get: if isValidId(receiptId) && (
+        isAdmin() ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        isActiveOfficeMember(resource.data.memberId)
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        (resource.data.ownerUid is string && resource.data.ownerUid >= 'm_' && resource.data.ownerUid < 'n' && request.query.limit <= 50);
+      allow create: if isValidId(receiptId) && isValidReceipt(incoming()) &&
+        receiptId == incoming().ref &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isVerifiedUser() && incoming().ownerUid == request.auth.uid) ||
+          (isActiveOfficeMember(incoming().memberId) && incoming().ownerUid == incoming().memberId)
+        );
+      allow update: if isVerifiedUser() && isValidId(receiptId) && isValidReceipt(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().memberId == existing().memberId &&
+        incoming().ref == existing().ref &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        // Terminal state locked once verified; only Bootstrapped Super Admin can override
+        ((existing().status != 'verified' && isAdmin()) || isBootstrappedAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 12. Attendance Records (Ministry event attendance logs)
+    match /attendance/{attendanceId} {
+      allow get: if isValidId(attendanceId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(attendanceId) && isValidAttendance(incoming()) &&
+        incoming().recordedByUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(attendanceId);
+    }
+  }
+}
