@@ -6,6 +6,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -18,7 +19,6 @@ import {
 import {
   ArrowLeft,
   BookOpen,
-  CheckCircle2,
   ClipboardList,
   Command,
   LogOut,
@@ -36,10 +36,18 @@ import {
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
 import {
   ALL_DEPT_IDS,
+  AmbianceTheme,
+  AssetCondition,
   AttendanceRecord,
+  BOLE_ZONES,
   BOOTSTRAPPED_ADMIN_EMAILS,
+  CareStatus,
+  ChurchAsset,
   ChurchConfig,
+  ChurchEvent,
+  ChurchExpense,
   ChurchStats,
+  DEFAULT_CHURCH_EVENTS,
   DEFAULT_CHURCH_STATS,
   DEFAULT_DEPARTMENTS,
   DEFAULT_DEPARTMENT_SECRETS,
@@ -50,20 +58,28 @@ import {
   DeptId,
   DirectMessage,
   EMPTY_DEPT_STATUS,
+  EventCategory,
+  ExpenseCategory,
   Member,
   MemberLoginDoc,
   MemberSession,
+  MinistryReport,
   PastorPost,
   PortalRoute,
   PrayerRequest,
+  SpiritualStage,
   TitheReceipt,
   ZERO_ABSENCES,
+  normalizeAbsences,
+  normalizeDeptStatus,
 } from './types';
 import {
   deriveMemberLoginKey,
   generateMemberDocId,
+  generateOfficePassword,
   isValidUsername,
   normalizeUsername,
+  suggestUsername,
 } from './utils/memberAuth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FgbcLogo } from './components/FgbcLogo';
@@ -81,6 +97,9 @@ import {
   MembershipAdminPortal,
 } from './components/MembershipAdminPortal';
 import { AllAdminPortal } from './components/AllAdminPortal';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
+import { SpatialBackdrop } from './components/spatial/SpatialBackdrop';
+import { SpatialToast } from './components/spatial/SpatialWidgets';
 
 const VALID_ROUTES: PortalRoute[] = [
   'member',
@@ -123,6 +142,38 @@ function AppContent() {
       return false;
     }
   });
+  const [ambiance, setAmbiance] = useState<AmbianceTheme>(() => {
+    try {
+      const saved = localStorage.getItem('bole-fgbc-ambiance') as AmbianceTheme | null;
+      return saved === 'evening' || saved === 'crisp' || saved === 'morning' ? saved : 'morning';
+    } catch {
+      return 'morning';
+    }
+  });
+  const [worshipVideoUrl, setWorshipVideoUrl] = useState<string>(() => {
+    try {
+      return localStorage.getItem('bole-fgbc-worship-video') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [roomBrightness, setRoomBrightness] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('bole-fgbc-brightness'));
+      return Number.isFinite(saved) && saved >= 5 && saved <= 100 ? saved : 78;
+    } catch {
+      return 78;
+    }
+  });
+  const [lightsOn, setLightsOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('bole-fgbc-lights') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [musicPlaying, setMusicPlaying] = useState<boolean>(false);
+  const parallaxRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [badgeMember, setBadgeMember] = useState<Member | null>(null);
@@ -137,6 +188,7 @@ function AppContent() {
   // 2. Office-Issued Username + Password -> Members ONLY (strictly in React memory)
   const [memberSession, setMemberSession] = useState<MemberSession | null>(null);
   const [signingInMember, setSigningInMember] = useState(false);
+  const [previewMemberId, setPreviewMemberId] = useState<string | null>(null);
 
   // Real Firestore Live State
   const [churchConfig, setChurchConfig] = useState<ChurchConfig>({
@@ -150,18 +202,26 @@ function AppContent() {
   const [departmentSecrets, setDepartmentSecrets] = useState<Record<DeptId, DepartmentSecret>>(
     DEFAULT_DEPARTMENT_SECRETS
   );
-  const [deptMessages, setDeptMessages] = useState<Record<DeptId, DepartmentMessage[]>>({
-    choir: [],
-    youth: [],
-    deacons: [],
-    children: [],
-  });
+  const [deptMessages, setDeptMessages] = useState<Record<DeptId, DepartmentMessage[]>>(() =>
+    ALL_DEPT_IDS.reduce(
+      (acc, id) => {
+        acc[id] = [];
+        return acc;
+      },
+      {} as Record<DeptId, DepartmentMessage[]>
+    )
+  );
   const [currentMember, setCurrentMember] = useState<Member | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [directMessages, setDirectMessages] = useState<DirectMessage[]>([]);
   const [prayers, setPrayers] = useState<PrayerRequest[]>([]);
   const [receipts, setReceipts] = useState<TitheReceipt[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [ministryReports, setMinistryReports] = useState<MinistryReport[]>([]);
+  const [churchEvents, setChurchEvents] = useState<ChurchEvent[]>(DEFAULT_CHURCH_EVENTS);
+  const [firestoreEventIds, setFirestoreEventIds] = useState<string[]>([]);
+  const [churchAssets, setChurchAssets] = useState<ChurchAsset[]>([]);
+  const [churchExpenses, setChurchExpenses] = useState<ChurchExpense[]>([]);
   const [blockedFraudCount, setBlockedFraudCount] = useState(0);
 
   const lastSyncedStatsRef = useRef<string>('');
@@ -186,6 +246,43 @@ function AppContent() {
       // ignore storage failure
     }
   }, [darkMode]);
+
+  // Persist Ambiance & Optional Worship Background Loop URL
+  useEffect(() => {
+    try {
+      localStorage.setItem('bole-fgbc-ambiance', ambiance);
+    } catch {
+      // ignore
+    }
+  }, [ambiance]);
+
+  useEffect(() => {
+    try {
+      if (worshipVideoUrl.trim()) {
+        localStorage.setItem('bole-fgbc-worship-video', worshipVideoUrl.trim());
+      } else {
+        localStorage.removeItem('bole-fgbc-worship-video');
+      }
+    } catch {
+      // ignore
+    }
+  }, [worshipVideoUrl]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bole-fgbc-brightness', String(roomBrightness));
+    } catch {
+      // ignore
+    }
+  }, [roomBrightness]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bole-fgbc-lights', lightsOn ? 'on' : 'off');
+    } catch {
+      // ignore
+    }
+  }, [lightsOn]);
 
   const isAuthenticated = Boolean(user || memberSession);
 
@@ -280,7 +377,7 @@ function AppContent() {
     user,
   ]);
 
-  // Seed default church content & 4 ministries on first Super Admin visit if fresh DB
+  // Seed default church content & all 10 ministries on first Super Admin visit
   useEffect(() => {
     if (!authReady || !user || !isBootstrappedAdmin) return;
     let cancelled = false;
@@ -311,6 +408,19 @@ function AppContent() {
           const dSnap = await getDoc(dRef);
           if (!cancelled && !dSnap.exists()) {
             await setDoc(dRef, { ...dept, updatedAt: serverTimestamp() });
+          } else if (!cancelled && dSnap.exists()) {
+            const existingDept = dSnap.data() as Partial<Department>;
+            if (!existingDept.category || !existingDept.englishName) {
+              await setDoc(
+                dRef,
+                {
+                  category: dept.category,
+                  englishName: dept.englishName || '',
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true }
+              );
+            }
           }
 
           const sRef = doc(db, 'department_secrets', dept.id);
@@ -364,14 +474,18 @@ function AppContent() {
       )
     );
 
-    // 3. Public Departments Catalog (4 fixed ministry docs via get — avoids unfiltered list queries)
+    // 3. Public Departments Catalog (10 fixed ministry docs via get — avoids unfiltered list queries)
     DEFAULT_DEPARTMENTS.forEach((baseDept) => {
       unsubs.push(
         onSnapshot(
           doc(db, 'departments', baseDept.id),
           (snap) => {
             if (snap.exists()) {
-              const updated = { ...(snap.data() as Department), id: baseDept.id };
+              const updated: Department = {
+                ...baseDept,
+                ...(snap.data() as Partial<Department>),
+                id: baseDept.id,
+              };
               setDepartments((prev) => prev.map((d) => (d.id === baseDept.id ? updated : d)));
             }
           },
@@ -379,6 +493,25 @@ function AppContent() {
         )
       );
     });
+
+    // 4. Public Upcoming Church Events & Special Programs
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'church_events'), where('rsvpCount', '>=', 0), limit(20)),
+        (snap) => {
+          const list: ChurchEvent[] = [];
+          snap.forEach((d) => list.push({ ...(d.data() as ChurchEvent), id: d.id }));
+          if (list.length > 0) {
+            setFirestoreEventIds(list.map((ev) => ev.id));
+            setChurchEvents(sortDescByCreatedAt(list));
+          } else {
+            setFirestoreEventIds([]);
+            setChurchEvents(DEFAULT_CHURCH_EVENTS);
+          }
+        },
+        (err) => console.warn('Church events read skipped:', err.message)
+      )
+    );
 
     return () => {
       unsubs.forEach((fn) => fn());
@@ -396,6 +529,9 @@ function AppContent() {
       setPrayers([]);
       setReceipts([]);
       setAttendanceRecords([]);
+      setMinistryReports([]);
+      setChurchAssets([]);
+      setChurchExpenses([]);
       return;
     }
 
@@ -550,6 +686,42 @@ function AppContent() {
           (err) => handleFirestoreError(err, OperationType.LIST, 'attendance')
         )
       );
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'ministry_reports'), orderBy('createdAt', 'desc')),
+          (snap) => {
+            const list: MinistryReport[] = [];
+            snap.forEach((d) => list.push({ ...(d.data() as MinistryReport), id: d.id }));
+            setMinistryReports(list);
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'ministry_reports')
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'church_assets'), orderBy('createdAt', 'desc')),
+          (snap) => {
+            const list: ChurchAsset[] = [];
+            snap.forEach((d) => list.push({ ...(d.data() as ChurchAsset), id: d.id }));
+            setChurchAssets(list);
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'church_assets')
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'church_expenses'), orderBy('createdAt', 'desc')),
+          (snap) => {
+            const list: ChurchExpense[] = [];
+            snap.forEach((d) => list.push({ ...(d.data() as ChurchExpense), id: d.id }));
+            setChurchExpenses(list);
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'church_expenses')
+        )
+      );
     }
 
     return () => {
@@ -561,12 +733,16 @@ function AppContent() {
   useEffect(() => {
     if (!isAnyAdmin || !user) return;
     const verifiedReceiptsCount = receipts.filter((r) => r.status === 'verified').length;
+    const smartphoneCount = members.filter((m) => m.hasSmartphone !== false).length;
+    const nonSmartphoneCount = members.filter((m) => m.hasSmartphone === false).length;
     const payload = {
       memberCount: members.length,
       departmentCount: departments.length,
       prayerCount: prayers.length,
       attendanceCount: attendanceRecords.length,
       verifiedReceiptsCount,
+      smartphoneCount,
+      nonSmartphoneCount,
     };
     const sig = JSON.stringify(payload);
     if (sig === lastSyncedStatsRef.current) return;
@@ -576,7 +752,38 @@ function AppContent() {
       ...payload,
       updatedAt: serverTimestamp(),
     }).catch((err) => console.warn('Stats sync skipped:', err));
-  }, [attendanceRecords.length, departments.length, isAnyAdmin, members.length, prayers.length, receipts, user]);
+  }, [
+    attendanceRecords.length,
+    departments.length,
+    isAnyAdmin,
+    members,
+    prayers.length,
+    receipts,
+    user,
+  ]);
+
+  // Also stream Direct Messages when an Admin previews a specific member in Member Portal
+  useEffect(() => {
+    if (!authReady || !isAnyAdmin || activeMemberId || !previewMemberId) return;
+    const unsub = onSnapshot(
+      query(
+        collection(db, 'members', previewMemberId, 'direct_messages'),
+        where('memberId', '==', previewMemberId)
+      ),
+      (snap) => {
+        const list: DirectMessage[] = [];
+        snap.forEach((d) => list.push({ ...(d.data() as DirectMessage), id: d.id }));
+        setDirectMessages(sortDescByCreatedAt(list));
+      },
+      (err) =>
+        handleFirestoreError(
+          err,
+          OperationType.LIST,
+          `members/${previewMemberId}/direct_messages`
+        )
+    );
+    return () => unsub();
+  }, [activeMemberId, authReady, isAnyAdmin, previewMemberId]);
 
   // Subscribe ONLY to department messages where the member is approved (or Admin)
   const approvedDeptKey = useMemo(() => {
@@ -681,6 +888,7 @@ function AppContent() {
   const handleSignOut = async () => {
     setMemberSession(null);
     setCurrentMember(null);
+    setPreviewMemberId(null);
     if (user) {
       await signOut(auth);
     }
@@ -689,18 +897,103 @@ function AppContent() {
     setRoute('member');
   };
 
+  const effectiveMember = useMemo(() => {
+    if (memberSession) return currentMember;
+    if (isAnyAdmin && previewMemberId) {
+      return members.find((m) => m.id === previewMemberId) || null;
+    }
+    return null;
+  }, [currentMember, isAnyAdmin, memberSession, members, previewMemberId]);
+
   // ================= FIRESTORE MUTATION HANDLERS =================
   const handleRequestJoinDept = async (deptId: DeptId) => {
-    if (!currentMember) return;
-    const nextStatus = { ...currentMember.deptStatus, [deptId]: 'pending' as const };
+    if (!effectiveMember) return;
+    const nextStatus = {
+      ...normalizeDeptStatus(effectiveMember.deptStatus),
+      [deptId]: 'pending' as const,
+    };
     try {
-      await updateDoc(doc(db, 'members', currentMember.id), {
+      await updateDoc(doc(db, 'members', effectiveMember.id), {
         deptStatus: nextStatus,
         updatedAt: serverTimestamp(),
       });
       showToast('የመቀላቀል ጥያቄዎ ለህብረቱ መሪ ተልኳል።');
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `members/${currentMember.id}`);
+      handleFirestoreError(err, OperationType.UPDATE, `members/${effectiveMember.id}`);
+    }
+  };
+
+  const handlePrayDailyTopic = async () => {
+    try {
+      await updateDoc(doc(db, 'church_content', 'pastor_post'), {
+        dailyPrayerCount: increment(1),
+        updatedAt: serverTimestamp(),
+      });
+      showToast('አሜን! የዕለቱን የጸሎት ርዕስ አብረው ስለጸለዩ እግዚአብሔር ይባርክዎ።');
+    } catch (err) {
+      if (err instanceof Error && err.message.toLowerCase().includes('no document to update')) {
+        setPastorPost((prev) => ({ ...prev, dailyPrayerCount: (prev.dailyPrayerCount || 0) + 1 }));
+        showToast('አሜን! የዕለቱን የጸሎት ርዕስ አብረው ስለጸለዩ እግዚአብሔር ይባርክዎ።');
+        return;
+      }
+      handleFirestoreError(err, OperationType.UPDATE, 'church_content/pastor_post');
+    }
+  };
+
+  const handleRsvpEvent = async (event: ChurchEvent) => {
+    if (firestoreEventIds.includes(event.id)) {
+      try {
+        await updateDoc(doc(db, 'church_events', event.id), {
+          rsvpCount: increment(1),
+          updatedAt: serverTimestamp(),
+        });
+        showToast(`ለ"${event.title}" መገኘትዎ ተመዝግቧል! እንኳን ደህና መጡ።`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `church_events/${event.id}`);
+      }
+      return;
+    }
+    setChurchEvents((prev) =>
+      prev.map((ev) => (ev.id === event.id ? { ...ev, rsvpCount: ev.rsvpCount + 1 } : ev))
+    );
+    showToast(`ለ"${event.title}" መገኘትዎ ተመዝግቧል!`);
+  };
+
+  const handleCreateEvent = async (payload: {
+    title: string;
+    category: EventCategory;
+    dateLabel: string;
+    location: string;
+    speaker?: string;
+  }) => {
+    if (!user) return;
+    try {
+      const eventData: Record<string, unknown> = {
+        title: payload.title.trim(),
+        category: payload.category,
+        dateLabel: payload.dateLabel.trim(),
+        location: payload.location.trim(),
+        rsvpCount: 0,
+        createdByUid: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (payload.speaker?.trim()) {
+        eventData.speaker = payload.speaker.trim();
+      }
+      await addDoc(collection(db, 'church_events'), eventData);
+      showToast(`አዲሱ ፕሮግራም "${payload.title}" ለምዕመናን ታትሟል!`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'church_events');
+    }
+  };
+
+  const handleDeleteEvent = async (eventId: string) => {
+    try {
+      await deleteDoc(doc(db, 'church_events', eventId));
+      showToast('ፕሮግራሙ ተሰርዟል።');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `church_events/${eventId}`);
     }
   };
 
@@ -709,14 +1002,14 @@ function AppContent() {
     amount: number;
     ref: string;
   }) => {
-    if (!currentMember) return;
+    if (!effectiveMember) return;
     const receiptPath = `receipts/${payload.ref}`;
     try {
       await setDoc(doc(db, 'receipts', payload.ref), {
-        ownerUid: currentMember.id,
-        memberId: currentMember.id,
-        memberName: currentMember.fullName,
-        phone: currentMember.phone,
+        ownerUid: effectiveMember.id,
+        memberId: effectiveMember.id,
+        memberName: effectiveMember.fullName,
+        phone: effectiveMember.phone,
         method: payload.ref.startsWith('FT') ? 'CBE Mobile' : 'Telebirr',
         type: payload.type,
         amount: payload.amount,
@@ -744,19 +1037,19 @@ function AppContent() {
     visibility: 'public' | 'pastor';
     isAnonymous: boolean;
   }) => {
-    const authorUid = currentMember?.id || user?.uid;
+    const authorUid = effectiveMember?.id || user?.uid;
     if (!authorUid) return;
     const memberDepts = ALL_DEPT_IDS.filter(
       (id) =>
-        currentMember?.deptStatus?.[id] === 'approved' ||
-        currentMember?.deptStatus?.[id] === 'pending'
+        effectiveMember?.deptStatus?.[id] === 'approved' ||
+        effectiveMember?.deptStatus?.[id] === 'pending'
     );
     try {
       await addDoc(collection(db, 'prayers'), {
         authorUid,
         sender: payload.isAnonymous
           ? 'ስሜ አይጠቀስ'
-          : currentMember?.fullName || user?.displayName || 'ምዕመን',
+          : effectiveMember?.fullName || user?.displayName || 'ምዕመን',
         isAnonymous: payload.isAnonymous,
         memberDepts,
         text: payload.text,
@@ -789,16 +1082,16 @@ function AppContent() {
   };
 
   const handleMarkDirectMessageRead = async (msgId: string) => {
-    if (!currentMember) return;
+    if (!effectiveMember) return;
     try {
-      await updateDoc(doc(db, 'members', currentMember.id, 'direct_messages', msgId), {
+      await updateDoc(doc(db, 'members', effectiveMember.id, 'direct_messages', msgId), {
         read: true,
       });
     } catch (err) {
       handleFirestoreError(
         err,
         OperationType.UPDATE,
-        `members/${currentMember.id}/direct_messages/${msgId}`
+        `members/${effectiveMember.id}/direct_messages/${msgId}`
       );
     }
   };
@@ -807,11 +1100,20 @@ function AppContent() {
     if (!user) return;
     try {
       await setDoc(doc(db, 'church_content', 'pastor_post'), {
-        ...post,
+        title: post.title,
+        verse: post.verse,
+        body: post.body,
+        bibleReading: post.bibleReading || '',
+        urgentAnnouncement: post.urgentAnnouncement || '',
+        dailyPrayerCount: Number(post.dailyPrayerCount ?? pastorPost.dailyPrayerCount ?? 0),
+        weeklyProgram: post.weeklyProgram,
+        specialProgram: post.specialProgram,
+        announcement: post.announcement,
+        prayer: post.prayer,
         updatedBy: user.uid,
         updatedAt: serverTimestamp(),
       });
-      showToast('የመጋቢው የዕለት መልዕክት፣ ፕረስ እና ፕሮግራሞች ለሁሉም ተሰራጭተዋል!');
+      showToast('የመጋቢው የዕለት መልዕክት፣ አስቸኳይ ማስታወቂያ እና የመጽሐፍ ቅዱስ ንባብ ተሰራጭተዋል!');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'church_content/pastor_post');
     }
@@ -831,6 +1133,8 @@ function AppContent() {
         {
           id: deptId,
           name: dept.name,
+          englishName: dept.englishName || '',
+          category: dept.category || 'fellowship',
           leader: leader.trim() || dept.leader,
           description: dept.description || '',
           schedule: dept.schedule || '',
@@ -880,6 +1184,67 @@ function AppContent() {
     }
   };
 
+  const handleUpdateMemberCare = async (
+    member: Member,
+    careStatus: CareStatus,
+    pastoralNotes: string
+  ) => {
+    try {
+      await updateDoc(doc(db, 'members', member.id), {
+        careStatus,
+        pastoralNotes: pastoralNotes.trim(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`የ${member.fullName} የእረኝነት ክትትል ሁኔታ ተዘምኗል።`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `members/${member.id}`);
+    }
+  };
+
+  const handleSubmitMinistryReport = async (payload: {
+    deptId: DeptId;
+    deptName: string;
+    leaderName: string;
+    title: string;
+    summary: string;
+    attendanceAvg: number;
+    needs: string;
+  }) => {
+    if (!user) return;
+    try {
+      await addDoc(collection(db, 'ministry_reports'), {
+        deptId: payload.deptId,
+        deptName: payload.deptName,
+        leaderName: payload.leaderName,
+        submittedByUid: user.uid,
+        title: payload.title,
+        summary: payload.summary,
+        attendanceAvg: Math.max(0, Math.floor(payload.attendanceAvg)),
+        needs: payload.needs.trim(),
+        acknowledged: false,
+        pastorNote: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`የ${payload.deptName} ሪፖርት ለዋና መጋቢው ተልኳል!`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'ministry_reports');
+    }
+  };
+
+  const handleAcknowledgeReport = async (report: MinistryReport, pastorNote: string) => {
+    try {
+      await updateDoc(doc(db, 'ministry_reports', report.id), {
+        acknowledged: true,
+        pastorNote: pastorNote.trim(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`የ"${report.title}" ሪፖርት በመጋቢው ታይቷል ተብሎ ምልክት ተደርጓል።`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `ministry_reports/${report.id}`);
+    }
+  };
+
   const handleDecideMemberJoin = async (
     member: Member,
     deptId: DeptId,
@@ -887,7 +1252,7 @@ function AppContent() {
   ) => {
     try {
       await updateDoc(doc(db, 'members', member.id), {
-        deptStatus: { ...member.deptStatus, [deptId]: decision },
+        deptStatus: { ...normalizeDeptStatus(member.deptStatus), [deptId]: decision },
         updatedAt: serverTimestamp(),
       });
       showToast(
@@ -935,9 +1300,10 @@ function AppContent() {
     if (!user) return;
     try {
       for (const m of absentMembers) {
+        const normalized = normalizeAbsences(m.absences);
         const nextAbsences = {
-          ...m.absences,
-          [deptId]: Number(m.absences?.[deptId] || 0) + 1,
+          ...normalized,
+          [deptId]: Number(normalized[deptId] || 0) + 1,
         };
         await updateDoc(doc(db, 'members', m.id), {
           absences: nextAbsences,
@@ -982,14 +1348,102 @@ function AppContent() {
     }
   };
 
-  // Office registers a new member AND creates PBKDF2-derived username/password credentials
+  const handleCreateExpense = async (payload: {
+    title: string;
+    category: ExpenseCategory;
+    amount: number;
+    beneficiary: string;
+    note: string;
+  }) => {
+    if (!user) return;
+    try {
+      await addDoc(collection(db, 'church_expenses'), {
+        title: payload.title,
+        category: payload.category,
+        amount: payload.amount,
+        beneficiary: payload.beneficiary,
+        note: payload.note.trim(),
+        status: 'pending_pastor',
+        requestedByUid: user.uid,
+        approvedByEmail: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast('የወጪ / የእርዳታ ጥያቄው ለመጋቢው ማረጋገጫ ተልኳል!');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'church_expenses');
+    }
+  };
+
+  const handleDecideExpense = async (
+    expense: ChurchExpense,
+    status: 'approved' | 'rejected'
+  ) => {
+    try {
+      await updateDoc(doc(db, 'church_expenses', expense.id), {
+        status,
+        approvedByEmail: user?.email || '',
+        updatedAt: serverTimestamp(),
+      });
+      showToast(
+        status === 'approved'
+          ? `የ"${expense.title}" ወጪ (${expense.amount.toLocaleString()} ብር) ጸድቋል!`
+          : `የ"${expense.title}" ወጪ ውድቅ ተደርጓል።`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `church_expenses/${expense.id}`);
+    }
+  };
+
+  const handleAddChurchAsset = async (payload: {
+    name: string;
+    category: string;
+    quantity: number;
+    condition: AssetCondition;
+    location: string;
+    serialOrTag: string;
+  }) => {
+    if (!user) return;
+    try {
+      await addDoc(collection(db, 'church_assets'), {
+        name: payload.name,
+        category: payload.category,
+        quantity: Math.max(1, Math.floor(payload.quantity)),
+        condition: payload.condition,
+        location: payload.location,
+        serialOrTag: payload.serialOrTag.trim(),
+        recordedByUid: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`ንብረቱ (${payload.name}) በጽህፈት ቤት መዝገብ ውስጥ ተመዝግቧል!`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'church_assets');
+    }
+  };
+
+  const handleDeleteChurchAsset = async (assetId: string) => {
+    try {
+      await deleteDoc(doc(db, 'church_assets', assetId));
+      showToast('ንብረቱ ከመዝገብ ተሰርዟል።');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `church_assets/${assetId}`);
+    }
+  };
+
+  // Office registers a new member (Smartphone w/ PBKDF2 credentials OR Non-Smartphone Zone/Care record)
   const handleRegisterOfficeMember = async (payload: {
     fullName: string;
     phone: string;
     address: string;
+    zone: string;
+    householdName: string;
+    hasSmartphone: boolean;
+    baptized: boolean;
+    spiritualStage: SpiritualStage;
     deptId: DeptId | '';
-    username: string;
-    password: string;
+    username?: string;
+    password?: string;
   }): Promise<IssuedCredentialSlip | null> => {
     if (!user) return null;
     const memberId = generateMemberDocId();
@@ -997,52 +1451,78 @@ function AppContent() {
     const deptStatus = { ...EMPTY_DEPT_STATUS };
     if (payload.deptId) deptStatus[payload.deptId] = 'approved';
 
-    try {
-      const loginKey = await deriveMemberLoginKey(payload.username, payload.password);
+    const hasDigitalAccount = Boolean(
+      payload.hasSmartphone && payload.username && payload.password
+    );
 
-      await setDoc(doc(db, 'members', memberId), {
+    let failedPath = `members/${memberId}`;
+    try {
+      const memberDoc: Record<string, unknown> = {
         id: memberId,
         badgeCode,
         ownerUid: user.uid,
         fullName: payload.fullName,
         phone: payload.phone,
         address: payload.address,
-        username: payload.username,
+        zone: payload.zone,
+        householdName: payload.householdName || '',
+        hasSmartphone: payload.hasSmartphone,
+        baptized: payload.baptized,
+        spiritualStage: payload.spiritualStage,
+        careStatus: 'none',
+        pastoralNotes: '',
         active: true,
-        hasCredentials: true,
-        registrationType: 'Office (ጽህፈት ቤት)',
+        hasCredentials: hasDigitalAccount,
+        registrationType: payload.hasSmartphone
+          ? 'Office (ጽህፈት ቤት)'
+          : 'Offline (ጽህፈት ቤት)',
         deptStatus,
         absences: { ...ZERO_ABSENCES },
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
-
-      await setDoc(doc(db, 'member_logins', loginKey), {
-        memberId,
-        username: payload.username,
-        badgeCode,
-        active: true,
-        issuedByUid: user.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      await setDoc(doc(db, 'member_auth_index', memberId), {
-        memberId,
-        username: payload.username,
-        loginKey,
-        updatedAt: serverTimestamp(),
-      });
-
-      showToast(`${payload.fullName} (@${payload.username}) ተመዝግበዋል!`);
-      return {
-        fullName: payload.fullName,
-        badgeCode,
-        username: payload.username,
-        password: payload.password,
       };
+
+      if (hasDigitalAccount && payload.username) {
+        memberDoc.username = payload.username;
+      }
+
+      await setDoc(doc(db, 'members', memberId), memberDoc);
+
+      if (hasDigitalAccount && payload.username && payload.password) {
+        const loginKey = await deriveMemberLoginKey(payload.username, payload.password);
+
+        failedPath = `member_logins/${loginKey}`;
+        await setDoc(doc(db, 'member_logins', loginKey), {
+          memberId,
+          username: payload.username,
+          badgeCode,
+          active: true,
+          issuedByUid: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        failedPath = `member_auth_index/${memberId}`;
+        await setDoc(doc(db, 'member_auth_index', memberId), {
+          memberId,
+          username: payload.username,
+          loginKey,
+          updatedAt: serverTimestamp(),
+        });
+
+        showToast(`${payload.fullName} (@${payload.username}) ተመዝግበዋል!`);
+        return {
+          fullName: payload.fullName,
+          badgeCode,
+          username: payload.username,
+          password: payload.password,
+        };
+      }
+
+      showToast(`${payload.fullName} ለቀጠና እና የእረኝነት ክትትል ተመዝግበዋል!`);
+      return null;
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, `members/${memberId}`);
+      handleFirestoreError(err, OperationType.CREATE, failedPath);
       return null;
     }
   };
@@ -1103,6 +1583,350 @@ function AppContent() {
     }
   };
 
+  const handleCreateDemoMember = async (): Promise<
+    (IssuedCredentialSlip & { memberId: string }) | null
+  > => {
+    if (!user) return null;
+    const suffix = String(Math.floor(1000 + Math.random() * 9000));
+    const fullName = `ዳዊት ተስፋዬ (ሙከራ ${suffix})`;
+    const username = suggestUsername('dawit tesfaye', suffix);
+    const password = generateOfficePassword(8);
+    const memberId = generateMemberDocId();
+    const badgeCode = `FGBC-OFF-${suffix}`;
+    const deptStatus = {
+      ...EMPTY_DEPT_STATUS,
+      youth: 'approved' as const,
+      bible_study: 'approved' as const,
+    };
+
+    let failedPath = `members/${memberId}`;
+    try {
+      const loginKey = await deriveMemberLoginKey(username, password);
+      await setDoc(doc(db, 'members', memberId), {
+        id: memberId,
+        badgeCode,
+        ownerUid: user.uid,
+        fullName,
+        phone: '0911223344',
+        address: 'ቦሌ መድኃኔዓለም',
+        zone: BOLE_ZONES[0],
+        householdName: 'የተስፋዬ ቤተሰብ',
+        hasSmartphone: true,
+        careStatus: 'none',
+        pastoralNotes: '',
+        username,
+        active: true,
+        hasCredentials: true,
+        registrationType: 'Office (ጽህፈት ቤት)',
+        deptStatus,
+        absences: { ...ZERO_ABSENCES },
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      failedPath = `member_logins/${loginKey}`;
+      await setDoc(doc(db, 'member_logins', loginKey), {
+        memberId,
+        username,
+        badgeCode,
+        active: true,
+        issuedByUid: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      failedPath = `member_auth_index/${memberId}`;
+      await setDoc(doc(db, 'member_auth_index', memberId), {
+        memberId,
+        username,
+        loginKey,
+        updatedAt: serverTimestamp(),
+      });
+
+      setPreviewMemberId(memberId);
+      showToast(`የሙከራ አባል (@${username}) በተሳካ ሁኔታ ተፈጥሯል!`);
+      return { memberId, fullName, badgeCode, username, password };
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, failedPath);
+      return null;
+    }
+  };
+
+  // 1-Click Starter Data Seeder (idempotent, deterministic IDs, creates bole.member / Bole@2026)
+  const handleSeedStarterData = async () => {
+    if (!user || !isAnyAdmin) return;
+    try {
+      // 1. Seed church_content/pastor_post if missing
+      const postRef = doc(db, 'church_content', 'pastor_post');
+      const postSnap = await getDoc(postRef);
+      if (!postSnap.exists()) {
+        await setDoc(postRef, {
+          ...DEFAULT_PASTOR_POST,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // 2. Seed upcoming church events
+      for (const ev of DEFAULT_CHURCH_EVENTS) {
+        const evRef = doc(db, 'church_events', ev.id);
+        const evSnap = await getDoc(evRef);
+        if (!evSnap.exists()) {
+          await setDoc(evRef, {
+            title: ev.title,
+            category: ev.category,
+            dateLabel: ev.dateLabel,
+            location: ev.location,
+            speaker: ev.speaker || '',
+            rsvpCount: ev.rsvpCount,
+            createdByUid: user.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
+      // 3. Seed 3 representative members (Smartphone, Servant, and Non-Smartphone Care member)
+      const m1Id = 'm_00000000000000000000000000000001';
+      const m1Ref = doc(db, 'members', m1Id);
+      if (!(await getDoc(m1Ref)).exists()) {
+        const loginKey = await deriveMemberLoginKey('bole.member', 'Bole@2026');
+        await setDoc(m1Ref, {
+          id: m1Id,
+          badgeCode: 'FGBC-OFF-2026',
+          ownerUid: user.uid,
+          fullName: 'ዳዊት ተስፋዬ',
+          phone: '0911223344',
+          address: 'ቦሌ መድኃኔዓለም',
+          zone: BOLE_ZONES[0],
+          householdName: 'የተስፋዬ ቤተሰብ',
+          hasSmartphone: true,
+          baptized: true,
+          spiritualStage: 'ደቀ መዝሙር',
+          careStatus: 'none',
+          pastoralNotes: '',
+          username: 'bole.member',
+          active: true,
+          hasCredentials: true,
+          registrationType: 'Office (ጽህፈት ቤት)',
+          deptStatus: { ...EMPTY_DEPT_STATUS, youth: 'approved', bible_study: 'approved' },
+          absences: { ...ZERO_ABSENCES },
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await setDoc(doc(db, 'member_logins', loginKey), {
+          memberId: m1Id,
+          username: 'bole.member',
+          badgeCode: 'FGBC-OFF-2026',
+          active: true,
+          issuedByUid: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await setDoc(doc(db, 'member_auth_index', m1Id), {
+          memberId: m1Id,
+          username: 'bole.member',
+          loginKey,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const m2Id = 'm_00000000000000000000000000000002';
+      const m2Ref = doc(db, 'members', m2Id);
+      if (!(await getDoc(m2Ref)).exists()) {
+        await setDoc(m2Ref, {
+          id: m2Id,
+          badgeCode: 'FGBC-OFF-2027',
+          ownerUid: user.uid,
+          fullName: 'ሳራ መኮንን',
+          phone: '0912457890',
+          address: 'ቦሌ ሚካኤል',
+          zone: BOLE_ZONES[1],
+          householdName: 'የመኮንን ቤተሰብ',
+          hasSmartphone: true,
+          baptized: true,
+          spiritualStage: 'አገልጋይ',
+          careStatus: 'none',
+          pastoralNotes: '',
+          active: true,
+          hasCredentials: false,
+          registrationType: 'Office (ጽህፈት ቤት)',
+          deptStatus: { ...EMPTY_DEPT_STATUS, worship_choir: 'approved', prayer: 'approved' },
+          absences: { ...ZERO_ABSENCES },
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const m3Id = 'm_00000000000000000000000000000003';
+      const m3Ref = doc(db, 'members', m3Id);
+      if (!(await getDoc(m3Ref)).exists()) {
+        await setDoc(m3Ref, {
+          id: m3Id,
+          badgeCode: 'FGBC-OFF-2028',
+          ownerUid: user.uid,
+          fullName: 'አቶ በቀለ ደምሴ',
+          phone: '0913784512',
+          address: 'ገርጂ ዩኒቲ አካባቢ',
+          zone: BOLE_ZONES[2],
+          householdName: 'የአቶ በቀለ ቤተሰብ',
+          hasSmartphone: false,
+          baptized: true,
+          spiritualStage: 'ደቀ መዝሙር',
+          careStatus: 'illness',
+          pastoralNotes: 'በቦሌ ቀጠና 3 በየሳምንቱ የእረኝነት እና የጸሎት ጉብኝት ክትትል የሚደረግላቸው',
+          active: true,
+          hasCredentials: false,
+          registrationType: 'Offline (ጽህፈት ቤት)',
+          deptStatus: { ...EMPTY_DEPT_STATUS, fathers: 'approved', prayer: 'pending' },
+          absences: { ...ZERO_ABSENCES },
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // 4. Seed 2 starter prayers
+      const p1Ref = doc(db, 'prayers', 'seed_prayer_1');
+      if (!(await getDoc(p1Ref)).exists()) {
+        await setDoc(p1Ref, {
+          authorUid: user.uid,
+          sender: 'ዳዊት ተስፋዬ',
+          isAnonymous: false,
+          memberDepts: ['youth'],
+          text: 'በቦሌ አጥቢያ ለሚደረገው የወጣቶች የወንጌል ስርጭትና የመንፈሳዊ መነቃቃት ፕሮግራም እግዚአብሔር ጸጋውን እንዲያበዛልን እንጸልይ።',
+          visibility: 'public',
+          amenCount: 1,
+          prayed: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const p2Ref = doc(db, 'prayers', 'seed_prayer_2');
+      if (!(await getDoc(p2Ref)).exists()) {
+        await setDoc(p2Ref, {
+          authorUid: user.uid,
+          sender: 'ሳራ መኮንን',
+          isAnonymous: false,
+          memberDepts: ['worship_choir'],
+          text: 'ለቤተክርስቲያናችን የታመሙ ቅዱሳን ፈውስ እና ለቤተሰቦቻችን ሰላም ከልብ እንጸልይ።',
+          visibility: 'public',
+          amenCount: 1,
+          prayed: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // 5. Seed 2 starter tithe receipts (create pending first, then verify first one per rules)
+      const r1Ref = doc(db, 'receipts', 'FT260410BL01');
+      if (!(await getDoc(r1Ref)).exists()) {
+        await setDoc(r1Ref, {
+          ownerUid: m1Id,
+          memberId: m1Id,
+          memberName: 'ዳዊት ተስፋዬ',
+          phone: '0911223344',
+          method: 'CBE Mobile',
+          type: 'አስራት (Tithe)',
+          amount: 4500,
+          ref: 'FT260410BL01',
+          status: 'pending',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await updateDoc(r1Ref, {
+          status: 'verified',
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const r2Ref = doc(db, 'receipts', 'TB260412BL02');
+      if (!(await getDoc(r2Ref)).exists()) {
+        await setDoc(r2Ref, {
+          ownerUid: m2Id,
+          memberId: m2Id,
+          memberName: 'ሳራ መኮንን',
+          phone: '0912457890',
+          method: 'Telebirr',
+          type: 'መባ (Offering)',
+          amount: 1200,
+          ref: 'TB260412BL02',
+          status: 'pending',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // 6. Seed 2 church assets
+      const a1Ref = doc(db, 'church_assets', 'seed_asset_1');
+      if (!(await getDoc(a1Ref)).exists()) {
+        await setDoc(a1Ref, {
+          name: 'ዋና አዳራሽ ድምጽ ማጉያ ሲስተም',
+          category: 'የድምጽ እና ሚዲያ መሳሪያዎች',
+          quantity: 4,
+          condition: 'ጥሩ (Good)',
+          location: 'ዋናው አዳራሽ',
+          serialOrTag: 'BL-AUD-01',
+          recordedByUid: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const a2Ref = doc(db, 'church_assets', 'seed_asset_2');
+      if (!(await getDoc(a2Ref)).exists()) {
+        await setDoc(a2Ref, {
+          name: 'የፕሮጀክተር እና LED ስክሪን',
+          category: 'የድምጽ እና ሚዲያ መሳሪያዎች',
+          quantity: 2,
+          condition: 'አዲስ (New)',
+          location: 'ሚዲያ ቡዝ',
+          serialOrTag: 'BL-VID-02',
+          recordedByUid: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // 7. Seed 1 attendance log & 1 ministry report
+      const attRef = doc(db, 'attendance', 'seed_attendance_1');
+      if (!(await getDoc(attRef)).exists()) {
+        await setDoc(attRef, {
+          deptId: 'youth',
+          eventName: 'የቅዳሜ የወጣቶች ህብረት',
+          eventDate: new Date().toISOString().slice(0, 10),
+          presentCount: 64,
+          absentCount: 6,
+          recordedByUid: user.uid,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      const repRef = doc(db, 'ministry_reports', 'seed_report_1');
+      if (!(await getDoc(repRef)).exists()) {
+        await setDoc(repRef, {
+          deptId: 'youth',
+          deptName: 'የወጣቶች ህብረት',
+          leaderName: 'ወንድም ሳሙኤል አበበ',
+          submittedByUid: user.uid,
+          title: 'የወሩ የወጣቶች የቃል ጥናትና የወንጌል ስርጭት ሪፖርት',
+          summary:
+            'በዚህ ወር በየሳምንቱ ከ60 በላይ ወጣቶች በመጽሐፍ ቅዱስ ጥናትና በጸሎት ጊዜ ተሳትፈዋል፤ 4 አዲስ ወጣቶች ወደ ህብረቱ ተቀላቅለዋል።',
+          attendanceAvg: 64,
+          needs: 'ለአዲስ አማኞች የመጽሐፍ ቅዱስ ማስተማሪያ መጽሐፍት ድጋፍ',
+          acknowledged: false,
+          pastorNote: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      showToast('የቦሌ ሙሉወንጌል ናሙና መረጃዎች ተፈጥረዋል! የአባል መግቢያ፡ bole.member / Bole@2026');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'starter_seed');
+    }
+  };
+
   const handleSaveChurchConfig = async (config: Omit<ChurchConfig, 'updatedAt'>) => {
     try {
       await setDoc(doc(db, 'church_config', 'main'), {
@@ -1116,7 +1940,7 @@ function AppContent() {
   };
 
   // ================= STRICT PASTOR-ONLY PORTAL VISIBILITY =================
-  // Per user instruction: The 5 portal tabs (ምዕመናን, መጋቢ, ህብረት መሪ, ፋይናንስ, ጽህፈት ቤት)
+  // Per user instruction: The portal tabs (ምዕመናን, መጋቢ, ህብረት መሪ, ፋይናንስ, ጽህፈት ቤት, መቆጣጠሪያ)
   // appear EXCLUSIVELY on the Pastor's page (`route === 'pastor'`), NEVER on other pages!
   const showPastorPortalLinks = route === 'pastor' && isPastor;
 
@@ -1149,9 +1973,11 @@ function AppContent() {
   );
 
   const myReceipts = useMemo(() => {
-    if (!currentMember) return [];
-    return receipts.filter((r) => r.ownerUid === currentMember.id || r.memberId === currentMember.id);
-  }, [currentMember, receipts]);
+    if (!effectiveMember) return [];
+    return receipts.filter(
+      (r) => r.ownerUid === effectiveMember.id || r.memberId === effectiveMember.id
+    );
+  }, [effectiveMember, receipts]);
 
   const homeStats = useMemo<ChurchStats>(() => {
     if (isAnyAdmin) {
@@ -1161,168 +1987,179 @@ function AppContent() {
         prayerCount: prayers.length,
         attendanceCount: attendanceRecords.length,
         verifiedReceiptsCount: receipts.filter((r) => r.status === 'verified').length,
+        smartphoneCount: members.filter((m) => m.hasSmartphone !== false).length,
+        nonSmartphoneCount: members.filter((m) => m.hasSmartphone === false).length,
       };
     }
     return {
       ...publicStats,
       departmentCount: Math.max(publicStats.departmentCount, departments.length),
     };
-  }, [attendanceRecords.length, departments.length, isAnyAdmin, members.length, prayers.length, publicStats, receipts]);
+  }, [attendanceRecords.length, departments.length, isAnyAdmin, members, prayers.length, publicStats, receipts]);
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="min-h-screen flex items-center justify-center bg-[#141917]">
         <FgbcLogo size={56} animated />
       </div>
     );
   }
 
+  const routeTitle =
+    route === 'member'
+      ? 'የምዕመናን ዲጂታል ህብረት'
+      : route === 'pastor'
+      ? 'የዋና መጋቢው ዳሽቦርድ'
+      : route === 'leader'
+      ? 'የህብረት እና ትምህርት መሪዎች'
+      : route === 'finance'
+      ? 'የፋይናንስ እና ርህራሄ አስተዳደር'
+      : route === 'membership-admin'
+      ? 'የአባላት መዝገብ እና ጽህፈት ቤት'
+      : 'የሲስተም መቆጣጠሪያ ማዕከል';
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+    <div className="relative min-h-screen text-white flex flex-col">
+      {/* FULL-SCREEN HAVEN SPATIAL LIVING SANCTUARY BACKDROP */}
+      <SpatialBackdrop
+        ambiance={ambiance}
+        darkMode={darkMode}
+        brightness={roomBrightness}
+        lightsOn={lightsOn}
+        videoUrl={worshipVideoUrl}
+        sceneVariant={route === 'leader' ? 'fellowship' : 'sanctuary'}
+        parallaxRef={parallaxRef}
+      />
+
       <SplashScreen visible={showSplash} onFinish={() => setShowSplash(false)} />
 
-      {/* CLEAN 3-ZONE TOP BAR CONTRACT */}
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line Brand Wordmark */}
-          <a
-            href={isAuthenticated ? `#/${route}` : '#/'}
-            onClick={(e) => {
-              e.preventDefault();
-              if (isPastor) navigateTo('pastor');
-              else if (memberSession) navigateTo('member');
-            }}
-            className="flex items-center gap-2.5 text-base font-bold tracking-tight text-[#003B6F] dark:text-white whitespace-nowrap shrink-0"
-          >
-            <FgbcLogo size={32} />
-            <span>የቦሌ ሙሉወንጌል</span>
-          </a>
-
-          {/* Zone 2: Portal Navigation Links — STRICTLY ON PASTOR PAGE ONLY */}
-          {showPastorPortalLinks ? (
-            <nav
-              className="hidden md:flex items-center gap-6 text-sm font-medium"
-              aria-label="ዋና ማውጫ"
+      {/* FROSTED 3-ZONE TOP BAR (shown when authenticated; HomePage uses the centered HAVEN pill bar) */}
+      {isAuthenticated && (
+        <header className="sticky top-0 z-40 px-3 sm:px-6 pt-3">
+          <div className="glass max-w-[1440px] mx-auto px-4 sm:px-6 h-14 rounded-full flex items-center justify-between gap-4">
+            {/* Zone 1: Single-line Brand Wordmark */}
+            <a
+              href={`#/${route}`}
+              onClick={(e) => {
+                e.preventDefault();
+                if (isPastor) navigateTo('pastor');
+                else if (memberSession) navigateTo('member');
+              }}
+              className="flex items-center gap-2.5 text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
             >
-              {pastorPortalNavItems.slice(0, 5).map((item) => {
-                const active = route === item.id;
-                return (
+              <FgbcLogo size={28} />
+              <span>የቦሌ ሙሉወንጌል</span>
+            </a>
+
+            {/* Zone 2: Portal Navigation Links — STRICTLY ON PASTOR PAGE ONLY */}
+            {showPastorPortalLinks ? (
+              <nav
+                className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/10 border border-white/12 text-xs font-semibold"
+                aria-label="ዋና ማውጫ"
+              >
+                {pastorPortalNavItems.map((item) => {
+                  const active = route === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigateTo(item.id)}
+                      className={`px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-white text-[#181c18] shadow-sm'
+                          : 'text-white/80 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </nav>
+            ) : (
+              <div className="hidden md:block text-xs font-semibold text-white/80 whitespace-nowrap">
+                {routeTitle}
+              </div>
+            )}
+
+            {/* Zone 3: Single Primary Action */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCommandOpen(true)}
+                className="hidden sm:inline-flex min-h-[36px] items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/18 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Command className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                <span>ፈልግ</span>
+                <kbd className="font-mono-num text-[10px] text-white/60">⌘K</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full bg-white/10 border border-white/15 text-white hover:bg-white/20"
+                aria-label="ማውጫ ክፈት"
+              >
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Frosted Drawer Nav */}
+          {mobileMenuOpen && (
+            <div className="md:hidden mt-2 glass-strong rounded-3xl px-4 py-3 space-y-1 max-w-[1440px] mx-auto">
+              {showPastorPortalLinks &&
+                pastorPortalNavItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => navigateTo(item.id)}
-                    className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                      active
-                        ? 'text-[#0066B3] dark:text-blue-400 border-[#0066B3] dark:border-blue-400 font-semibold'
-                        : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
+                    className={`w-full min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-semibold ${
+                      route === item.id
+                        ? 'bg-white text-[#181c18]'
+                        : 'text-white/85 hover:bg-white/10'
                     }`}
                   >
-                    {item.label}
+                    {item.icon}
+                    <span>{item.label}</span>
                   </button>
-                );
-              })}
-            </nav>
-          ) : (
-            <div className="hidden md:block text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {!isAuthenticated && 'የኢትዮጵያ ሙሉወንጌል አማኞች ቤተክርስቲያን · የቦሌ አጥብያ'}
-              {isAuthenticated && route === 'member' && 'የምዕመናን ዲጂታል ህብረት'}
-              {isAuthenticated && route === 'leader' && 'የህብረት መሪዎች ፖርታል'}
-              {isAuthenticated && route === 'finance' && 'የፋይናንስ እና አስራት ማረጋገጫ'}
-              {isAuthenticated && route === 'membership-admin' && 'የአባላት መዝገብ እና ጽህፈት ቤት'}
-              {isAuthenticated && route === 'all-admin' && 'የሲስተም መቆጣጠሪያ'}
+                ))}
+
+              {!showPastorPortalLinks && isPastor && (
+                <button
+                  type="button"
+                  onClick={() => navigateTo('pastor')}
+                  className="w-full min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-sm font-semibold text-[#8ef0d6] hover:bg-white/10"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>ወደ መጋቢ ገጽ ተመለስ</span>
+                </button>
+              )}
+
+              <div className="pt-2 mt-2 border-t border-white/14 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDarkMode((d) => !d)}
+                  className="min-h-[44px] px-3 py-2 rounded-full text-xs font-semibold text-white/90 inline-flex items-center gap-2 hover:bg-white/10"
+                >
+                  {darkMode ? (
+                    <Sun className="w-4 h-4 text-[#e3fbb0]" />
+                  ) : (
+                    <Moon className="w-4 h-4 text-[#8ef0d6]" />
+                  )}
+                  {darkMode ? 'ብርሃን ገጽታ' : 'ምሽት ገጽታ'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="min-h-[44px] px-3 py-2 rounded-full text-xs font-semibold text-rose-300 inline-flex items-center gap-1.5 hover:bg-rose-500/20"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  ውጣ
+                </button>
+              </div>
             </div>
           )}
-
-          {/* Zone 3: Single Primary Action */}
-          <div className="flex items-center gap-3 shrink-0">
-            {isAuthenticated ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setCommandOpen(true)}
-                  className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Command className="w-3.5 h-3.5" />
-                  <span>ፈልግ</span>
-                  <kbd className="font-mono-num text-[10px] text-slate-400">⌘K</kbd>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen((v) => !v)}
-                  className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  aria-label="ማውጫ ክፈት"
-                >
-                  {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.getElementById('member-username');
-                  el?.focus();
-                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }}
-                className="px-4 py-2 rounded-lg bg-[#0066B3] hover:bg-[#003B6F] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-              >
-                የአባላት መግቢያ
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile Drawer Nav */}
-        {isAuthenticated && mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-1">
-            {showPastorPortalLinks &&
-              pastorPortalNavItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateTo(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${
-                    route === item.id
-                      ? 'bg-blue-50 dark:bg-blue-950/60 text-[#0066B3] dark:text-blue-300 font-semibold'
-                      : 'text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              ))}
-
-            {!showPastorPortalLinks && isPastor && (
-              <button
-                type="button"
-                onClick={() => navigateTo('pastor')}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-[#0066B3] dark:text-blue-400"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>ወደ መጋቢ ገጽ ተመለስ</span>
-              </button>
-            )}
-
-            <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setDarkMode((d) => !d)}
-                className="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-2"
-              >
-                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                {darkMode ? 'ብርሃን ገጽታ' : 'ጨለማ ገጽታ'}
-              </button>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 inline-flex items-center gap-1.5"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                ውጣ
-              </button>
-            </div>
-          </div>
-        )}
-      </header>
+        </header>
+      )}
 
       {/* MAIN CONTENT VIEWPORT */}
       {!isAuthenticated ? (
@@ -1330,22 +2167,36 @@ function AppContent() {
           stats={homeStats}
           pastorPost={pastorPost}
           departments={departments}
+          events={churchEvents}
           darkMode={darkMode}
+          ambiance={ambiance}
+          worshipVideoUrl={worshipVideoUrl}
           signingInGoogle={signingInGoogle}
           signingInMember={signingInMember}
+          brightness={roomBrightness}
+          lightsOn={lightsOn}
+          musicPlaying={musicPlaying}
+          parallaxRef={parallaxRef}
+          onChangeBrightness={setRoomBrightness}
+          onToggleLights={() => setLightsOn((v) => !v)}
+          onToggleMusic={setMusicPlaying}
           onToggleDark={() => setDarkMode((d) => !d)}
+          onChangeAmbiance={setAmbiance}
+          onChangeWorshipVideoUrl={setWorshipVideoUrl}
           onMemberLogin={handleMemberLogin}
           onGoogleStaffSignIn={handleGoogleStaffSignIn}
+          onRsvpEvent={handleRsvpEvent}
+          onNotify={showToast}
         />
       ) : (
-        <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
-          {/* DESKTOP WORKSPACE SIDEBAR */}
-          <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 justify-between">
-            <div className="space-y-6">
+        <div className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-4 pb-8 flex gap-5">
+          {/* DESKTOP SLIM FROSTED SIDEBAR */}
+          <aside className="hidden lg:flex flex-col w-60 shrink-0 glass rounded-[32px] p-5 justify-between self-start sticky top-20">
+            <div className="space-y-5">
               {/* Motto */}
-              <div className="pb-4 border-b border-slate-200 dark:border-slate-800 space-y-1">
-                <p className="text-[11px] font-semibold text-[#D84374]">መሪ ቃል · ዕብራውያን 13፡8</p>
-                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              <div className="pb-4 border-b border-white/14 space-y-1">
+                <p className="text-[11px] font-semibold text-[#8ef0d6]">መሪ ቃል · ዕብራውያን 13፡8</p>
+                <p className="text-xs text-white/75 leading-relaxed">
                   “ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።”
                 </p>
               </div>
@@ -1353,7 +2204,7 @@ function AppContent() {
               {/* Portal Switcher — ONLY ON PASTOR PAGE */}
               {showPastorPortalLinks ? (
                 <div className="space-y-1">
-                  <p className="px-3 text-[11px] font-semibold text-slate-400 mb-2">
+                  <p className="px-3 text-[11px] font-semibold text-white/50 mb-2">
                     የቤተክርስቲያን ፖርታሎች
                   </p>
                   {pastorPortalNavItems.map((item) => {
@@ -1363,10 +2214,10 @@ function AppContent() {
                         key={item.id}
                         type="button"
                         onClick={() => navigateTo(item.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-xs font-semibold transition-all ${
                           active
-                            ? 'bg-[#0066B3] text-white'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            ? 'bg-white text-[#181c18] shadow-sm'
+                            : 'text-white/80 hover:bg-white/10 hover:text-white'
                         }`}
                       >
                         {item.icon}
@@ -1381,9 +2232,9 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => navigateTo('pastor')}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors"
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors"
                     >
-                      <ArrowLeft className="w-4 h-4 text-[#0066B3] dark:text-blue-400" />
+                      <ArrowLeft className="w-4 h-4 text-[#8ef0d6]" />
                       <span>ወደ መጋቢ ገጽ ተመለስ</span>
                     </button>
                   </div>
@@ -1391,55 +2242,58 @@ function AppContent() {
               )}
 
               {/* Quick Utilities */}
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-1">
-                <p className="px-3 text-[11px] font-semibold text-slate-400 mb-2">ፈጣን መሳሪያዎች</p>
-                {currentMember && (
+              <div className="pt-4 border-t border-white/14 space-y-1">
+                <p className="px-3 text-[11px] font-semibold text-white/50 mb-2">ፈጣን መሳሪያዎች</p>
+                {effectiveMember && (
                   <button
                     type="button"
-                    onClick={() => setBadgeMember(currentMember)}
-                    className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    onClick={() => setBadgeMember(effectiveMember)}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-xs font-medium text-white/85 hover:bg-white/10 transition-colors"
                   >
-                    <QrCode className="w-4 h-4 text-[#0066B3] dark:text-blue-400" />
+                    <QrCode className="w-4 h-4 text-[#8ef0d6]" />
                     <span>ዲጂታል ባጄን ክፈት</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => setPrintSheetOpen(true)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-xs font-medium text-white/85 hover:bg-white/10 transition-colors"
                 >
-                  <Printer className="w-4 h-4 text-[#0066B3] dark:text-blue-400" />
+                  <Printer className="w-4 h-4 text-[#8ef0d6]" />
                   <span>የህትመት ወረቀት (Print)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setDarkMode((d) => !d)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-xs font-medium text-white/85 hover:bg-white/10 transition-colors"
                 >
                   {darkMode ? (
-                    <Sun className="w-4 h-4 text-amber-400" />
+                    <Sun className="w-4 h-4 text-[#e3fbb0]" />
                   ) : (
-                    <Moon className="w-4 h-4 text-slate-500" />
+                    <Moon className="w-4 h-4 text-[#8ef0d6]" />
                   )}
-                  <span>{darkMode ? 'ብርሃን ገጽታ (Light)' : 'ጨለማ ገጽታ (Dark)'}</span>
+                  <span>{darkMode ? 'ብርሃን ድባብ' : 'ምሽት ድባብ'}</span>
                 </button>
+                <div className="pt-2 px-1">
+                  <PWAInstallButton compact />
+                </div>
               </div>
             </div>
 
             {/* Signed-in Account Footer */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div className="pt-4 mt-5 border-t border-white/14 space-y-3">
               <div className="px-2">
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                <p className="text-xs font-semibold text-white truncate">
                   {currentMember?.fullName || user?.displayName || 'አባል'}
                 </p>
-                <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-[11px] font-mono-num text-white/60 truncate mt-0.5">
                   {memberSession ? `@${memberSession.username}` : user?.email}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-900 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors"
+                className="w-full min-h-[40px] flex items-center justify-center gap-2 px-3 py-2 rounded-full border border-white/18 bg-white/8 hover:bg-rose-500/25 hover:border-rose-300/40 text-xs font-semibold text-white/90 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 ውጣ (Sign Out)
@@ -1448,37 +2302,44 @@ function AppContent() {
           </aside>
 
           {/* WORKSPACE MAIN PANEL */}
-          <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
-            {/* Contextual Workspace Breadcrumb & Utility Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <span>የቦሌ አጥብያ</span>
-                <span aria-hidden="true">/</span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  {route === 'member' && 'የምዕመናን ገጽ'}
-                  {route === 'pastor' && 'የመጋቢው ዳሽቦርድ'}
-                  {route === 'leader' && 'የህብረት መሪዎች ፖርታል'}
-                  {route === 'finance' && 'የፋይናንስ ማረጋገጫ'}
-                  {route === 'membership-admin' && 'የአባላት መዝገብ እና ጽህፈት ቤት'}
-                  {route === 'all-admin' && 'የሲስተም መቆጣጠሪያ'}
-                </span>
+          <main className="flex-1 min-w-0">
+            {/* Contextual Workspace Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3.5 border-b border-white/15">
+              <div>
+                <p className="text-[11px] font-semibold text-[#8ef0d6]">
+                  የቦሌ አጥቢያ ዲጂታል ሲስተም
+                </p>
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5">
+                  {routeTitle}
+                </h1>
               </div>
 
               <div className="flex items-center gap-2 lg:hidden">
-                {currentMember && (
+                {!showPastorPortalLinks && isPastor && (
                   <button
                     type="button"
-                    onClick={() => setBadgeMember(currentMember)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+                    onClick={() => navigateTo('pastor')}
+                    className="min-h-[40px] px-3 py-1.5 rounded-full bg-white/12 border border-white/18 text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1 whitespace-nowrap"
                   >
-                    <QrCode className="w-3.5 h-3.5 text-[#0066B3] dark:text-blue-400" />
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    መጋቢ
+                  </button>
+                )}
+                <PWAInstallButton compact />
+                {effectiveMember && (
+                  <button
+                    type="button"
+                    onClick={() => setBadgeMember(effectiveMember)}
+                    className="min-h-[40px] px-3 py-1.5 rounded-full border border-white/18 bg-white/10 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-[#8ef0d6]" />
                     ባጅ
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => setPrintSheetOpen(true)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+                  className="min-h-[40px] px-3 py-1.5 rounded-full border border-white/18 bg-white/10 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print
@@ -1488,15 +2349,32 @@ function AppContent() {
 
             {route === 'member' && (
               <MemberPortal
-                currentMember={currentMember}
+                currentMember={effectiveMember}
                 isStaffPreview={Boolean(isAnyAdmin && !memberSession)}
+                allMembers={isAnyAdmin ? members : []}
+                previewMemberId={previewMemberId}
+                onSelectPreviewMember={setPreviewMemberId}
+                onCreateDemoMember={isAnyAdmin ? handleCreateDemoMember : undefined}
+                ambiance={ambiance}
+                darkMode={darkMode}
+                brightness={roomBrightness}
+                lightsOn={lightsOn}
+                musicPlaying={musicPlaying}
+                worshipVideoUrl={worshipVideoUrl}
+                onChangeBrightness={setRoomBrightness}
+                onToggleLights={() => setLightsOn((v) => !v)}
+                onToggleMusic={setMusicPlaying}
+                onChangeAmbiance={setAmbiance}
                 pastorPost={pastorPost}
+                events={churchEvents}
                 departments={departments}
                 deptMessages={deptMessages}
                 directMessages={directMessages}
                 myReceipts={myReceipts}
                 publicPrayers={publicPrayers}
                 onRequestJoinDept={handleRequestJoinDept}
+                onPrayDailyTopic={handlePrayDailyTopic}
+                onRsvpEvent={handleRsvpEvent}
                 onSubmitTithe={handleSubmitTithe}
                 onSubmitPrayer={handleSubmitPrayer}
                 onJoinPrayer={handleJoinPrayer}
@@ -1513,12 +2391,21 @@ function AppContent() {
                   departments={departments}
                   departmentSecrets={departmentSecrets}
                   pastorPost={pastorPost}
+                  events={churchEvents}
                   prayers={prayers}
                   attendanceRecords={attendanceRecords}
+                  ministryReports={ministryReports}
+                  expenses={churchExpenses}
                   onPublishPastorPost={handlePublishPastorPost}
+                  onCreateEvent={handleCreateEvent}
+                  onDeleteEvent={handleDeleteEvent}
+                  onSeedStarterData={handleSeedStarterData}
                   onUpdateDepartmentControl={handleUpdateDepartmentControl}
                   onTogglePrayerPrayed={handleTogglePrayerPrayed}
                   onSendDirectMessage={handleSendDirectMessage}
+                  onUpdateMemberCare={handleUpdateMemberCare}
+                  onAcknowledgeReport={handleAcknowledgeReport}
+                  onDecideExpense={handleDecideExpense}
                   onOpenPrintSheet={() => setPrintSheetOpen(true)}
                   onOpenBadge={(m) => setBadgeMember(m)}
                   onNotify={showToast}
@@ -1538,9 +2425,11 @@ function AppContent() {
                   members={members}
                   prayers={prayers}
                   attendanceRecords={attendanceRecords}
+                  ministryReports={ministryReports}
                   onDecideMemberJoin={handleDecideMemberJoin}
                   onSendDepartmentMessage={handleSendDepartmentMessage}
                   onSaveAttendance={handleSaveAttendance}
+                  onSubmitMinistryReport={handleSubmitMinistryReport}
                   onNotify={showToast}
                 />
               ) : (
@@ -1551,8 +2440,12 @@ function AppContent() {
               (isFinance ? (
                 <FinancePortal
                   receipts={receipts}
+                  expenses={churchExpenses}
                   blockedFraudCount={blockedFraudCount}
+                  isPastor={isPastor}
                   onUpdateReceiptStatus={handleUpdateReceiptStatus}
+                  onCreateExpense={handleCreateExpense}
+                  onDecideExpense={handleDecideExpense}
                   onNotify={showToast}
                 />
               ) : (
@@ -1564,8 +2457,12 @@ function AppContent() {
                 <MembershipAdminPortal
                   members={members}
                   departments={departments}
+                  assets={churchAssets}
+                  onSeedStarterData={handleSeedStarterData}
                   onRegisterOfficeMember={handleRegisterOfficeMember}
                   onResetMemberCredentials={handleResetMemberCredentials}
+                  onAddChurchAsset={handleAddChurchAsset}
+                  onDeleteChurchAsset={handleDeleteChurchAsset}
                   onOpenBadge={(m) => setBadgeMember(m)}
                   onNotify={showToast}
                 />
@@ -1577,8 +2474,18 @@ function AppContent() {
               (isBootstrappedAdmin ? (
                 <AllAdminPortal
                   churchConfig={churchConfig}
+                  departments={departments}
+                  departmentSecrets={departmentSecrets}
+                  members={members}
+                  userEmail={user?.email || ''}
                   onSaveConfig={handleSaveChurchConfig}
                   onNavigate={navigateTo}
+                  onCreateDemoMember={handleCreateDemoMember}
+                  onSeedStarterData={handleSeedStarterData}
+                  onPreviewAsMember={(memberId) => {
+                    setPreviewMemberId(memberId);
+                    navigateTo('member');
+                  }}
                   onNotify={showToast}
                 />
               ) : (
@@ -1588,10 +2495,10 @@ function AppContent() {
         </div>
       )}
 
-      {/* QUIET FOOTER */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 py-4 px-6">
-        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>የኢትዮጵያ ሙሉወንጌል አማኞች ቤተክርስቲያን — የቦሌ አጥብያ</span>
+      {/* QUIET FROSTED FOOTER */}
+      <footer className="relative z-10 border-t border-white/12 bg-black/25 backdrop-blur-md py-3.5 px-6">
+        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-white/70">
+          <span>የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን — የቦሌ አጥቢያ</span>
           <span>“ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።” · ዕብ 13፡8</span>
         </div>
       </footer>
@@ -1619,54 +2526,35 @@ function AppContent() {
         onToggleDark={() => setDarkMode((d) => !d)}
         onNavigate={navigateTo}
         onOpenBadge={() => {
-          if (currentMember) setBadgeMember(currentMember);
-          else showToast('የግል ባጅ ለማየት በአባልነት መለያዎ ይግቡ።', true);
+          if (effectiveMember) setBadgeMember(effectiveMember);
+          else showToast('የግል ባጅ ለማየት አባል ይምረጡ ወይም በአባልነት መለያዎ ይግቡ።', true);
         }}
         onOpenPrintSheet={() => setPrintSheetOpen(true)}
         members={members}
         onSelectMemberBadge={(m) => setBadgeMember(m)}
       />
 
-      {/* TOAST NOTIFICATION */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-sm"
-        >
-          <div
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold text-white border ${
-              toast.isError
-                ? 'bg-rose-800 border-rose-500/40'
-                : 'bg-[#002347] border-blue-400/30'
-            }`}
-          >
-            <CheckCircle2
-              className={`w-4 h-4 shrink-0 ${
-                toast.isError ? 'text-rose-200' : 'text-emerald-400'
-              }`}
-            />
-            <span>{toast.msg}</span>
-          </div>
-        </div>
-      )}
+      <OfflineIndicator />
+
+      {/* HAVEN GLASS TOAST */}
+      {toast && <SpatialToast msg={toast.msg} isError={toast.isError} />}
     </div>
   );
 }
 
 function AccessDeniedPanel({ onReturn }: { onReturn: () => void }) {
   return (
-    <div className="max-w-md mx-auto my-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-3">
-      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+    <div className="glass max-w-md mx-auto my-12 rounded-[32px] p-7 text-center space-y-3">
+      <h2 className="text-base font-bold text-white">
         ይህ ገጽ ለተፈቀደላቸው የቤተክርስቲያን መሪዎች ብቻ ነው
       </h2>
-      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+      <p className="text-xs text-white/75 leading-relaxed">
         የገቡበት መለያ ለዚህ የአስተዳደር ፖርታል ፈቃድ የለውም። እባክዎ ወደ ምዕመናን ገጽ ይመለሱ።
       </p>
       <button
         type="button"
         onClick={onReturn}
-        className="px-4 py-2 rounded-lg bg-[#0066B3] hover:bg-[#003B6F] text-white text-xs font-semibold transition-colors"
+        className="spatial-mint-btn min-h-[44px] px-5 py-2.5 rounded-full text-xs"
       >
         ወደ ምዕመናን ገጽ ተመለስ
       </button>

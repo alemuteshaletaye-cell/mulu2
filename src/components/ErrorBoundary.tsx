@@ -32,15 +32,15 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
-          <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-4">
+        <div className="min-h-screen flex items-center justify-center bg-[#1b1a14] p-6">
+          <div className="max-w-md w-full glass-strong rounded-2xl p-6 text-center space-y-4">
             <div className="w-12 h-12 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-bold text-white">
               ሲስተሙን በመጫን ላይ ስህተት ተፈጥሯል
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed break-words">
+            <p className="text-xs text-white/75 leading-relaxed break-words">
               {this.state.errorMessage}
             </p>
             <button

@@ -1,10 +1,24 @@
-export type DeptId = 'choir' | 'youth' | 'deacons' | 'children';
+export type DeptId =
+  | 'children'
+  | 'youth'
+  | 'fathers'
+  | 'mothers'
+  | 'prayer'
+  | 'choir'
+  | 'worship_choir'
+  | 'bible_study'
+  | 'discipleship'
+  | 'salvation';
+
+export type MinistryCategory = 'fellowship' | 'education';
 export type DeptStatusValue = 'none' | 'pending' | 'approved';
 export type PortalRoute = 'member' | 'pastor' | 'leader' | 'finance' | 'membership-admin' | 'all-admin';
 export type LanguageMode = 'am' | 'en';
+export type AmbianceTheme = 'morning' | 'evening' | 'crisp';
+export type CareStatus = 'none' | 'illness' | 'bereavement' | 'new_birth' | 'wedding' | 'follow_up';
 
-export type DeptStatusMap = Record<DeptId, DeptStatusValue>;
-export type AbsencesMap = Record<DeptId, number>;
+export type DeptStatusMap = Partial<Record<DeptId, DeptStatusValue>>;
+export type AbsencesMap = Partial<Record<DeptId, number>>;
 
 export interface AdminRoleDoc {
   uid: string;
@@ -28,6 +42,8 @@ export interface ChurchStats {
   prayerCount: number;
   attendanceCount: number;
   verifiedReceiptsCount: number;
+  smartphoneCount?: number;
+  nonSmartphoneCount?: number;
   updatedAt?: unknown;
 }
 
@@ -52,6 +68,9 @@ export interface PastorPost {
   title: string;
   verse: string;
   body: string;
+  bibleReading?: string;
+  urgentAnnouncement?: string;
+  dailyPrayerCount?: number;
   weeklyProgram: string;
   specialProgram: string;
   announcement: string;
@@ -63,6 +82,8 @@ export interface PastorPost {
 export interface Department {
   id: DeptId;
   name: string;
+  englishName?: string;
+  category: MinistryCategory;
   leader: string;
   description?: string;
   schedule?: string;
@@ -87,6 +108,28 @@ export interface DepartmentMessage {
   createdAt?: unknown;
 }
 
+export type SpiritualStage = 'አዲስ አማኝ' | 'የድህነት ትምህርት' | 'ደቀ መዝሙር' | 'አገልጋይ';
+
+export type EventCategory =
+  | 'አምልኮ (Worship)'
+  | 'ጸሎት (Prayer)'
+  | 'ትምህርት (Teaching)'
+  | 'ኮንፈረንስ (Conference)'
+  | 'ህብረት (Fellowship)';
+
+export interface ChurchEvent {
+  id: string;
+  title: string;
+  category: EventCategory;
+  dateLabel: string;
+  location: string;
+  speaker?: string;
+  rsvpCount: number;
+  createdByUid?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface Member {
   id: string;
   badgeCode: string;
@@ -98,6 +141,13 @@ export interface Member {
   username?: string;
   active?: boolean;
   hasCredentials?: boolean;
+  hasSmartphone?: boolean;
+  zone?: string;
+  householdName?: string;
+  careStatus?: CareStatus;
+  pastoralNotes?: string;
+  baptized?: boolean;
+  spiritualStage?: SpiritualStage;
   registrationType: 'Office (ጽህፈት ቤት)' | 'Online' | 'Offline (ጽህፈት ቤት)';
   deptStatus: DeptStatusMap;
   absences: AbsencesMap;
@@ -155,95 +205,337 @@ export interface AttendanceRecord {
   createdAt?: unknown;
 }
 
+export interface MinistryReport {
+  id: string;
+  deptId: DeptId;
+  deptName: string;
+  leaderName: string;
+  submittedByUid: string;
+  title: string;
+  summary: string;
+  attendanceAvg: number;
+  needs?: string;
+  acknowledged: boolean;
+  pastorNote?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type AssetCondition = 'አዲስ (New)' | 'ጥሩ (Good)' | 'ጥገና ይፈልጋል (Needs Repair)';
+
+export interface ChurchAsset {
+  id: string;
+  name: string;
+  category: string;
+  quantity: number;
+  condition: AssetCondition;
+  location: string;
+  serialOrTag?: string;
+  recordedByUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type ExpenseCategory =
+  | 'የአገልግሎት ወጪ'
+  | 'የርህራሄ እና እርዳታ (Charity)'
+  | 'የህንፃ እና ጥገና'
+  | 'የቢሮ እና መገልገያ'
+  | 'ልዩ ወጪ';
+
+export interface ChurchExpense {
+  id: string;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  beneficiary: string;
+  note?: string;
+  status: 'pending_pastor' | 'approved' | 'rejected';
+  requestedByUid: string;
+  approvedByEmail?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export const BOOTSTRAPPED_ADMIN_EMAILS = [
   'alemuteshaletaye@gmail.com',
   'teshaletayealemu@gmail.com',
 ];
 
-export const ALL_DEPT_IDS: DeptId[] = ['choir', 'youth', 'deacons', 'children'];
+export const ALL_DEPT_IDS: DeptId[] = [
+  'children',
+  'youth',
+  'fathers',
+  'mothers',
+  'prayer',
+  'choir',
+  'worship_choir',
+  'bible_study',
+  'discipleship',
+  'salvation',
+];
 
-export const EMPTY_DEPT_STATUS: DeptStatusMap = {
-  choir: 'none',
-  youth: 'none',
-  deacons: 'none',
+export const BOLE_ZONES: string[] = [
+  'ቀጠና 1 — ቦሌ መድኃኔዓለም',
+  'ቀጠና 2 — ቦሌ ሚካኤል',
+  'ቀጠና 3 — ገርጂ',
+  'ቀጠና 4 — ሃያ ሁለት / ጎላጎል',
+  'ቀጠና 5 — ቦሌ ቡልቡላ',
+  'ቀጠና 6 — ሲኤምሲ / አያት',
+  'ቀጠና 7 — ጃክሮስ / ጎሮ',
+];
+
+export const CARE_STATUS_LABELS: Record<CareStatus, string> = {
+  none: 'መደበኛ (Normal)',
+  illness: 'ሕመም / ጤና ክትትል',
+  bereavement: 'ሀዘን / ማጽናናት',
+  new_birth: 'አዲስ ልደት / ምስጋና',
+  wedding: 'ጋብቻ / ሠርግ',
+  follow_up: 'ልዩ የእረኝነት ጉብኝት',
+};
+
+export const EMPTY_DEPT_STATUS: Record<DeptId, DeptStatusValue> = {
   children: 'none',
+  youth: 'none',
+  fathers: 'none',
+  mothers: 'none',
+  prayer: 'none',
+  choir: 'none',
+  worship_choir: 'none',
+  bible_study: 'none',
+  discipleship: 'none',
+  salvation: 'none',
 };
 
-export const ZERO_ABSENCES: AbsencesMap = {
-  choir: 0,
-  youth: 0,
-  deacons: 0,
+export const ZERO_ABSENCES: Record<DeptId, number> = {
   children: 0,
+  youth: 0,
+  fathers: 0,
+  mothers: 0,
+  prayer: 0,
+  choir: 0,
+  worship_choir: 0,
+  bible_study: 0,
+  discipleship: 0,
+  salvation: 0,
 };
+
+export function normalizeDeptStatus(raw?: DeptStatusMap): Record<DeptId, DeptStatusValue> {
+  const result: Record<DeptId, DeptStatusValue> = { ...EMPTY_DEPT_STATUS };
+  if (!raw) return result;
+  for (const id of ALL_DEPT_IDS) {
+    const val = raw[id];
+    if (val === 'approved' || val === 'pending' || val === 'none') {
+      result[id] = val;
+    }
+  }
+  return result;
+}
+
+export function normalizeAbsences(raw?: AbsencesMap): Record<DeptId, number> {
+  const result: Record<DeptId, number> = { ...ZERO_ABSENCES };
+  if (!raw) return result;
+  for (const id of ALL_DEPT_IDS) {
+    const val = Number(raw[id] || 0);
+    result[id] = Number.isFinite(val) && val >= 0 ? Math.min(500, Math.floor(val)) : 0;
+  }
+  return result;
+}
 
 export const DEFAULT_CHURCH_STATS: ChurchStats = {
   memberCount: 0,
-  departmentCount: 4,
+  departmentCount: 10,
   prayerCount: 0,
   attendanceCount: 0,
   verifiedReceiptsCount: 0,
+  smartphoneCount: 0,
+  nonSmartphoneCount: 0,
 };
 
 export const DEFAULT_PASTOR_POST: PastorPost = {
   title: 'በጸሎት እና በአንድነት የምንጸናበት ወቅት',
   verse: '1ኛ ቆሮንቶስ 16፡13 — በእምነት ጸንታችሁ ቁሙ፤ ጎልምሱ፤ ጠንክሩ።',
-  body: 'የተወደዳችሁ የቦሌ አጥብያ ቅዱሳን፣ በዚህ ሳምንት በየቤታችን እና በየህብረታችን በአንድ ልብ ሆነን ስለ ቤተክርስቲያናችን መንፈሳዊ መነቃቃት እና ስለ ሀገራችን ሰላም እንድንጸልይ አሳስባለሁ። አርብ ምሽት 11፡30 ላይ በዋናው አዳራሽ ልዩ የጸሎት ጊዜ ይኖረናል።',
+  body: 'የተወደዳችሁ የቦሌ አጥቢያ ቅዱሳን፣ በዚህ ሳምንት በየቤታችን እና በየህብረታችን በአንድ ልብ ሆነን ስለ ቤተክርስቲያናችን መንፈሳዊ መነቃቃት እና ስለ ሀገራችን ሰላም እንድንጸልይ አሳስባለሁ። አርብ ምሽት 11፡30 ላይ በዋናው አዳራሽ ልዩ የጸሎት ጊዜ ይኖረናል።',
+  bibleReading: 'መዝሙረ ዳዊት 91፡1-16 እና ፊልጵስዩስ 4፡4-9 — በእግዚአብሔር ጥበቃና ሰላም መኖር',
+  urgentAnnouncement:
+    'አስቸኳይ ማስታወቂያ፦ እሁድ ጠዋት 2:30 ጀምሮ የጌታ እራት እና የህብረት ምስጋና ስርዓት ስለሚኖር ሁሉም ምዕመናን በሰዓቱ እንድትገኙ እናሳስባለን።',
+  dailyPrayerCount: 24,
   weeklyProgram: 'ረቡዕ 11:30 የቃል ጥናት · አርብ 11:30 የጸሎት ጊዜ · እሁድ 2:30 ዋናው አምልኮ',
   specialProgram: 'የወሩ መጨረሻ ቅዳሜ ከጠዋቱ 3:00 ጀምሮ ልዩ የአገልጋዮች እና የቤተሰብ ኮንፈረንስ',
-  announcement: 'እሁድ ጠዋት 2:30 ጀምሮ የጌታ እራት ስርዓት ስለሚኖር ሁላችንም በሰዓቱ እንገኝ።',
-  prayer: 'ለአዲስ አማኞች መጽናት እና ለወጣቶች መንፈሳዊ እድገት እንጸልይ።',
+  announcement: 'የአዲስ አባላት እና የደቀ መዛሙርት ትምህርት ምዝገባ በጽህፈት ቤት እና በመተግበሪያው ተጀምሯል።',
+  prayer: 'ለአዲስ አማኞች መጽናት፣ ለታመሙ ቅዱሳን ፈውስ እና ለወጣቶች መንፈሳዊ እድገት እንጸልይ።',
   updatedBy: 'system',
 };
 
 export const DEFAULT_DEPARTMENTS: Department[] = [
   {
-    id: 'choir',
-    name: 'የመዘምራን አገልግሎት',
-    leader: 'ወንድም ዳንኤል ግርማ',
-    description: 'የዝማሬ እና የአምልኮ አገልግሎት ህብረት',
-    schedule: 'ሐሙስ 11:30 · ቅዳሜ 8:00',
+    id: 'children',
+    name: 'የህጻናት ህብረት',
+    englishName: "Children's Fellowship",
+    category: 'fellowship',
+    leader: 'እህት ሰላማዊት ታደሰ',
+    description: 'የህጻናት የመጽሐፍ ቅዱስ ትምህርት፣ መዝሙር እና ክብካቤ',
+    schedule: 'እሁድ 2:30',
   },
   {
     id: 'youth',
     name: 'የወጣቶች ህብረት',
+    englishName: 'Youth Fellowship',
+    category: 'fellowship',
     leader: 'ወንድም ሳሙኤል አበበ',
     description: 'የወጣቶች መንፈሳዊ እድገት፣ የቃል ጥናት እና ህብረት',
     schedule: 'ቅዳሜ 10:00',
   },
   {
-    id: 'deacons',
-    name: 'የዲያቆናት ህብረት',
-    leader: 'ዲያቆን ዮሐንስ ተስፋዬ',
-    description: 'የቤተክርስቲያን እንግዳ አቀባበል፣ ስርዓት እና እረኝነት አገልግሎት',
-    schedule: 'ማክሰኞ 11:30',
+    id: 'fathers',
+    name: 'የአባቶች ህብረት',
+    englishName: "Fathers' Fellowship",
+    category: 'fellowship',
+    leader: 'አቶ ታደሰ በቀለ',
+    description: 'የአባቶች የጸሎት፣ የቤተሰብ መሪነት እና የእረኝነት ህብረት',
+    schedule: 'ቅዳሜ 2:00',
   },
   {
-    id: 'children',
-    name: 'የህፃናት አገልግሎት',
-    leader: 'እህት ሰላማዊት ታደሰ',
-    description: 'የህፃናት የመጽሐፍ ቅዱስ ትምህርት እና ክብካቤ',
-    schedule: 'እሁድ 2:30',
+    id: 'mothers',
+    name: 'የእናቶች ህብረት',
+    englishName: "Mothers' Fellowship",
+    category: 'fellowship',
+    leader: 'ወ/ሮ ትዕግሥት ገብሬ',
+    description: 'የእናቶች የምልጃ ጸሎት፣ የቤተሰብ ምክር እና የርህራሄ አገልግሎት',
+    schedule: 'ሐሙስ 9:00',
+  },
+  {
+    id: 'prayer',
+    name: 'የጸሎት ህብረት',
+    englishName: 'Prayer Fellowship',
+    category: 'fellowship',
+    leader: 'ወንድም ዮናስ ከበደ',
+    description: 'የምልጃ ጸሎት፣ የጾም ፕሮግራሞች እና የቤተክርስቲያን ጠባቂዎች',
+    schedule: 'ማክሰኞ እና አርብ 11:30',
+  },
+  {
+    id: 'choir',
+    name: 'የዘማሪያን ህብረት',
+    englishName: 'Choir / Singers Fellowship',
+    category: 'fellowship',
+    leader: 'ወንድም ዳንኤል ግርማ',
+    description: 'የመዘምራን የዝማሬ ዝግጅት እና የአምልኮ አገልግሎት',
+    schedule: 'ሐሙስ 11:30 · ቅዳሜ 8:00',
+  },
+  {
+    id: 'worship_choir',
+    name: 'የኳየር ህብረት',
+    englishName: 'Worship Choir Fellowship',
+    category: 'fellowship',
+    leader: 'እህት ቤተልሔም አለሙ',
+    description: 'የዋና አምልኮ መሪነት፣ ሙዚቃ እና የኳየር አገልግሎት',
+    schedule: 'ረቡዕ 10:00 · ቅዳሜ 9:30',
+  },
+  {
+    id: 'bible_study',
+    name: 'የመጽሐፍ ቅዱስ ጥናት',
+    englishName: 'Bible Study',
+    category: 'education',
+    leader: 'መምህር ኤፍሬም ተስፋዬ',
+    description: 'ጥልቅ የመጽሐፍ ቅዱስ መጽሐፍ በመጽሐፍ ጥናት እና ውይይት',
+    schedule: 'ረቡዕ 11:30',
+  },
+  {
+    id: 'discipleship',
+    name: 'የደቀ መዛሙርት ትምህርት',
+    englishName: 'Discipleship Training',
+    category: 'education',
+    leader: 'መጋቢ ቢኒያም መኮንን',
+    description: 'ለበሳል ክርስቲያናዊ ሕይወት እና ለአገልግሎት የሚያዘጋጅ ስልጠና',
+    schedule: 'ቅዳሜ 8:30',
+  },
+  {
+    id: 'salvation',
+    name: 'የድህነት ትምህርት',
+    englishName: 'Salvation / New Believers Class',
+    category: 'education',
+    leader: 'ወንድም ናሆም ጌታቸው',
+    description: 'ለአዲስ አማኞች የመሠረታዊ ክርስትና እና የጥምቀት ዝግጅት ትምህርት',
+    schedule: 'እሁድ 6:00',
   },
 ];
 
 export const DEFAULT_DEPARTMENT_SECRETS: Record<DeptId, DepartmentSecret> = {
-  choir: { deptId: 'choir', leaderEmail: 'choir@bolefgbc.org', accessCode: 'CH-101' },
+  children: { deptId: 'children', leaderEmail: 'children@bolefgbc.org', accessCode: 'KD-101' },
   youth: { deptId: 'youth', leaderEmail: 'youth@bolefgbc.org', accessCode: 'YT-202' },
-  deacons: { deptId: 'deacons', leaderEmail: 'deacons@bolefgbc.org', accessCode: 'DC-303' },
-  children: { deptId: 'children', leaderEmail: 'children@bolefgbc.org', accessCode: 'KD-404' },
+  fathers: { deptId: 'fathers', leaderEmail: 'fathers@bolefgbc.org', accessCode: 'FT-303' },
+  mothers: { deptId: 'mothers', leaderEmail: 'mothers@bolefgbc.org', accessCode: 'MT-404' },
+  prayer: { deptId: 'prayer', leaderEmail: 'prayer@bolefgbc.org', accessCode: 'PR-505' },
+  choir: { deptId: 'choir', leaderEmail: 'choir@bolefgbc.org', accessCode: 'CH-606' },
+  worship_choir: { deptId: 'worship_choir', leaderEmail: 'worship@bolefgbc.org', accessCode: 'WC-707' },
+  bible_study: { deptId: 'bible_study', leaderEmail: 'bible@bolefgbc.org', accessCode: 'BS-808' },
+  discipleship: { deptId: 'discipleship', leaderEmail: 'disciple@bolefgbc.org', accessCode: 'DS-909' },
+  salvation: { deptId: 'salvation', leaderEmail: 'salvation@bolefgbc.org', accessCode: 'SV-010' },
 };
+
+export const CHURCH_SOCIAL_CHANNELS = [
+  { name: 'YouTube', handle: 'የቦሌ አጥቢያ ቲቪ', url: 'https://youtube.com', accent: '#DC2626' },
+  { name: 'Telegram', handle: '@BoleChurchECMS', url: 'https://t.me', accent: '#0284C7' },
+  { name: 'TikTok', handle: '@BoleWorship', url: 'https://tiktok.com', accent: '#0F172A' },
+  { name: 'Facebook', handle: 'የቦሌ አጥቢያ ገጽ', url: 'https://facebook.com', accent: '#1B6CA8' },
+];
+
+export const SPIRITUAL_STAGES: SpiritualStage[] = [
+  'አዲስ አማኝ',
+  'የድህነት ትምህርት',
+  'ደቀ መዝሙር',
+  'አገልጋይ',
+];
+
+export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [
+  {
+    id: 'evt_sunday_worship',
+    title: 'የእሁድ ዋና የአምልኮ እና የጌታ እራት ፕሮግራም',
+    category: 'አምልኮ (Worship)',
+    dateLabel: 'እሁድ · ጠዋት 2:30 — 6:00',
+    location: 'ዋናው አዳራሽ — ቦሌ መድኃኔዓለም',
+    speaker: 'ዋና መጋቢ እና የኳየር ህብረት',
+    rsvpCount: 48,
+  },
+  {
+    id: 'evt_wednesday_word',
+    title: 'የረቡዕ የምሽት የመጽሐፍ ቅዱስ ጥናትና የቃል ጊዜ',
+    category: 'ትምህርት (Teaching)',
+    dateLabel: 'ረቡዕ · ምሽት 11:30 — 1:30',
+    location: 'ዋናው አዳራሽ — ቦሌ',
+    speaker: 'መምህር ኤፍሬም ተስፋዬ',
+    rsvpCount: 31,
+  },
+  {
+    id: 'evt_friday_prayer',
+    title: 'የአርብ የምልጃ ጸሎትና የመንፈሳዊ መነቃቃት ምሽት',
+    category: 'ጸሎት (Prayer)',
+    dateLabel: 'አርብ · ምሽት 11:30 — 2:00',
+    location: 'የጸሎት ቤት አዳራሽ',
+    speaker: 'ወንድም ዮናስ ከበደ',
+    rsvpCount: 27,
+  },
+];
 
 // Blueprint-synchronized validation constants
 export const VALIDATION_LIMITS = {
   fullNameMax: 120,
   phoneMax: 24,
   addressMax: 160,
+  zoneMax: 80,
+  householdMax: 120,
+  pastoralNotesMax: 1000,
   usernameMax: 32,
   photoUrlMax: 250000,
   prayerTextMax: 1200,
   directMsgMax: 1500,
   deptMsgTitleMax: 160,
   deptMsgBodyMax: 2000,
+  reportTitleMax: 160,
+  reportSummaryMax: 2000,
+  assetNameMax: 140,
+  expenseTitleMax: 160,
+  eventTitleMax: 160,
   refPattern: /^[A-Z0-9_-]{4,40}$/,
 };
 

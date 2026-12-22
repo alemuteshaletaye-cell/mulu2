@@ -58,8 +58,8 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const grad = ctx.createLinearGradient(0, 0, 680, 210);
-    grad.addColorStop(0, '#001D3D');
-    grad.addColorStop(1, '#0066B3');
+    grad.addColorStop(0, '#0F172A');
+    grad.addColorStop(1, '#1B6CA8');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 680, 210);
 
@@ -95,7 +95,7 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
         ctx.fillText('FGBC', 340, 318);
       }
 
-      ctx.fillStyle = '#002347';
+      ctx.fillStyle = '#0F172A';
       ctx.font = 'bold 30px "Noto Sans Ethiopic", sans-serif';
       ctx.fillText(member.fullName, 340, 418);
 
@@ -103,7 +103,7 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
       ctx.font = '600 18px "JetBrains Mono", monospace';
       ctx.fillText(`${member.badgeCode}  ·  ${member.phone}`, 340, 456);
 
-      ctx.fillStyle = '#0066B3';
+      ctx.fillStyle = '#1B6CA8';
       ctx.font = '600 16px "Noto Sans Ethiopic", sans-serif';
       const deptText =
         approvedDepts.length > 0
@@ -156,30 +156,30 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
     >
       <div
         id="badge-printable-area"
-        className="max-w-sm w-full bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl"
+        className="max-w-sm w-full glass-strong rounded-[28px] overflow-hidden border border-white/22 shadow-2xl"
       >
-        <div className="bg-[#002347] p-5 text-center text-white relative">
+        <div className="glass-hero-banner p-5 text-center text-white relative border-b border-white/15">
           <button
             type="button"
             onClick={onClose}
-            className="no-print absolute top-3.5 right-3.5 p-2 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors"
+            className="no-print absolute top-3.5 right-3.5 p-2 rounded-full text-white/80 hover:text-white hover:bg-white/12 transition-colors"
             aria-label="ዝጋ"
           >
             <X className="w-4 h-4" />
           </button>
-          <div className="w-11 h-11 rounded-full bg-white mx-auto flex items-center justify-center mb-2.5">
+          <div className="w-11 h-11 rounded-full bg-white mx-auto flex items-center justify-center mb-2.5 shadow-md">
             <FgbcLogo size={36} />
           </div>
-          <p className="text-[11px] font-medium text-blue-200">
+          <p className="text-[11px] font-medium text-[#8ef0d6]">
             የኢትዮጵያ ሙሉወንጌል አማኞች ቤተክርስቲያን
           </p>
           <h3 className="text-sm font-bold text-white mt-0.5">
-            የቦሌ አጥብያ · የአባልነት ዲጂታል ባጅ
+            የቦሌ አጥቢያ · የአባልነት ዲጂታል ባጅ
           </h3>
         </div>
 
         <div className="p-6 text-center space-y-4">
-          <div className="w-20 h-20 rounded-xl mx-auto bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center">
+          <div className="w-20 h-20 rounded-2xl mx-auto bg-white/10 border border-white/18 overflow-hidden flex items-center justify-center">
             {member.photoUrl ? (
               <img
                 src={member.photoUrl}
@@ -188,52 +188,52 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <User className="w-8 h-8 text-[#0066B3] dark:text-blue-400" />
+              <User className="w-8 h-8 text-[#8ef0d6]" />
             )}
           </div>
 
           <div>
-            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <p className="text-xs font-semibold text-[#8ef0d6]">
               የተረጋገጠ አባል · {member.registrationType}
             </p>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+            <h2 className="text-xl font-bold text-white mt-1">
               {member.fullName}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono-num mt-1">
+            <p className="text-xs text-white/70 font-mono-num mt-1">
               {member.badgeCode} · {member.phone}
             </p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+            <p className="text-xs text-white/75 mt-1">
               {member.address}
               {approvedDepts.length > 0 && ` · ${approvedDepts.map((d) => d.name).join(' / ')}`}
             </p>
           </div>
 
-          <div className="py-3 flex justify-center border-y border-slate-200 dark:border-slate-800">
-            <div className="p-2.5 bg-white rounded-xl border border-slate-200">
+          <div className="py-3 flex justify-center border-y border-white/14">
+            <div className="p-2.5 paper-surface rounded-2xl shadow-md">
               <canvas ref={qrCanvasRef} />
             </div>
           </div>
 
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            ይህንን QR ባጅ ለህብረት ስብሰባዎች፣ ኮንፈረንሶች እና የመገኘት (Attendance) ፈጣን ምዝገባ ይጠቀሙበት።
+          <p className="text-xs text-white/75 leading-relaxed">
+            ይህንን QR ባጅ ለህብረት ስብሰባዎች፣ ኮንፈረንሶች እና የመገኘት ፈጣን ምዝገባ ይጠቀሙበት።
           </p>
 
           <div className="no-print grid grid-cols-2 gap-3 pt-1">
             <button
               type="button"
               onClick={handlePrint}
-              className="py-2.5 px-4 rounded-lg bg-[#0066B3] hover:bg-[#003B6F] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+              className="py-2.5 px-4 rounded-full spatial-btn-soft text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
             >
               <Printer className="w-4 h-4" />
-              ፕሪንት አድርግ
+              አትም
             </button>
             <button
               type="button"
               onClick={handleDownloadPng}
-              className="py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+              className="py-2.5 px-4 rounded-full spatial-mint-btn text-xs inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
-              ዳውንሎድ (PNG)
+              አውርድ (PNG)
             </button>
           </div>
         </div>

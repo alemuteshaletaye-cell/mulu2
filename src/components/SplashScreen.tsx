@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FgbcLogo } from './FgbcLogo';
 
 interface SplashScreenProps {
@@ -7,52 +7,62 @@ interface SplashScreenProps {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ visible, onFinish }) => {
+  const [fading, setFading] = useState(false);
+
   useEffect(() => {
     if (!visible) return;
-    const timer = window.setTimeout(onFinish, 1950);
-    return () => window.clearTimeout(timer);
+    const t1 = window.setTimeout(() => setFading(true), 1200);
+    const t2 = window.setTimeout(() => onFinish(), 1650);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [visible, onFinish]);
 
   if (!visible) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-white dark:bg-slate-950 flex flex-col items-center justify-center px-6 transition-opacity duration-500"
-      role="dialog"
-      aria-label="እንኳን በደህና መጡ"
+      role="status"
+      aria-label="የቦሌ አጥቢያ ዲጂታል ሲስተም በመከፈት ላይ"
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 text-center transition-opacity duration-500 ${
+        fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
+      style={{
+        background:
+          'radial-gradient(60% 55% at 50% 42%, rgba(60, 196, 180, 0.22) 0%, #141917 65%, #0c100f 100%)',
+      }}
     >
-      <div className="splash-logo-wrap relative mb-6">
-        <div className="splash-ring absolute -inset-3 rounded-full border-2 border-[#0066B3]/25" />
-        <FgbcLogo size={116} animated />
-      </div>
+      <div className="glass rounded-[36px] px-9 py-10 sm:px-12 sm:py-11 flex flex-col items-center max-w-md w-full border border-white/20">
+        <div className="relative flex items-center justify-center mb-6">
+          <div className="splash-ring absolute w-28 h-28 rounded-full border border-[#7ee8d0]/40" />
+          <div
+            className="splash-ring absolute w-28 h-28 rounded-full border border-[#e3fbb0]/25"
+            style={{ animationDelay: '0.8s' }}
+          />
+          <div className="splash-logo-wrap relative z-10 p-4 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 shadow-lg">
+            <FgbcLogo size={68} animated />
+          </div>
+        </div>
 
-      <div className="text-center max-w-md space-y-2">
-        <p className="text-xs font-semibold text-[#D84374]">እንኳን በደህና መጡ</p>
-        <h1 className="text-xl sm:text-2xl font-bold text-[#003B6F] dark:text-slate-100 leading-snug">
-          የኢትዮጵያ ሙሉወንጌል አማኞች ቤተክርስቲያን
-        </h1>
-        <p className="text-sm font-medium text-[#0066B3] dark:text-blue-400">
-          የቦሌ አጥብያ · ዲጂታል አስተዳደር ሲስተም
+        <p className="text-[11px] font-semibold tracking-wider text-[#8ef0d6] mb-1.5">
+          የቦሌ አጥቢያ · ዲጂታል መቅደስ
         </p>
 
-        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 mt-4">
-          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-            “ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።”
-          </p>
-          <p className="text-xs font-medium text-[#D84374] mt-1">ወደ ዕብራውያን 13፡8</p>
-        </div>
+        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white max-w-sm leading-snug">
+          የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን
+        </h1>
 
-        <div className="w-44 h-1 bg-slate-200 dark:bg-slate-800 rounded-full mx-auto mt-5 overflow-hidden">
-          <div className="splash-progress-bar h-full w-full bg-[#0066B3] rounded-full" />
-        </div>
+        <p className="mt-2.5 text-xs text-white/70 max-w-xs leading-relaxed">
+          “ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።” · ዕብ 13፡8
+        </p>
 
-        <button
-          type="button"
-          onClick={onFinish}
-          className="mt-4 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-        >
-          ቀጥታ ግባ
-        </button>
+        <div className="mt-7 w-44 h-1.5 rounded-full bg-white/15 overflow-hidden">
+          <div
+            className="splash-progress-bar h-full w-full rounded-full"
+            style={{ background: 'var(--grad)' }}
+          />
+        </div>
       </div>
     </div>
   );

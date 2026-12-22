@@ -1,18 +1,45 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  Award,
   Check,
   Copy,
   Download,
+  Home,
   KeyRound,
+  Package,
+  PhoneOff,
+  Printer,
   QrCode,
   RefreshCw,
   Search,
   ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Trash2,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import { Department, DeptId, Member, VALIDATION_LIMITS } from '../types';
+import {
+  AssetCondition,
+  BOLE_ZONES,
+  ChurchAsset,
+  Department,
+  DeptId,
+  Member,
+  SPIRITUAL_STAGES,
+  SpiritualStage,
+  VALIDATION_LIMITS,
+} from '../types';
 import { exportToCsv } from '../utils/exportCsv';
 import {
   generateOfficePassword,
@@ -21,6 +48,7 @@ import {
   suggestUsername,
 } from '../utils/memberAuth';
 import { AnimatedCounter } from './AnimatedCounter';
+import { FgbcLogo } from './FgbcLogo';
 
 export interface IssuedCredentialSlip {
   fullName: string;
@@ -29,38 +57,102 @@ export interface IssuedCredentialSlip {
   password: string;
 }
 
+type CertificateType = 'baptism' | 'marriage' | 'dedication' | 'transfer';
+
 interface MembershipAdminPortalProps {
   members: Member[];
   departments: Department[];
+  assets: ChurchAsset[];
+  onSeedStarterData?: () => Promise<void>;
   onRegisterOfficeMember: (payload: {
     fullName: string;
     phone: string;
     address: string;
+    zone: string;
+    householdName: string;
+    hasSmartphone: boolean;
+    baptized: boolean;
+    spiritualStage: SpiritualStage;
     deptId: DeptId | '';
-    username: string;
-    password: string;
+    username?: string;
+    password?: string;
   }) => Promise<IssuedCredentialSlip | null>;
   onResetMemberCredentials: (
     member: Member,
     username: string,
     password: string
   ) => Promise<IssuedCredentialSlip | null>;
+  onAddChurchAsset: (payload: {
+    name: string;
+    category: string;
+    quantity: number;
+    condition: AssetCondition;
+    location: string;
+    serialOrTag: string;
+  }) => Promise<void>;
+  onDeleteChurchAsset: (assetId: string) => Promise<void>;
   onOpenBadge: (member: Member) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
+const CERTIFICATE_META: Record<
+  CertificateType,
+  { title: string; subtitle: string; bodyIntro: string; secondaryLabel: string }
+> = {
+  baptism: {
+    title: 'የጥምቀት ምስክር ወረቀት',
+    subtitle: 'Certificate of Water Baptism',
+    bodyIntro:
+      'ጌታችንና መድኃኒታችን ኢየሱስ ክርስቶስን እንደ ግል አዳኝ በመቀበል በአብ፣ በወልድ እና በመንፈስ ቅዱስ ስም በውኃ መጠመቃቸውን ቤተክርስቲያናችን በደስታ ትመሰክራለች።',
+    secondaryLabel: 'የጥምቀት ቀን እና ያጠመቁ መጋቢ',
+  },
+  marriage: {
+    title: 'የጋብቻ ምስክር ወረቀት',
+    subtitle: 'Certificate of Christian Marriage',
+    bodyIntro:
+      'በእግዚአብሔር ፊት እና በቤተክርስቲያን ምስክርነት ቅዱስ ጋብቻቸውን በጸሎትና በቡራኬ መፈጸማቸውን ይህ የምስክር ወረቀት ያረጋግጣል።',
+    secondaryLabel: 'የተጋቢዋ / የተጋቢው ሙሉ ስም',
+  },
+  dedication: {
+    title: 'የህጻናት ምርቃት ወረቀት',
+    subtitle: 'Certificate of Child Dedication',
+    bodyIntro:
+      'ይህ ህጻን በቤተክርስቲያን ጉባኤ ፊት ለእግዚአብሔር መሰጠቱንና በጸሎት መባረኩን በደስታ እንመሰክራለን።',
+    secondaryLabel: 'የወላጆች ሙሉ ስም',
+  },
+  transfer: {
+    title: 'የዝውውር ሸኚ ደብዳቤ',
+    subtitle: 'Official Church Membership Transfer Letter',
+    bodyIntro:
+      'ከዚህ በታች ስማቸው የተጠቀሰው የቤተክርስቲያናችን ታማኝ አባል የነበሩ ሲሆን፣ በመልካም ክርስቲያናዊ ምስክርነት ወደ ሚሄዱበት አጥቢያ ቤተክርስቲያን በፍቅር ሸኝተናቸዋል።',
+    secondaryLabel: 'የሚዛወሩበት ቤተክርስቲያን / ከተማ',
+  },
+};
+
 export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   members,
   departments,
+  assets,
+  onSeedStarterData,
   onRegisterOfficeMember,
   onResetMemberCredentials,
+  onAddChurchAsset,
+  onDeleteChurchAsset,
   onOpenBadge,
   onNotify,
 }) => {
-  // New member + credentials registration state
+  const [deskTab, setDeskTab] = useState<'registry' | 'assets' | 'certificates'>('registry');
+  const [seedingStarter, setSeedingStarter] = useState(false);
+
+  // New member registration state
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [zone, setZone] = useState(BOLE_ZONES[0]);
+  const [householdName, setHouseholdName] = useState('');
+  const [hasSmartphone, setHasSmartphone] = useState(true);
+  const [baptized, setBaptized] = useState(true);
+  const [spiritualStage, setSpiritualStage] = useState<SpiritualStage>('አዲስ አማኝ');
   const [deptId, setDeptId] = useState<DeptId | ''>('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState(() => generateOfficePassword(8));
@@ -70,7 +162,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   const [credentialSlip, setCredentialSlip] = useState<IssuedCredentialSlip | null>(null);
   const [copiedSlip, setCopiedSlip] = useState(false);
 
-  // Reset / issue login modal for existing members
+  // Reset / issue login modal
   const [resetTarget, setResetTarget] = useState<Member | null>(null);
   const [resetUsername, setResetUsername] = useState('');
   const [resetPassword, setResetPassword] = useState('');
@@ -78,18 +170,44 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
   // Directory filters
   const [search, setSearch] = useState('');
-  const [deptFilter, setDeptFilter] = useState<DeptId | 'all' | 'none'>('all');
+  const [phoneFilter, setPhoneFilter] = useState<'all' | 'smartphone' | 'offline'>('all');
+  const [zoneFilter, setZoneFilter] = useState<string>('all');
+
+  // Church Assets form state
+  const [assetName, setAssetName] = useState('');
+  const [assetCategory, setAssetCategory] = useState('የድምፅ እና ሙዚቃ መሳሪያ');
+  const [assetQty, setAssetQty] = useState('1');
+  const [assetCondition, setAssetCondition] = useState<AssetCondition>('ጥሩ (Good)');
+  const [assetLocation, setAssetLocation] = useState('ዋናው አዳራሽ');
+  const [assetTag, setAssetTag] = useState('');
+  const [savingAsset, setSavingAsset] = useState(false);
+
+  // Printable Amharic Certificates state
+  const [certType, setCertType] = useState<CertificateType>('baptism');
+  const [certRecipient, setCertRecipient] = useState('');
+  const [certSecondary, setCertSecondary] = useState('');
+  const [certDate, setCertDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [certRef] = useState(() => `ECMS-BL-${Math.floor(10000 + Math.random() * 90000)}`);
+  const [certNotes, setCertNotes] = useState('');
 
   const stats = useMemo(() => {
-    const withCreds = members.filter((m) => m.hasCredentials || Boolean(m.username)).length;
-    const inMinistries = members.filter((m) =>
-      Object.values(m.deptStatus || {}).includes('approved')
-    ).length;
-    return {
-      total: members.length,
-      withCreds,
-      inMinistries,
-    };
+    const smartphone = members.filter((m) => m.hasSmartphone !== false).length;
+    const offline = members.filter((m) => m.hasSmartphone === false).length;
+    const households = new Set(
+      members.map((m) => (m.householdName || '').trim()).filter(Boolean)
+    ).size;
+    return { total: members.length, smartphone, offline, households };
+  }, [members]);
+
+  const zoneChartData = useMemo(() => {
+    return BOLE_ZONES.map((z) => {
+      const inZone = members.filter((m) => m.zone === z);
+      return {
+        name: z.split('—')[0].trim(),
+        ስማርት: inZone.filter((m) => m.hasSmartphone !== false).length,
+        ስልክ_የሌለው: inZone.filter((m) => m.hasSmartphone === false).length,
+      };
+    });
   }, [members]);
 
   const filteredMembers = useMemo(() => {
@@ -100,17 +218,17 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         m.fullName.toLowerCase().includes(q) ||
         m.phone.toLowerCase().includes(q) ||
         m.address.toLowerCase().includes(q) ||
+        (m.zone || '').toLowerCase().includes(q) ||
+        (m.householdName || '').toLowerCase().includes(q) ||
         m.badgeCode.toLowerCase().includes(q) ||
         (m.username || '').toLowerCase().includes(q);
       if (!matchText) return false;
-
-      if (deptFilter === 'all') return true;
-      if (deptFilter === 'none') {
-        return !Object.values(m.deptStatus || {}).includes('approved');
-      }
-      return m.deptStatus?.[deptFilter] === 'approved';
+      if (phoneFilter === 'smartphone' && m.hasSmartphone === false) return false;
+      if (phoneFilter === 'offline' && m.hasSmartphone !== false) return false;
+      if (zoneFilter !== 'all' && m.zone !== zoneFilter) return false;
+      return true;
     });
-  }, [deptFilter, members, search]);
+  }, [members, phoneFilter, search, zoneFilter]);
 
   const handleAutoFillCredentials = () => {
     const suffix = String(Math.floor(1000 + Math.random() * 9000));
@@ -120,29 +238,33 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanUser = normalizeUsername(username);
     if (fullName.trim().length < 2 || phone.trim().length < 7 || address.trim().length < 2) {
-      onNotify('እባክዎ ሙሉ ስም፣ ስልክ ቁጥር እና መኖሪያ ሰፈር በትክክል ያስገቡ።', true);
-      return;
-    }
-    if (!isValidUsername(cleanUser)) {
-      onNotify(
-        'የተጠቃሚ ስም (Username) ከ3-32 የእንግሊዝኛ ፊደል/ቁጥር (a-z, 0-9, ., _, -) መሆን አለበት።',
-        true
-      );
-      return;
-    }
-    if (password.trim().length < 6) {
-      onNotify('የይለፍ ቃሉ (Password) ቢያንስ 6 ፊደላት/ቁጥሮች መሆን አለበት።', true);
+      onNotify('እባክዎ ሙሉ ስም፣ ስልክ ቁጥር እና መኖሪያ አድራሻ በትክክል ያስገቡ።', true);
       return;
     }
 
-    const duplicateUsername = members.find(
-      (m) => (m.username || '').toLowerCase() === cleanUser
-    );
-    if (duplicateUsername) {
-      onNotify(`ይህ የተጠቃሚ ስም (@${cleanUser}) ቀድሞ ለሌላ አባል ተሰጥቷል!`, true);
-      return;
+    let cleanUser: string | undefined;
+    let cleanPass: string | undefined;
+
+    if (hasSmartphone) {
+      cleanUser = normalizeUsername(username);
+      cleanPass = password.trim();
+      if (!isValidUsername(cleanUser)) {
+        onNotify(
+          'የተጠቃሚ ስም (Username) ከ3-32 የእንግሊዝኛ ፊደል/ቁጥር (a-z, 0-9, ., _, -) መሆን አለበት።',
+          true
+        );
+        return;
+      }
+      if (cleanPass.length < 6) {
+        onNotify('የይለፍ ቃሉ (Password) ቢያንስ 6 ፊደላት/ቁጥሮች መሆን አለበት።', true);
+        return;
+      }
+      const duplicate = members.find((m) => (m.username || '').toLowerCase() === cleanUser);
+      if (duplicate) {
+        onNotify(`ይህ የተጠቃሚ ስም (@${cleanUser}) ቀድሞ ለሌላ አባል ተሰጥቷል!`, true);
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -151,22 +273,38 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         fullName: fullName.trim().slice(0, VALIDATION_LIMITS.fullNameMax),
         phone: phone.trim().slice(0, VALIDATION_LIMITS.phoneMax),
         address: address.trim().slice(0, VALIDATION_LIMITS.addressMax),
+        zone,
+        householdName: householdName.trim().slice(0, VALIDATION_LIMITS.householdMax),
+        hasSmartphone,
+        baptized,
+        spiritualStage,
         deptId,
         username: cleanUser,
-        password: password.trim(),
+        password: cleanPass,
       });
       if (slip) {
         setCredentialSlip(slip);
         setCopiedSlip(false);
-        setFullName('');
-        setPhone('');
-        setAddress('');
-        setDeptId('');
-        setUsername('');
-        setPassword(generateOfficePassword(8));
       }
+      setFullName('');
+      setPhone('');
+      setAddress('');
+      setHouseholdName('');
+      setDeptId('');
+      setUsername('');
+      setPassword(generateOfficePassword(8));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSeedClick = async () => {
+    if (!onSeedStarterData) return;
+    setSeedingStarter(true);
+    try {
+      await onSeedStarterData();
+    } finally {
+      setSeedingStarter(false);
     }
   };
 
@@ -181,25 +319,17 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     e.preventDefault();
     if (!resetTarget) return;
     const cleanUser = normalizeUsername(resetUsername);
-    if (!isValidUsername(cleanUser)) {
-      onNotify(
-        'የተጠቃሚ ስም (Username) ከ3-32 የእንግሊዝኛ ፊደል/ቁጥር (a-z, 0-9, ., _, -) መሆን አለበት።',
-        true
-      );
-      return;
-    }
-    if (resetPassword.trim().length < 6) {
-      onNotify('የይለፍ ቃሉ (Password) ቢያንስ 6 ፊደላት/ቁጥሮች መሆን አለበት።', true);
+    if (!isValidUsername(cleanUser) || resetPassword.trim().length < 6) {
+      onNotify('ትክክለኛ Username እና ቢያንስ 6 ፊደል Password ያስገቡ።', true);
       return;
     }
     const duplicate = members.find(
       (m) => m.id !== resetTarget.id && (m.username || '').toLowerCase() === cleanUser
     );
     if (duplicate) {
-      onNotify(`ይህ የተጠቃሚ ስም (@${cleanUser}) ቀድሞ ለሌላ አባል ተሰጥቷል!`, true);
+      onNotify(`ይህ የተጠቃሚ ስም (@${cleanUser}) ቀድሞ ተይዟል!`, true);
       return;
     }
-
     setResetting(true);
     try {
       const slip = await onResetMemberCredentials(resetTarget, cleanUser, resetPassword.trim());
@@ -213,9 +343,36 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     }
   };
 
+  const handleAddAssetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (assetName.trim().length < 2) return;
+    setSavingAsset(true);
+    try {
+      await onAddChurchAsset({
+        name: assetName.trim().slice(0, VALIDATION_LIMITS.assetNameMax),
+        category: assetCategory,
+        quantity: Math.max(1, Math.floor(Number(assetQty || 1))),
+        condition: assetCondition,
+        location: assetLocation.trim() || 'ዋናው ህንፃ',
+        serialOrTag: assetTag.trim(),
+      });
+      setAssetName('');
+      setAssetQty('1');
+      setAssetTag('');
+    } finally {
+      setSavingAsset(false);
+    }
+  };
+
+  const handlePrintCertificate = () => {
+    document.body.classList.add('print-cert-mode');
+    window.print();
+    setTimeout(() => document.body.classList.remove('print-cert-mode'), 500);
+  };
+
   const copySlipText = () => {
     if (!credentialSlip) return;
-    const text = `የቦሌ ሙሉወንጌል አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nUsername: ${credentialSlip.username}\nPassword: ${credentialSlip.password}`;
+    const text = `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nUsername: ${credentialSlip.username}\nPassword: ${credentialSlip.password}`;
     navigator.clipboard?.writeText(text);
     setCopiedSlip(true);
     onNotify('የአባሉ የመግቢያ መረጃ ተቀድቷል!');
@@ -223,493 +380,919 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
   const handleExportCsv = () => {
     exportToCsv(
-      `bole-fgbc-membership-directory-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['መለያ ባጅ', 'ሙሉ ስም', 'Username', 'ስልክ ቁጥር', 'መኖሪያ ሰፈር', 'ዘርፎች'],
+      `bole-ecms-secretariat-members-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['መለያ ባጅ', 'ሙሉ ስም', 'ስማርት ስልክ', 'Username', 'ስልክ', 'ቀጠና', 'ቤተሰብ', 'አድራሻ'],
       filteredMembers.map((m) => [
         m.badgeCode,
         m.fullName,
+        m.hasSmartphone === false ? 'የለውም (Offline)' : 'አለው (App)',
         m.username || '-',
         m.phone,
+        m.zone || '-',
+        m.householdName || '-',
         m.address,
-        departments
-          .filter((d) => m.deptStatus?.[d.id] === 'approved')
-          .map((d) => d.name)
-          .join(' / ') || 'አጠቃላይ ምዕመን',
       ])
     );
     onNotify('የአባላት መዝገብ በCSV ወርዷል!');
   };
 
+  const certMeta = CERTIFICATE_META[certType];
+
   return (
     <div className="space-y-6">
-      {/* LIVE OFFICE KPI STRIP WITH ANIMATED COUNTERS */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#002347] text-white rounded-2xl p-5">
-          <div className="flex items-center justify-between text-xs text-blue-200 mb-2">
-            <span>ጠቅላላ የተመዘገቡ አባላት</span>
-            <Users className="w-4 h-4 text-blue-300" />
+      {members.length === 0 && onSeedStarterData && (
+        <div className="rounded-3xl border border-[#7ee8d0]/30 bg-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#8ef0d6] shrink-0" />
+              የአባላት እና የንብረት መዝገብ ባዶ ነው
+            </p>
+            <p className="text-xs text-white/72 leading-relaxed">
+              በአንድ ጠቅታ የቦሌ አጥቢያ ናሙና አባላትን (bole.member)፣ ቀጠናዎችን እና ንብረቶችን ወደ ሲስተሙ ያስገቡ።
+            </p>
           </div>
-          <p className="text-3xl font-bold">
-            <AnimatedCounter value={stats.total} duration={950} />
+          <button
+            type="button"
+            disabled={seedingStarter}
+            onClick={handleSeedClick}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs"
+          >
+            <Sparkles className="w-4 h-4" />
+            {seedingStarter ? 'መረጃ በመጫን ላይ...' : 'ጅማሬ ናሙና መረጃ አስገባ'}
+          </button>
+        </div>
+      )}
+
+      {/* ARCHITECTURAL SECRETARIAT KPI STRIP */}
+      <div className="glass-panel rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/12">
+        <div className="glass-hero-banner text-white p-5 sm:p-6">
+          <div className="flex items-center justify-between text-xs text-[#8ef0d6] mb-2">
+            <span>ጠቅላላ አባላት</span>
+            <Users className="w-4 h-4 text-[#e3fbb0]" />
+          </div>
+          <p className="text-3xl font-bold tracking-tight tabular-nums">
+            <AnimatedCounter value={stats.total} duration={1000} />
           </p>
-          <p className="text-xs text-blue-200 mt-1.5">በቦሌ አጥብያ ጽህፈት ቤት መዝገብ</p>
+          <p className="text-xs text-white/80 mt-1.5">በጽህፈት ቤት የተመዘገቡ</p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
-            <span>መግቢያ (Username/Password) የተሰጣቸው</span>
-            <KeyRound className="w-4 h-4 text-[#0066B3] dark:text-blue-400" />
+        <div className="p-5 sm:p-6">
+          <div className="flex items-center justify-between text-xs text-white/62 mb-2">
+            <span>ስማርት ስልክ ያላቸው</span>
+            <Smartphone className="w-4 h-4 text-[#8ef0d6]" />
           </div>
-          <p className="text-3xl font-bold text-[#0066B3] dark:text-blue-400">
-            <AnimatedCounter value={stats.withCreds} duration={950} />
+          <p className="text-3xl font-bold text-[#8ef0d6] tracking-tight tabular-nums">
+            <AnimatedCounter value={stats.smartphone} duration={950} />
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-            በምስጠራ (PBKDF2) የተጠበቁ መለያዎች
+          <p className="text-xs text-white/62 mt-1.5">
+            በሞባይል አፕ መለያ የሚጠቀሙ
           </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
-            <span>በህብረቶች የታቀፉ አባላት</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+        <div className="p-5 sm:p-6">
+          <div className="flex items-center justify-between text-xs text-white/62 mb-2">
+            <span>ስማርት ስልክ የሌላቸው</span>
+            <PhoneOff className="w-4 h-4 text-brand-rose" />
           </div>
-          <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">
-            <AnimatedCounter value={stats.inMinistries} duration={950} />
+          <p className="text-3xl font-bold text-brand-rose tracking-tight tabular-nums">
+            <AnimatedCounter value={stats.offline} duration={900} />
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-            ቢያንስ በአንድ የአገልግሎት ዘርፍ የጸደቁ
+          <p className="text-xs text-white/62 mt-1.5">
+            በስልክ እና በቀጠና የሚከታተሉ
+          </p>
+        </div>
+
+        <div className="p-5 sm:p-6">
+          <div className="flex items-center justify-between text-xs text-white/62 mb-2">
+            <span>ቤተሰቦች እና ንብረቶች</span>
+            <Home className="w-4 h-4 text-emerald-600" />
+          </div>
+          <p className="text-3xl font-bold text-[#8ef0d6] tracking-tight tabular-nums">
+            <AnimatedCounter value={stats.households} duration={850} />
+          </p>
+          <p className="text-xs text-white/62 mt-1.5">
+            ቤተሰቦች · {assets.length} የቤተክርስቲያን ንብረቶች
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT 4 COLS: OFFICE MEMBER REGISTRATION + USERNAME/PASSWORD ISSUANCE */}
-        <section className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-[#D84374]" />
-              አዲስ አባል መመዝገቢያ እና መግቢያ መስጫ
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-              አባላት ወደ ሲስተሙ የሚገቡት እዚህ ጽህፈት ቤቱ በሚሰጣቸው Username እና Password ብቻ ነው።
-            </p>
-          </div>
+      {/* CLEAN 3-TAB SECRETARIAT SWITCHER */}
+      <div className="flex items-center gap-1 p-1 rounded-[24px] bg-white/[0.08] border border-white/12 w-full sm:w-fit overflow-x-auto no-scrollbar">
+        {(
+          [
+            ['registry', 'የአባላት ምዝገባ እና ቀጠና'],
+            ['assets', `የቤተክርስቲያን ንብረት (${assets.length})`],
+            ['certificates', 'የምስክር ወረቀቶች እና ደብዳቤዎች'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setDeskTab(id)}
+            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              deskTab === id
+                ? 'bg-white/10 text-white shadow-2xs'
+                : 'text-white/72 hover:text-[#0B1220] dark:hover:text-white'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                ሙሉ ስም <span className="text-[#D84374]">*</span>
-              </label>
+      {/* TAB 1: MEMBER REGISTRATION (SMARTPHONE vs NON-SMARTPHONE) + ZONES + DIRECTORY */}
+      {deskTab === 'registry' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Registration Form (5 cols) */}
+            <section className="lg:col-span-5 glass-panel rounded-3xl p-6 space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <UserPlus className="w-4 h-4 text-[#8ef0d6]" />
+                  አዲስ አባል ምዝገባ (ጽህፈት ቤት)
+                </h2>
+                <p className="text-xs text-white/62 mt-1">
+                  ስማርት ስልክ ያላቸውን በUsername/Password፣ የሌላቸውን ደግሞ ለቀጠና እና የእረኝነት ክትትል ይመዝግቡ።
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                {/* Smartphone vs Non-Smartphone Category Switch */}
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-white/[0.09]">
+                  <button
+                    type="button"
+                    onClick={() => setHasSmartphone(true)}
+                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                      hasSmartphone
+                        ? 'glass-panel text-[#8ef0d6] shadow-sm'
+                        : 'text-white/68'
+                    }`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                    ስማርት ስልክ ያለው
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHasSmartphone(false)}
+                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                      !hasSmartphone
+                        ? 'glass-panel text-[#D14B72] shadow-sm'
+                        : 'text-white/68'
+                    }`}
+                  >
+                    <PhoneOff className="w-3.5 h-3.5" />
+                    ስማርት ስልክ የሌለው
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="ሙሉ ስም *"
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="ስልክ ቁጥር (09...) *"
+                    className="px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+                  />
+                  <input
+                    type="text"
+                    value={householdName}
+                    onChange={(e) => setHouseholdName(e.target.value)}
+                    placeholder="የቤተሰብ ስም (Family Link)"
+                    className="px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={zone}
+                    onChange={(e) => setZone(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  >
+                    {BOLE_ZONES.map((z) => (
+                      <option key={z} value={z}>
+                        {z}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="ዝርዝር ሰፈር / የቤት ቁጥር *"
+                    className="px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={spiritualStage}
+                    onChange={(e) => setSpiritualStage(e.target.value as SpiritualStage)}
+                    className="px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  >
+                    {SPIRITUAL_STAGES.map((st) => (
+                      <option key={st} value={st}>
+                        ደረጃ፡ {st}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label className="min-h-[42px] px-3 py-2 rounded-xl ecms-input flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={baptized}
+                      onChange={(e) => setBaptized(e.target.checked)}
+                      className="w-4 h-4 rounded text-[#8ef0d6]"
+                    />
+                    <span>በውኃ ተጠምቀዋል (Baptized)</span>
+                  </label>
+                </div>
+
+                <select
+                  value={deptId}
+                  onChange={(e) => setDeptId(e.target.value as DeptId | '')}
+                  className="w-full px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                >
+                  <option value="">መነሻ ህብረት / ትምህርት (አማራጭ)</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+
+                {/* Credentials Box ONLY when Smartphone Holder */}
+                {hasSmartphone ? (
+                  <div className="p-3.5 rounded-xl bg-white/[0.07] border border-white/14 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#8ef0d6] inline-flex items-center gap-1.5">
+                        <KeyRound className="w-3.5 h-3.5" />
+                        የሞባይል መግቢያ (Username &amp; Password)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleAutoFillCredentials}
+                        className="text-xs font-semibold text-brand-rose hover:underline inline-flex items-center gap-1"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        በራስ-ሰር ፍጠር
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="Username (dawit.4821)"
+                        className="px-3 py-2 rounded-lg ecms-input text-base sm:text-xs font-mono-num"
+                      />
+                      <input
+                        type="text"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Password"
+                        className="px-3 py-2 rounded-lg ecms-input text-base sm:text-xs font-mono-num"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-rose-500/16 border border-[#fda4cf]/30 text-xs text-[#fda4cf] leading-relaxed">
+                    ስማርት ስልክ የሌላቸው አባላት የመግቢያ Password አያስፈልጋቸውም፤ በቀጠና እና በቤተሰብ ተሳስረው ለስልክ እና ለእረኝነት ጉብኝት ይመዘገባሉ። ወደፊት ስማርት ስልክ ሲያገኙ መለያ መስጠት ይቻላል።
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full min-h-[44px] py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold transition-colors"
+                >
+                  {submitting
+                    ? 'በመመዝገብ ላይ...'
+                    : hasSmartphone
+                    ? 'አባሉን መዝግብ እና መግቢያ ስጥ'
+                    : 'አባሉን ለቀጠና ክትትል መዝግብ'}
+                </button>
+              </form>
+            </section>
+
+            {/* Zone & Smartphone Comparison Chart + Directory (7 cols) */}
+            <div className="lg:col-span-7 space-y-6">
+              <section className="glass-panel rounded-[24px] p-5">
+                <h3 className="text-sm font-bold text-white mb-1">
+                  የቀጠና እና የስማርት ስልክ ንጽጽር (Zones Breakdown)
+                </h3>
+                <p className="text-xs text-white/62 mb-3">
+                  በእያንዳንዱ ቀጠና ያሉ ስማርት ስልክ ያላቸው እና የሌላቸው አባላት ብዛት
+                </p>
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={zoneChartData} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.45} />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar dataKey="ስማርት" fill="#1B6CA8" radius={[5, 5, 0, 0]} />
+                      <Bar dataKey="ስልክ_የሌለው" fill="#D14B72" radius={[5, 5, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </section>
+
+              <section className="glass-panel rounded-[24px] overflow-hidden">
+                <div className="p-4 border-b border-white/12 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="w-3.5 h-3.5 text-white/55 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="በስም፣ ስልክ፣ ቤተሰብ ወይም ባጅ ፈልግ..."
+                      className="w-full pl-8 pr-3 py-2 rounded-lg ecms-input text-base sm:text-xs"
+                    />
+                  </div>
+
+                  <select
+                    value={zoneFilter}
+                    onChange={(e) => setZoneFilter(e.target.value)}
+                    className="px-2.5 py-2 rounded-lg ecms-input text-base sm:text-xs"
+                  >
+                    <option value="all">ሁሉም ቀጠናዎች</option>
+                    {BOLE_ZONES.map((z) => (
+                      <option key={z} value={z}>
+                        {z.split('—')[0].trim()}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.09]">
+                    {(
+                      [
+                        ['all', 'ሁሉም'],
+                        ['smartphone', 'ስማርት'],
+                        ['offline', 'Offline'],
+                      ] as const
+                    ).map(([k, lbl]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setPhoneFilter(k)}
+                        className={`px-2 py-1 rounded text-[11px] font-semibold ${
+                          phoneFilter === k
+                            ? 'bg-white text-[#0c2b27] shadow-sm'
+                            : 'text-white/62'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </button>
+                </div>
+
+                <div className="divide-y divide-white/12 max-h-[420px] overflow-y-auto">
+                  {filteredMembers.length === 0 ? (
+                    <p className="py-10 text-center text-xs text-white/62">
+                      በዚህ ማጣሪያ የተገኘ አባል የለም።
+                    </p>
+                  ) : (
+                    filteredMembers.map((m) => (
+                      <div
+                        key={m.id}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.07]"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold text-white">
+                              {m.fullName}
+                            </span>
+                            <span className="text-[11px] font-mono-num text-white/62">
+                              {m.badgeCode}
+                            </span>
+                            <span className="text-white/75">·</span>
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                m.hasSmartphone === false ? 'text-[#D14B72]' : 'text-[#8ef0d6]'
+                              }`}
+                            >
+                              {m.hasSmartphone === false
+                                ? 'ስማርት ስልክ የለውም'
+                                : m.username
+                                ? `@${m.username}`
+                                : 'ስማርት ስልክ'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-white/62">
+                            {m.phone} · {m.zone || m.address}
+                            {m.householdName ? ` · ቤተሰብ፡ ${m.householdName}` : ''}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openResetModal(m)}
+                            className="px-2.5 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-[11px] font-semibold inline-flex items-center gap-1"
+                          >
+                            <KeyRound className="w-3 h-3 text-[#8ef0d6]" />
+                            {m.username ? 'መግቢያ አድስ' : 'መግቢያ ስጥ'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenBadge(m)}
+                            className="p-1.5 rounded-lg border border-white/20 hover:bg-white/12"
+                            aria-label="ባጅ ክፈት"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: CHURCH ASSETS & INVENTORY TRACKER */}
+      {deskTab === 'assets' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <section className="lg:col-span-4 glass-panel rounded-[24px] p-6 space-y-4">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Package className="w-4 h-4 text-[#8ef0d6]" />
+              አዲስ የቤተክርስቲያን ንብረት መዝግብ
+            </h3>
+            <form onSubmit={handleAddAssetSubmit} className="space-y-3">
               <input
                 type="text"
                 required
-                maxLength={VALIDATION_LIMITS.fullNameMax}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="ለምሳሌ ዳዊት ተስፋዬ ገብሬ"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+                value={assetName}
+                onChange={(e) => setAssetName(e.target.value)}
+                placeholder="የንብረቱ ስም (ምሳሌ: Yamaha Mixer, ፕሮጀክተር...)"
+                className="w-full px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
               />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  ስልክ ቁጥር <span className="text-[#D84374]">*</span>
-                </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <select
+                  value={assetCategory}
+                  onChange={(e) => setAssetCategory(e.target.value)}
+                  className="px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                >
+                  <option value="የድምፅ እና ሙዚቃ መሳሪያ">የድምፅ እና ሙዚቃ</option>
+                  <option value="ሚዲያ እና ካሜራ">ሚዲያ እና ካሜራ</option>
+                  <option value="የአዳራሽ ወንበር እና ዕቃ">የአዳራሽ ዕቃ</option>
+                  <option value="የጽህፈት ቤት ኮምፒውተር">የቢሮ ዕቃ</option>
+                  <option value="ተሽከርካሪ / ጄኔሬተር">ተሽከርካሪ / ኃይል</option>
+                </select>
                 <input
-                  type="tel"
+                  type="number"
+                  min={1}
                   required
-                  maxLength={VALIDATION_LIMITS.phoneMax}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0911..."
-                  className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono-num text-slate-900 dark:text-slate-100"
+                  value={assetQty}
+                  onChange={(e) => setAssetQty(e.target.value)}
+                  placeholder="ብዛት"
+                  className="px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  መኖሪያ ሰፈር <span className="text-[#D84374]">*</span>
-                </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <select
+                  value={assetCondition}
+                  onChange={(e) => setAssetCondition(e.target.value as AssetCondition)}
+                  className="px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                >
+                  <option value="አዲስ (New)">አዲስ (New)</option>
+                  <option value="ጥሩ (Good)">ጥሩ (Good)</option>
+                  <option value="ጥገና ይፈልጋል (Needs Repair)">ጥገና ይፈልጋል</option>
+                </select>
                 <input
                   type="text"
                   required
-                  maxLength={VALIDATION_LIMITS.addressMax}
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="ቦሌ / ገርጂ"
-                  className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                  value={assetLocation}
+                  onChange={(e) => setAssetLocation(e.target.value)}
+                  placeholder="የሚገኝበት ቦታ"
+                  className="px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
                 />
               </div>
+              <input
+                type="text"
+                value={assetTag}
+                onChange={(e) => setAssetTag(e.target.value)}
+                placeholder="መለያ ቁጥር / Serial Tag (አማራጭ)"
+                className="w-full px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+              />
+              <button
+                type="submit"
+                disabled={savingAsset}
+                className="w-full min-h-[44px] py-2.5 rounded-xl spatial-mint-btn text-xs font-semibold"
+              >
+                {savingAsset ? 'በመመዝገብ ላይ...' : 'ንብረቱን መዝግብ'}
+              </button>
+            </form>
+          </section>
+
+          <section className="lg:col-span-8 glass-panel rounded-[24px] overflow-hidden">
+            <div className="p-5 border-b border-white/12 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">
+                የቤተክርስቲያን ቋሚ ንብረት መዝገብ ({assets.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  exportToCsv(
+                    `bole-ecms-assets-${new Date().toISOString().slice(0, 10)}.csv`,
+                    ['ንብረት', 'ምድብ', 'ብዛት', 'ሁኔታ', 'ቦታ', 'መለያ'],
+                    assets.map((a) => [a.name, a.category, a.quantity, a.condition, a.location, a.serialOrTag || '-'])
+                  );
+                  onNotify('የንብረት መዝገብ በCSV ወርዷል!');
+                }}
+                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold text-white/90 inline-flex items-center gap-1"
+              >
+                <Download className="w-3.5 h-3.5" />
+                CSV
+              </button>
+            </div>
+            {assets.length === 0 ? (
+              <p className="py-12 text-center text-xs text-white/62">
+                ገና የተመዘገበ ንብረት የለም — የመጀመሪያውን ንብረት ከግራ በኩል ይመዝግቡ።
+              </p>
+            ) : (
+              <>
+                {/* Mobile Stacked Cards */}
+                <div className="md:hidden divide-y divide-white/12">
+                  {assets.map((a) => (
+                    <div key={a.id} className="p-4 flex items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-sm font-bold text-white truncate">
+                          {a.name}
+                        </p>
+                        <p className="text-xs text-white/72">
+                          {a.category} · ብዛት፡ <strong className="font-mono-num">{a.quantity}</strong> · {a.location}
+                        </p>
+                        <p className="text-xs font-semibold text-[#8ef0d6]">
+                          {a.condition} {a.serialOrTag ? `· ${a.serialOrTag}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteChurchAsset(a.id)}
+                        className="min-h-[42px] min-w-[42px] p-2 rounded-lg text-rose-600 hover:bg-rose-500/20 inline-flex items-center justify-center shrink-0"
+                        aria-label="ሰርዝ"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-white/12 text-white/68 bg-white/[0.04]">
+                        <th className="py-3 px-4 font-semibold">ንብረት / መለያ</th>
+                        <th className="py-3 px-4 font-semibold">ምድብ</th>
+                        <th className="py-3 px-4 font-semibold text-right">ብዛት</th>
+                        <th className="py-3 px-4 font-semibold">ሁኔታ</th>
+                        <th className="py-3 px-4 font-semibold">ቦታ</th>
+                        <th className="py-3 px-4 font-semibold text-right">እርምጃ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/12">
+                      {assets.map((a) => (
+                        <tr key={a.id}>
+                          <td className="py-3 px-4">
+                            <p className="font-bold text-white">{a.name}</p>
+                            {a.serialOrTag && (
+                              <p className="font-mono-num text-[11px] text-white/62">{a.serialOrTag}</p>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-white/80">{a.category}</td>
+                          <td className="py-3 px-4 text-right font-mono-num font-bold text-white">{a.quantity}</td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`font-semibold ${
+                                a.condition.includes('ጥገና')
+                                  ? 'text-rose-600'
+                                  : a.condition.includes('አዲስ')
+                                  ? 'text-emerald-600'
+                                  : 'text-[#8ef0d6]'
+                              }`}
+                            >
+                              {a.condition}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-white/80">{a.location}</td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => onDeleteChurchAsset(a.id)}
+                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/20"
+                              aria-label="ሰርዝ"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 3: PRINTABLE OFFICIAL AMHARIC CERTIFICATES & LETTERS */}
+      {deskTab === 'certificates' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Controls (5 cols) */}
+          <section className="lg:col-span-5 glass-panel rounded-[24px] p-6 space-y-4">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Award className="w-4 h-4 text-[#D14B72]" />
+              ይፋዊ የምስክር ወረቀት እና ሸኚ ደብዳቤ ማዘጋጃ
+            </h3>
+
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  ['baptism', 'የጥምቀት ወረቀት'],
+                  ['marriage', 'የጋብቻ ወረቀት'],
+                  ['dedication', 'የህጻናት ምርቃት'],
+                  ['transfer', 'የዝውውር ሸኚ ደብዳቤ'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setCertType(id)}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                    certType === id
+                      ? 'bg-white text-[#0c2b27] shadow-sm border-[#7ee8d0]'
+                      : 'border-white/20 text-white/80 hover:bg-white/10'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                የሚያገለግሉበት / የታቀፉበት ዘርፍ
+              <label className="block text-xs font-semibold text-white/72 mb-1">
+                ከተመዘገቡ አባላት ይምረጡ (አማራጭ)
               </label>
               <select
-                value={deptId}
-                onChange={(e) => setDeptId(e.target.value as DeptId | '')}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                onChange={(e) => {
+                  const found = members.find((m) => m.id === e.target.value);
+                  if (found) setCertRecipient(found.fullName);
+                }}
+                defaultValue=""
+                className="w-full px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
               >
-                <option value="">አጠቃላይ ምዕመን (ዘርፍ ያልመረጡ)</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
+                <option value="">— አባል ይምረጡ ወይም ከታች ይጻፉ —</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName} ({m.badgeCode})
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* OFFICE CREDENTIALS SUB-SECTION */}
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#0066B3] dark:text-blue-400">
-                  የአባሉ መግቢያ (Username &amp; Password)
-                </span>
-                <button
-                  type="button"
-                  onClick={handleAutoFillCredentials}
-                  className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0066B3] dark:hover:text-blue-400 inline-flex items-center gap-1 whitespace-nowrap"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  ራስ-ሰር ፍጠር
-                </button>
-              </div>
+            <input
+              type="text"
+              value={certRecipient}
+              onChange={(e) => setCertRecipient(e.target.value)}
+              placeholder="የባለቤቱ / የተቀባዩ ሙሉ ስም"
+              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+            />
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  የተጠቃሚ ስም (Username) <span className="text-[#D84374]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={VALIDATION_LIMITS.usernameMax}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase())}
-                  placeholder="ለምሳሌ dawit.2026"
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono-num text-slate-900 dark:text-slate-100"
-                />
-              </div>
+            <input
+              type="text"
+              value={certSecondary}
+              onChange={(e) => setCertSecondary(e.target.value)}
+              placeholder={certMeta.secondaryLabel}
+              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+            />
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  የይለፍ ቃል (Password) <span className="text-[#D84374]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={6}
-                  maxLength={40}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="ቢያንስ 6 ፊደል/ቁጥር"
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono-num font-bold text-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
+            <input
+              type="date"
+              value={certDate}
+              onChange={(e) => setCertDate(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+            />
+
+            <textarea
+              rows={2}
+              value={certNotes}
+              onChange={(e) => setCertNotes(e.target.value)}
+              placeholder="ተጨማሪ ማስታወሻ ወይም ጥቅስ (አማራጭ)"
+              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+            />
 
             <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-2.5 px-4 rounded-lg bg-[#0066B3] hover:bg-[#003B6F] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+              type="button"
+              onClick={handlePrintCertificate}
+              className="w-full min-h-[44px] py-2.5 rounded-xl spatial-mint-btn text-xs font-semibold inline-flex items-center justify-center gap-2"
             >
-              {submitting ? 'በመመዝገብ ላይ...' : 'አባሉን መዝግብ እና መግቢያ ፍጠር ✓'}
+              <Printer className="w-4 h-4" />
+              ወረቀቱን / ደብዳቤውን አትም (Print / Save PDF)
             </button>
-          </form>
-        </section>
+          </section>
 
-        {/* RIGHT 8 COLS: MULTI-FIELD SEARCHABLE ALL-MEMBERS DIRECTORY */}
-        <section className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-          <div className="p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  የሁሉም የቦሌ አጥብያ አባላት መዝገብ እና የመግቢያ ቁጥጥር
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  <AnimatedCounter value={filteredMembers.length} duration={500} /> /{' '}
-                  <AnimatedCounter value={members.length} duration={500} /> አባላት
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Download className="w-3.5 h-3.5" />
-                CSV አውርድ
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-              <div className="sm:col-span-8 relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="በስም፣ በUsername፣ በስልክ፣ በሰፈር ወይም በባጅ መለያ ፈልግ..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <select
-                value={deptFilter}
-                onChange={(e) => setDeptFilter(e.target.value as DeptId | 'all' | 'none')}
-                className="sm:col-span-4 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100"
-              >
-                <option value="all">ሁሉም ዘርፎች</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-                <option value="none">ዘርፍ ያልመረጡ</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto max-h-[34rem] overflow-y-auto">
-            {filteredMembers.length === 0 ? (
-              <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
-                በዚህ ፍለጋ የተገኘ አባል የለም።
-              </p>
-            ) : (
-              <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-                  <tr>
-                    <th className="py-3 px-5 font-semibold">ሙሉ ስም እና Username</th>
-                    <th className="py-3 px-4 font-semibold">ስልክ እና ሰፈር</th>
-                    <th className="py-3 px-4 font-semibold">ዘርፍ</th>
-                    <th className="py-3 px-5 font-semibold text-right">እርምጃዎች</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                  {filteredMembers.map((m) => {
-                    const depts = departments
-                      .filter((d) => m.deptStatus?.[d.id] === 'approved')
-                      .map((d) => d.name)
-                      .join(' / ');
-                    return (
-                      <tr
-                        key={m.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
-                      >
-                        <td className="py-3 px-5">
-                          <p className="font-semibold text-slate-900 dark:text-slate-100">
-                            {m.fullName}
-                          </p>
-                          <p className="text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">
-                            {m.badgeCode} ·{' '}
-                            {m.username ? (
-                              <span className="text-[#0066B3] dark:text-blue-400 font-semibold">
-                                @{m.username}
-                              </span>
-                            ) : (
-                              <span className="font-sans text-amber-600 dark:text-amber-400">
-                                መግቢያ አልተሰጠም
-                              </span>
-                            )}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4">
-                          <p className="font-mono-num font-medium text-slate-800 dark:text-slate-200">
-                            {m.phone}
-                          </p>
-                          <p className="text-slate-500 dark:text-slate-400 mt-0.5">{m.address}</p>
-                        </td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
-                          {depts || 'አጠቃላይ ምዕመን'}
-                        </td>
-                        <td className="py-3 px-5 text-right">
-                          <div className="inline-flex items-center gap-2 justify-end">
-                            <button
-                              type="button"
-                              onClick={() => openResetModal(m)}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center gap-1 whitespace-nowrap"
-                            >
-                              <KeyRound className="w-3.5 h-3.5 text-[#D84374]" />
-                              {m.username ? 'ቀይር' : 'መግቢያ ስጥ'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onOpenBadge(m)}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center gap-1 whitespace-nowrap"
-                            >
-                              <QrCode className="w-3.5 h-3.5 text-[#0066B3] dark:text-blue-400" />
-                              ባጅ
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* ISSUE / RESET MEMBER LOGIN MODAL */}
-      {resetTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setResetTarget(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
-            <div className="bg-[#002347] px-5 py-4 text-white flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold">የአባል መግቢያ ስጥ / አድስ</h3>
-                <p className="text-xs text-blue-200 mt-0.5">{resetTarget.fullName}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setResetTarget(null)}
-                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10"
-                aria-label="ዝጋ"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleResetSubmit} className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  የተጠቃሚ ስም (Username)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={resetUsername}
-                  onChange={(e) => setResetUsername(e.target.value.toLowerCase())}
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono-num text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    አዲስ የይለፍ ቃል (Password)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setResetPassword(generateOfficePassword(8))}
-                    className="text-[11px] font-semibold text-[#0066B3] dark:text-blue-400 hover:underline"
-                  >
-                    አዲስ ፍጠር
-                  </button>
+          {/* Live Printable Certificate Preview (7 cols) */}
+          <div className="lg:col-span-7">
+            <div
+              id="printable-certificate-area"
+              className="bg-white text-[#0F172A] rounded-2xl border-2 border-[#1B6CA8]/35 p-8 sm:p-10 shadow-sm space-y-6"
+            >
+              <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-5">
+                <div className="flex items-center gap-3.5">
+                  <FgbcLogo size={58} />
+                  <div>
+                    <p className="text-sm sm:text-base font-bold text-[#0F172A]">
+                      የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን
+                    </p>
+                    <p className="text-xs font-semibold text-[#1B6CA8]">
+                      የቦሌ አጥቢያ ጽህፈት ቤት · Addis Ababa, Ethiopia
+                    </p>
+                  </div>
                 </div>
-                <input
-                  type="text"
-                  required
-                  minLength={6}
-                  value={resetPassword}
-                  onChange={(e) => setResetPassword(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono-num font-bold text-slate-900 dark:text-slate-100"
-                />
+                <div className="text-right text-[11px] font-mono-num text-slate-500">
+                  <p>ቁጥር: {certRef}</p>
+                  <p>ቀን: {certDate}</p>
+                </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setResetTarget(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
-                  ሰርዝ
-                </button>
-                <button
-                  type="submit"
-                  disabled={resetting}
-                  className="px-4 py-2 rounded-lg bg-[#0066B3] hover:bg-[#003B6F] disabled:opacity-60 text-white text-xs font-semibold"
-                >
-                  {resetting ? 'በማስቀመጥ ላይ...' : 'መግቢያውን አጽድቅ'}
-                </button>
+              <div className="text-center space-y-1.5 py-2">
+                <h2 className="text-2xl font-bold text-[#1B6CA8]">{certMeta.title}</h2>
+                <p className="text-xs font-semibold text-[#D14B72]">{certMeta.subtitle}</p>
               </div>
-            </form>
+
+              <div className="space-y-4 text-center max-w-xl mx-auto">
+                <p className="text-sm text-slate-700 leading-relaxed">{certMeta.bodyIntro}</p>
+                <div className="py-3 border-y border-slate-200 space-y-1">
+                  <p className="text-xl font-bold text-[#0F172A]">
+                    {certRecipient || '___________________________'}
+                  </p>
+                  {certSecondary && (
+                    <p className="text-xs font-semibold text-slate-600">
+                      {certMeta.secondaryLabel}: {certSecondary}
+                    </p>
+                  )}
+                </div>
+                {certNotes && (
+                  <p className="text-xs text-slate-600 italic leading-relaxed">{certNotes}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-8 pt-10 text-xs text-center">
+                <div className="space-y-2">
+                  <div className="border-b border-slate-400 h-8" />
+                  <p className="font-bold text-slate-800">ዋና መጋቢ (Senior Pastor)</p>
+                  <p className="text-[11px] text-slate-500">ፊርማ እና ማኅተም</p>
+                </div>
+                <div className="space-y-2">
+                  <div className="border-b border-slate-400 h-8" />
+                  <p className="font-bold text-slate-800">የጽህፈት ቤት ኃላፊ (Secretariat)</p>
+                  <p className="text-[11px] text-slate-500">ፊርማ እና ቀን</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* ONE-TIME CREDENTIAL HANDOFF SLIP MODAL */}
       {credentialSlip && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setCredentialSlip(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
-            <div className="bg-emerald-700 px-5 py-4 text-white flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold">የአባል መግቢያ ተዘጋጅቷል ✓</h3>
-                <p className="text-xs text-emerald-100 mt-0.5">
-                  ይህን የይለፍ ቃል ለአባሉ ይስጡ (ለደህንነት ሲባል ከዚህ በኋላ አይታይም)
-                </p>
-              </div>
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="glass-panel rounded-[24px] max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#8ef0d6] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4" />
+                የአባሉ የመግቢያ ካርድ ተዘጋጅቷል
+              </h3>
               <button
                 type="button"
                 onClick={() => setCredentialSlip(null)}
-                className="p-1.5 rounded-lg text-emerald-100 hover:text-white hover:bg-white/10"
-                aria-label="ዝጋ"
+                className="p-1 text-white/55 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <div className="p-5 space-y-4">
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 space-y-2.5 text-xs">
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">ሙሉ ስም</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
-                    {credentialSlip.fullName}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">የባጅ መለያ</span>
-                  <span className="font-mono-num font-bold text-[#0066B3] dark:text-blue-400">
-                    {credentialSlip.badgeCode}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <span className="text-slate-500">Username</span>
-                  <span className="font-mono-num font-bold text-slate-900 dark:text-white">
-                    {credentialSlip.username}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">Password</span>
-                  <span className="font-mono-num font-bold text-[#D84374]">
-                    {credentialSlip.password}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={copySlipText}
-                  className="flex-1 py-2.5 px-4 rounded-lg bg-[#0066B3] hover:bg-[#003B6F] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  {copiedSlip ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  {copiedSlip ? 'ተቀድቷል!' : 'መግቢያውን ኮፒ አድርግ'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCredentialSlip(null)}
-                  className="py-2.5 px-4 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
-                  ዝጋ
-                </button>
-              </div>
+            <div className="p-4 rounded-xl bg-white/[0.07] space-y-2 text-xs font-mono-num">
+              <p>
+                <span className="text-white/62 font-sans">ሙሉ ስም፡ </span>
+                <strong className="font-sans">{credentialSlip.fullName}</strong>
+              </p>
+              <p>
+                <span className="text-white/62 font-sans">ባጅ፡ </span>
+                <strong>{credentialSlip.badgeCode}</strong>
+              </p>
+              <p>
+                <span className="text-white/62 font-sans">Username: </span>
+                <strong className="text-[#8ef0d6]">{credentialSlip.username}</strong>
+              </p>
+              <p>
+                <span className="text-white/62 font-sans">Password: </span>
+                <strong className="text-[#D14B72]">{credentialSlip.password}</strong>
+              </p>
+            </div>
+            <p className="text-[11px] text-white/62 leading-relaxed">
+              የይለፍ ቃሉ በደህንነት (PBKDF2-SHA256) ስለሚቀመጥ እንደገና አይታይም፤ እባክዎ አሁን ቀድተው ለአባሉ ይስጡ።
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={copySlipText}
+                className="flex-1 py-2.5 rounded-xl spatial-mint-btn text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                {copiedSlip ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedSlip ? 'ተቀድቷል ✓' : 'መረጃውን ቅዳ'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCredentialSlip(null)}
+                className="px-4 py-2.5 rounded-xl border border-white/20 text-xs font-semibold"
+              >
+                ዝጋ
+              </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* RESET / ISSUE LOGIN MODAL */}
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+          <form
+            onSubmit={handleResetSubmit}
+            className="glass-panel rounded-[24px] max-w-md w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">
+                መግቢያ ስጥ / አድስ — {resetTarget.fullName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="p-1 text-white/55"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              type="text"
+              required
+              value={resetUsername}
+              onChange={(e) => setResetUsername(e.target.value)}
+              placeholder="Username"
+              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+            />
+            <input
+              type="text"
+              required
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              placeholder="New Password"
+              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/90"
+              >
+                ሰርዝ
+              </button>
+              <button
+                type="submit"
+                disabled={resetting}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-white text-[#0c2b27] shadow-sm text-xs font-semibold"
+              >
+                {resetting ? 'በማደስ ላይ...' : 'አስቀምጥ'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

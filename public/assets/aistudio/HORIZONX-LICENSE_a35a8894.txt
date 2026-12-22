@@ -1,0 +1,14 @@
+HORIZONX LICENSE RECEIPT
+========================
+Product:      Zend App
+Slug:         zend-app
+Scope:        Personal (non-commercial)
+Issued (UTC): 2026-12-17 01:24:26 UTC
+License code: HX-KF8A-6K53-A35D-0KYE
+Verify at:    https://horizonx.so/licenses/verify/HX-KF8A-6K53-A35D-0KYE
+Reference:    hx1.eyJkIjozMDgsImsiOiI2NjNkMzE5MyIsImwiOiJIWC1LRjhBLTZLNTMtQTM1RC0wS1lFIiwidCI6MjA4MDQsInUiOjIyMDcyfQ.c1bf98acb46d9bb6
+
+Terms summary:
+- Non-exclusive, non-transferable license governed by HorizonX Terms & Conditions.
+- Reselling, redistributing, sublicensing, or publicly sharing the raw asset files is prohibited.
+- Keep this file for your records; it contains no personal email or billing information.

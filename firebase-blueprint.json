@@ -6,7 +6,7 @@
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
-        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 200 },
         "role": { "type": "string", "enum": ["pastor", "finance", "membership", "leader"] },
         "deptId": { "type": "string", "maxLength": 40 },
         "displayName": { "type": "string", "maxLength": 120 },
@@ -16,37 +16,39 @@
     },
     "ChurchConfig": {
       "title": "ChurchConfig",
-      "description": "Email allowlists for Senior Pastor, Finance, and Membership Office portals.",
+      "description": "Church leadership email access lists.",
       "type": "object",
       "properties": {
-        "pastorEmails": { "type": "array" },
-        "financeEmails": { "type": "array" },
-        "membershipEmails": { "type": "array" },
+        "pastorEmails": { "type": "array", "items": { "type": "string" } },
+        "financeEmails": { "type": "array", "items": { "type": "string" } },
+        "membershipEmails": { "type": "array", "items": { "type": "string" } },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["pastorEmails", "financeEmails", "membershipEmails", "updatedAt"]
     },
     "ChurchStats": {
       "title": "ChurchStats",
-      "description": "Public live-synced congregation statistics displayed on the home page.",
+      "description": "Public real-time church metrics for live count-up displays.",
       "type": "object",
       "properties": {
-        "memberCount": { "type": "integer" },
-        "departmentCount": { "type": "integer" },
-        "prayerCount": { "type": "integer" },
-        "attendanceCount": { "type": "integer" },
-        "verifiedReceiptsCount": { "type": "integer" },
+        "memberCount": { "type": "integer", "minimum": 0 },
+        "departmentCount": { "type": "integer", "minimum": 0 },
+        "prayerCount": { "type": "integer", "minimum": 0 },
+        "attendanceCount": { "type": "integer", "minimum": 0 },
+        "verifiedReceiptsCount": { "type": "integer", "minimum": 0 },
+        "smartphoneCount": { "type": "integer", "minimum": 0 },
+        "nonSmartphoneCount": { "type": "integer", "minimum": 0 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["memberCount", "departmentCount", "prayerCount", "attendanceCount", "verifiedReceiptsCount", "updatedAt"]
     },
     "MemberLogin": {
       "title": "MemberLogin",
-      "description": "Office-issued member login lookup keyed by 64-hex PBKDF2-SHA256 derived credential key.",
+      "description": "PBKDF2-SHA256 office-issued member login lookup keyed by 64-char hex derived key.",
       "type": "object",
       "properties": {
         "memberId": { "type": "string", "maxLength": 128 },
-        "username": { "type": "string", "maxLength": 32, "pattern": "^[a-z0-9._-]{3,32}$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 32 },
         "badgeCode": { "type": "string", "maxLength": 40 },
         "active": { "type": "boolean" },
         "issuedByUid": { "type": "string", "maxLength": 128 },
@@ -57,24 +59,27 @@
     },
     "MemberAuthIndex": {
       "title": "MemberAuthIndex",
-      "description": "Admin-only index tracking each member's current active PBKDF2 loginKey for clean password rotation/revocation.",
+      "description": "Admin-only credential rotation index mapping memberId to active loginKey.",
       "type": "object",
       "properties": {
         "memberId": { "type": "string", "maxLength": 128 },
-        "username": { "type": "string", "maxLength": 32 },
-        "loginKey": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "loginKey": { "type": "string", "minLength": 64, "maxLength": 64 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["memberId", "username", "loginKey", "updatedAt"]
     },
     "PastorPost": {
       "title": "PastorPost",
-      "description": "Senior Pastor daily devotional, press announcements, weekly/special programs, and weekly prayer focus.",
+      "description": "Live Senior Pastor daily word, Bible reading, prayer topic with counter, urgent alert banner, and programs.",
       "type": "object",
       "properties": {
-        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
-        "verse": { "type": "string", "minLength": 2, "maxLength": 240 },
-        "body": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "title": { "type": "string", "maxLength": 160 },
+        "verse": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 3000 },
+        "bibleReading": { "type": "string", "maxLength": 400 },
+        "urgentAnnouncement": { "type": "string", "maxLength": 500 },
+        "dailyPrayerCount": { "type": "integer", "minimum": 0 },
         "weeklyProgram": { "type": "string", "maxLength": 600 },
         "specialProgram": { "type": "string", "maxLength": 600 },
         "announcement": { "type": "string", "maxLength": 800 },
@@ -86,12 +91,14 @@
     },
     "Department": {
       "title": "Department",
-      "description": "Church ministry catalog entry.",
+      "description": "Segmented fellowship or education ministry catalog entry.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "enum": ["choir", "youth", "deacons", "children"] },
-        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "leader": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "id": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 120 },
+        "englishName": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["fellowship", "education"] },
+        "leader": { "type": "string", "maxLength": 120 },
         "description": { "type": "string", "maxLength": 400 },
         "schedule": { "type": "string", "maxLength": 200 },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -100,25 +107,25 @@
     },
     "DepartmentSecret": {
       "title": "DepartmentSecret",
-      "description": "Department leader email and access PIN isolated from regular members.",
+      "description": "Admin-isolated leader email and access PIN per ministry.",
       "type": "object",
       "properties": {
-        "deptId": { "type": "string", "enum": ["choir", "youth", "deacons", "children"] },
-        "leaderEmail": { "type": "string", "format": "email", "maxLength": 200 },
-        "accessCode": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "deptId": { "type": "string", "maxLength": 32 },
+        "leaderEmail": { "type": "string", "maxLength": 200 },
+        "accessCode": { "type": "string", "maxLength": 32 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["deptId", "leaderEmail", "accessCode", "updatedAt"]
     },
     "DepartmentMessage": {
       "title": "DepartmentMessage",
-      "description": "Private ministry bulletin visible to approved members of that ministry.",
+      "description": "Private announcement or schedule visible to approved members of a ministry.",
       "type": "object",
       "properties": {
-        "deptId": { "type": "string", "enum": ["choir", "youth", "deacons", "children"] },
-        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "deptId": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 160 },
         "eventTime": { "type": "string", "maxLength": 120 },
-        "body": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "body": { "type": "string", "maxLength": 2000 },
         "authorUid": { "type": "string", "maxLength": 128 },
         "authorName": { "type": "string", "maxLength": 120 },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -127,20 +134,27 @@
     },
     "Member": {
       "title": "Member",
-      "description": "Church member profile issued by the Church Office.",
+      "description": "Church member profile with Smartphone vs. Non-Smartphone status, zone, household, care status, and ministry memberships.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
-        "badgeCode": { "type": "string", "maxLength": 40, "pattern": "^FGBC-(BL|OFF)-[0-9]{4,6}$" },
+        "badgeCode": { "type": "string", "maxLength": 40 },
         "ownerUid": { "type": "string", "maxLength": 128 },
-        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
-        "address": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 160 },
         "photoUrl": { "type": "string", "maxLength": 250000 },
-        "username": { "type": "string", "maxLength": 32, "pattern": "^[a-z0-9._-]{3,32}$" },
+        "username": { "type": "string", "maxLength": 32 },
         "active": { "type": "boolean" },
         "hasCredentials": { "type": "boolean" },
-        "registrationType": { "type": "string", "enum": ["Office (ጽህፈት ቤት)", "Online", "Offline (ጽህፈት ቤት)"] },
+        "hasSmartphone": { "type": "boolean" },
+        "zone": { "type": "string", "maxLength": 80 },
+        "householdName": { "type": "string", "maxLength": 120 },
+        "careStatus": { "type": "string", "enum": ["none", "illness", "bereavement", "new_birth", "wedding", "follow_up"] },
+        "pastoralNotes": { "type": "string", "maxLength": 1000 },
+        "baptized": { "type": "boolean" },
+        "spiritualStage": { "type": "string", "enum": ["አዲስ አማኝ", "የድህነት ትምህርት", "ደቀ መዝሙር", "አገልጋይ"] },
+        "registrationType": { "type": "string" },
         "deptStatus": { "type": "object" },
         "absences": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -150,85 +164,161 @@
     },
     "DirectMessage": {
       "title": "DirectMessage",
-      "description": "Direct pastoral message from Senior Pastor to an individual member.",
+      "description": "Direct pastoral follow-up message sent to an individual member.",
       "type": "object",
       "properties": {
         "memberId": { "type": "string", "maxLength": 128 },
         "senderUid": { "type": "string", "maxLength": 128 },
         "senderName": { "type": "string", "maxLength": 120 },
-        "text": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "text": { "type": "string", "maxLength": 1500 },
         "read": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["memberId", "senderUid", "senderName", "text", "read", "createdAt"]
     },
-    "PrayerRequest": {
-      "title": "PrayerRequest",
-      "description": "Public congregational or private-to-pastor prayer request.",
+    "Prayer": {
+      "title": "Prayer",
+      "description": "Congregational prayer wall entry or private pastoral request.",
       "type": "object",
       "properties": {
         "authorUid": { "type": "string", "maxLength": 128 },
-        "sender": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sender": { "type": "string", "maxLength": 120 },
         "isAnonymous": { "type": "boolean" },
-        "memberDepts": { "type": "array" },
-        "text": { "type": "string", "minLength": 3, "maxLength": 1200 },
+        "memberDepts": { "type": "array", "items": { "type": "string" } },
+        "text": { "type": "string", "maxLength": 1200 },
         "visibility": { "type": "string", "enum": ["public", "pastor"] },
-        "amenCount": { "type": "integer" },
+        "amenCount": { "type": "integer", "minimum": 1 },
         "prayed": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["authorUid", "sender", "isAnonymous", "memberDepts", "text", "visibility", "amenCount", "prayed", "createdAt", "updatedAt"]
     },
-    "TitheReceipt": {
-      "title": "TitheReceipt",
-      "description": "Tithe/offering submission keyed by unique transaction reference.",
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Tithe, offering, or building contribution receipt keyed by unique transaction reference.",
       "type": "object",
       "properties": {
         "ownerUid": { "type": "string", "maxLength": 128 },
         "memberId": { "type": "string", "maxLength": 128 },
-        "memberName": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
         "method": { "type": "string", "enum": ["CBE Mobile", "Telebirr", "Bank Transfer"] },
         "type": { "type": "string", "enum": ["አስራት (Tithe)", "መባ (Offering)", "የህንፃ ግንባታ"] },
-        "amount": { "type": "number" },
-        "ref": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[A-Z0-9_-]{4,40}$" },
+        "amount": { "type": "number", "minimum": 10 },
+        "ref": { "type": "string", "maxLength": 40 },
         "status": { "type": "string", "enum": ["pending", "verified", "flagged"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerUid", "memberId", "memberName", "phone", "method", "type", "amount", "ref", "status", "createdAt", "updatedAt"]
     },
-    "AttendanceRecord": {
-      "title": "AttendanceRecord",
-      "description": "Ministry event attendance summary log.",
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Ministry event attendance log.",
       "type": "object",
       "properties": {
-        "deptId": { "type": "string", "enum": ["choir", "youth", "deacons", "children"] },
-        "eventName": { "type": "string", "minLength": 2, "maxLength": 160 },
-        "eventDate": { "type": "string", "minLength": 8, "maxLength": 20 },
-        "presentCount": { "type": "integer" },
-        "absentCount": { "type": "integer" },
+        "deptId": { "type": "string", "maxLength": 32 },
+        "eventName": { "type": "string", "maxLength": 160 },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "presentCount": { "type": "integer", "minimum": 0 },
+        "absentCount": { "type": "integer", "minimum": 0 },
         "recordedByUid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["deptId", "eventName", "eventDate", "presentCount", "absentCount", "recordedByUid", "createdAt"]
+    },
+    "MinistryReport": {
+      "title": "MinistryReport",
+      "description": "Structured ministry leader report submitted to the Senior Pastor.",
+      "type": "object",
+      "properties": {
+        "deptId": { "type": "string", "maxLength": 32 },
+        "deptName": { "type": "string", "maxLength": 120 },
+        "leaderName": { "type": "string", "maxLength": 120 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "attendanceAvg": { "type": "integer", "minimum": 0 },
+        "needs": { "type": "string", "maxLength": 800 },
+        "acknowledged": { "type": "boolean" },
+        "pastorNote": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deptId", "deptName", "leaderName", "submittedByUid", "title", "summary", "attendanceAvg", "acknowledged", "createdAt", "updatedAt"]
+    },
+    "ChurchAsset": {
+      "title": "ChurchAsset",
+      "description": "Church secretariat asset and equipment inventory item.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "condition": { "type": "string", "enum": ["አዲስ (New)", "ጥሩ (Good)", "ጥገና ይፈልጋል (Needs Repair)"] },
+        "location": { "type": "string", "maxLength": 120 },
+        "serialOrTag": { "type": "string", "maxLength": 80 },
+        "recordedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "quantity", "condition", "location", "recordedByUid", "createdAt", "updatedAt"]
+    },
+    "ChurchExpense": {
+      "title": "ChurchExpense",
+      "description": "Finance expense or charity/mercy aid disbursement with Senior Pastor approval workflow.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "amount": { "type": "number", "minimum": 1 },
+        "beneficiary": { "type": "string", "maxLength": 140 },
+        "note": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending_pastor", "approved", "rejected"] },
+        "requestedByUid": { "type": "string", "maxLength": 128 },
+        "approvedByEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "amount", "beneficiary", "status", "requestedByUid", "createdAt", "updatedAt"]
+    },
+    "ChurchEvent": {
+      "title": "ChurchEvent",
+      "description": "Upcoming church program, conference, or special gathering with public RSVP counter.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["አምልኮ (Worship)", "ጸሎት (Prayer)", "ትምህርት (Teaching)", "ኮንፈረንስ (Conference)", "ህብረት (Fellowship)"] },
+        "dateLabel": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 160 },
+        "speaker": { "type": "string", "maxLength": 120 },
+        "rsvpCount": { "type": "integer", "minimum": 0 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "dateLabel", "location", "rsvpCount", "createdByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
-    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminRole" }, "description": "Staff role grants" },
-    "/church_config/{configId}": { "schema": { "$ref": "#/entities/ChurchConfig" }, "description": "Authorized staff email lists" },
-    "/church_stats/{statId}": { "schema": { "$ref": "#/entities/ChurchStats" }, "description": "Live public congregation metrics" },
-    "/church_content/{docId}": { "schema": { "$ref": "#/entities/PastorPost" }, "description": "Daily devotional, press, and programs" },
-    "/member_logins/{loginKey}": { "schema": { "$ref": "#/entities/MemberLogin" }, "description": "PBKDF2-keyed member login records" },
-    "/member_auth_index/{memberId}": { "schema": { "$ref": "#/entities/MemberAuthIndex" }, "description": "Admin-only credential rotation index" },
-    "/departments/{deptId}": { "schema": { "$ref": "#/entities/Department" }, "description": "Church ministries catalog" },
-    "/departments/{deptId}/messages/{messageId}": { "schema": { "$ref": "#/entities/DepartmentMessage" }, "description": "Ministry internal bulletins" },
-    "/department_secrets/{deptId}": { "schema": { "$ref": "#/entities/DepartmentSecret" }, "description": "Leader email and PIN credentials" },
-    "/members/{memberId}": { "schema": { "$ref": "#/entities/Member" }, "description": "Member directory and ministry status" },
-    "/members/{memberId}/direct_messages/{msgId}": { "schema": { "$ref": "#/entities/DirectMessage" }, "description": "Direct pastoral messages" },
-    "/prayers/{prayerId}": { "schema": { "$ref": "#/entities/PrayerRequest" }, "description": "Public and private prayer requests" },
-    "/receipts/{receiptId}": { "schema": { "$ref": "#/entities/TitheReceipt" }, "description": "Unique-reference tithe/offering receipts" },
-    "/attendance/{attendanceId}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Ministry attendance summaries" }
+    "/admins/{uid}": { "schema": "AdminRole", "description": "Authorized church staff role registry" },
+    "/church_config/{configId}": { "schema": "ChurchConfig", "description": "Leadership email permissions" },
+    "/church_stats/{statId}": { "schema": "ChurchStats", "description": "Public live counters" },
+    "/church_content/{docId}": { "schema": "PastorPost", "description": "Pastor daily message, Bible reading, urgent alert, and programs" },
+    "/member_logins/{loginKey}": { "schema": "MemberLogin", "description": "PBKDF2-SHA256 derived member login credentials" },
+    "/member_auth_index/{memberId}": { "schema": "MemberAuthIndex", "description": "Admin credential rotation index" },
+    "/departments/{deptId}": { "schema": "Department", "description": "10 segmented fellowship and education ministries" },
+    "/departments/{deptId}/messages/{messageId}": { "schema": "DepartmentMessage", "description": "Private ministry notices" },
+    "/department_secrets/{deptId}": { "schema": "DepartmentSecret", "description": "Ministry leader emails and access PINs" },
+    "/members/{memberId}": { "schema": "Member", "description": "Church member registry with smartphone/non-smartphone, zone, household, and care alerts" },
+    "/members/{memberId}/direct_messages/{msgId}": { "schema": "DirectMessage", "description": "Direct pastoral follow-up inbox" },
+    "/prayers/{prayerId}": { "schema": "Prayer", "description": "Public and pastoral prayer requests" },
+    "/receipts/{receiptId}": { "schema": "Receipt", "description": "Unique-reference tithe & offering ledger" },
+    "/attendance/{attendanceId}": { "schema": "Attendance", "description": "Ministry event attendance logs" },
+    "/ministry_reports/{reportId}": { "schema": "MinistryReport", "description": "Ministry leader reports to Senior Pastor" },
+    "/church_assets/{assetId}": { "schema": "ChurchAsset", "description": "Secretariat church inventory and assets" },
+    "/church_expenses/{expenseId}": { "schema": "ChurchExpense", "description": "Finance expenses and charity aid with Pastor approval" },
+    "/church_events/{eventId}": { "schema": "ChurchEvent", "description": "Upcoming church programs and conferences with RSVP counts" }
   }
 }
