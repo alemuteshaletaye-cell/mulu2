@@ -1701,41 +1701,51 @@ function AppContent() {
         }
 
         // Step 1: Create member document
-        // Retry once with refreshed ID token, then retry once omitting optional
-        // baptized/spiritualStage fields in case live deployed rules omit them from hasOnly.
+        // Retry once with refreshed ID token, then fall back to the exact 14-key core
+        // schema allowed by the live Firestore ruleset if extended fields are blocked.
         failedStep = `members/${memberId}`;
         let strippedOptionalFields = false;
+        const errCodeOf = (e: unknown) =>
+          typeof e === 'object' && e !== null && 'code' in e
+            ? String((e as { code?: unknown }).code || '')
+            : '';
         try {
           await setDoc(memberRef, memberDoc);
         } catch (firstErr) {
-          const firstCode =
-            typeof firstErr === 'object' && firstErr !== null && 'code' in firstErr
-              ? String((firstErr as { code?: unknown }).code || '')
-              : '';
-          if (firstCode === 'permission-denied') {
+          if (errCodeOf(firstErr) === 'permission-denied') {
             await user.getIdTokenResult(true);
             try {
               await setDoc(memberRef, memberDoc);
             } catch (secondErr) {
-              const secondCode =
-                typeof secondErr === 'object' && secondErr !== null && 'code' in secondErr
-                  ? String((secondErr as { code?: unknown }).code || '')
-                  : '';
-              if (secondCode === 'permission-denied') {
-                const legacyDoc = { ...memberDoc };
+              if (errCodeOf(secondErr) === 'permission-denied') {
+                const legacyDoc: Record<string, unknown> = { ...memberDoc };
                 delete legacyDoc.baptized;
+                delete legacyDoc.careStatus;
+                delete legacyDoc.hasSmartphone;
+                delete legacyDoc.householdName;
+                delete legacyDoc.pastoralNotes;
                 delete legacyDoc.spiritualStage;
+                delete legacyDoc.zone;
                 try {
                   await setDoc(memberRef, legacyDoc);
                   strippedOptionalFields = true;
-                  strippedNote = 'fallback=no-baptized-stage';
+                  strippedNote = 'core-14-schema';
                 } catch (thirdErr) {
-                  strippedNote = `fallback=FAIL(${
-                    typeof thirdErr === 'object' && thirdErr !== null && 'code' in thirdErr
-                      ? String((thirdErr as { code?: unknown }).code || 'err')
-                      : 'err'
-                  })`;
-                  throw thirdErr;
+                  if (errCodeOf(thirdErr) === 'permission-denied' && 'photoUrl' in legacyDoc) {
+                    const noPhotoDoc: Record<string, unknown> = { ...legacyDoc };
+                    delete noPhotoDoc.photoUrl;
+                    try {
+                      await setDoc(memberRef, noPhotoDoc);
+                      strippedOptionalFields = true;
+                      strippedNote = 'core-14-no-photo';
+                    } catch (fourthErr) {
+                      strippedNote = `fallback=FAIL(${errCodeOf(fourthErr) || 'err'})`;
+                      throw fourthErr;
+                    }
+                  } else {
+                    strippedNote = `fallback=FAIL(${errCodeOf(thirdErr) || 'err'})`;
+                    throw thirdErr;
+                  }
                 }
               } else {
                 throw secondErr;
@@ -1982,7 +1992,7 @@ function AppContent() {
     let failedPath = `members/${memberId}`;
     try {
       const loginKey = await deriveMemberLoginKey(username, password);
-      await setDoc(doc(db, 'members', memberId), {
+      const demoMemberDoc: Record<string, unknown> = {
         id: memberId,
         badgeCode,
         ownerUid: user.uid,
@@ -2002,7 +2012,26 @@ function AppContent() {
         absences: { ...ZERO_ABSENCES },
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      };
+      try {
+        await setDoc(doc(db, 'members', memberId), demoMemberDoc);
+      } catch (demoErr) {
+        const code =
+          typeof demoErr === 'object' && demoErr !== null && 'code' in demoErr
+            ? String((demoErr as { code?: unknown }).code || '')
+            : '';
+        if (code === 'permission-denied') {
+          const coreDemoDoc: Record<string, unknown> = { ...demoMemberDoc };
+          delete coreDemoDoc.zone;
+          delete coreDemoDoc.householdName;
+          delete coreDemoDoc.hasSmartphone;
+          delete coreDemoDoc.careStatus;
+          delete coreDemoDoc.pastoralNotes;
+          await setDoc(doc(db, 'members', memberId), coreDemoDoc);
+        } else {
+          throw demoErr;
+        }
+      }
 
       failedPath = `member_logins/${loginKey}`;
       await setDoc(doc(db, 'member_logins', loginKey), {
