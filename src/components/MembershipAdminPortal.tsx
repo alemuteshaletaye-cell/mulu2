@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import {
   Award,
+  Camera,
   Check,
   Copy,
   Download,
@@ -25,6 +26,8 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
+  Upload,
+  User,
   UserPlus,
   Users,
   X,
@@ -74,6 +77,7 @@ interface MembershipAdminPortalProps {
     baptized: boolean;
     spiritualStage: SpiritualStage;
     deptId: DeptId | '';
+    photoUrl?: string;
     username?: string;
     password?: string;
   }) => Promise<IssuedCredentialSlip | null>;
@@ -154,6 +158,8 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   const [baptized, setBaptized] = useState(true);
   const [spiritualStage, setSpiritualStage] = useState<SpiritualStage>('አዲስ አማኝ');
   const [deptId, setDeptId] = useState<DeptId | ''>('');
+  const [photoUrl, setPhotoUrl] = useState<string>('');
+  const [processingPhoto, setProcessingPhoto] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState(() => generateOfficePassword(8));
   const [submitting, setSubmitting] = useState(false);
@@ -236,6 +242,63 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     setPassword(generateOfficePassword(8));
   };
 
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onNotify('እባክዎ ትክክለኛ የምስል ፋይል (JPG/PNG) ይምረጡ።', true);
+      return;
+    }
+    setProcessingPhoto(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const targetSize = 320;
+            const canvas = document.createElement('canvas');
+            canvas.width = targetSize;
+            canvas.height = targetSize;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              reject(new Error('ምስሉን ማዘጋጀት አልተቻለም።'));
+              return;
+            }
+            // Center-crop square avatar for crisp badge display
+            const minSide = Math.min(img.width, img.height);
+            const sx = Math.floor((img.width - minSide) / 2);
+            const sy = Math.floor((img.height - minSide) / 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, targetSize, targetSize);
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+
+            let compressed = canvas.toDataURL('image/jpeg', 0.78);
+            if (compressed.length > VALIDATION_LIMITS.photoUrlMax) {
+              compressed = canvas.toDataURL('image/jpeg', 0.55);
+            }
+            if (compressed.length > VALIDATION_LIMITS.photoUrlMax) {
+              reject(new Error('ፎቶው በጣም ትልቅ ነው፤ እባክዎ ትንሽ መጠን ያለው ፎቶ ይምረጡ።'));
+              return;
+            }
+            resolve(compressed);
+          };
+          img.onerror = () => reject(new Error('ፎቶውን ማንበብ አልተቻለም።'));
+          img.src = String(reader.result || '');
+        };
+        reader.onerror = () => reject(new Error('ፋይሉን መክፈት አልተቻለም።'));
+        reader.readAsDataURL(file);
+      });
+      setPhotoUrl(dataUrl);
+      onNotify('ፎቶው ተዘጋጅቷል! ምዝገባውን ሲያጠናቅቁ አብሮ ይቀመጣል።');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'ፎቶውን መጫን አልተቻለም።', true);
+    } finally {
+      setProcessingPhoto(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (fullName.trim().length < 2 || phone.trim().length < 7 || address.trim().length < 2) {
@@ -284,14 +347,15 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         baptized,
         spiritualStage,
         deptId,
+        photoUrl: photoUrl || undefined,
         username: cleanUser,
         password: cleanPass,
       });
-      if (slip === null && hasSmartphone) {
+      if (slip === null) {
         // Registration failed — keep inputs intact so admin can retry
         return;
       }
-      if (slip) {
+      if (slip.username) {
         setCredentialSlip(slip);
         setCopiedSlip(false);
       }
@@ -300,6 +364,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
       setAddress('');
       setHouseholdName('');
       setDeptId('');
+      setPhotoUrl('');
       setUsername('');
       setPassword(generateOfficePassword(8));
     } catch (err) {
@@ -557,6 +622,49 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                   </button>
                 </div>
 
+                {/* Member Photo Upload (Compressed Square Avatar for Badge & Directory) */}
+                <div className="p-3 rounded-2xl bg-white/[0.07] border border-white/14 flex items-center gap-3.5">
+                  <div className="w-16 h-16 rounded-2xl bg-white/12 border border-white/20 overflow-hidden flex items-center justify-center shrink-0">
+                    {photoUrl ? (
+                      <img
+                        src={photoUrl}
+                        alt="የአባሉ ፎቶ ቅድመ-ዕይታ"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Camera className="w-6 h-6 text-[#8ef0d6]/80" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <p className="text-xs font-semibold text-white">
+                      የአባሉ ፎቶ (ለባጅ እና መዝገብ · አማራጭ)
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="min-h-[36px] px-3 py-1.5 rounded-xl spatial-mint-btn text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                        <Upload className="w-3.5 h-3.5" />
+                        {processingPhoto ? 'በማዘጋጀት ላይ...' : photoUrl ? 'ፎቶ ቀይር' : 'ፎቶ ምረጥ / አንሳ'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={processingPhoto}
+                          onChange={handlePhotoFileChange}
+                          className="sr-only"
+                        />
+                      </label>
+                      {photoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPhotoUrl('')}
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-rose-300/35 bg-rose-500/15 text-rose-200 text-[11px] font-semibold inline-flex items-center gap-1"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          አስወግድ
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 <input
                   type="text"
                   required
@@ -791,31 +899,44 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                         key={m.id}
                         className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.07]"
                       >
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-white">
-                              {m.fullName}
-                            </span>
-                            <span className="text-[11px] font-mono-num text-white/62">
-                              {m.badgeCode}
-                            </span>
-                            <span className="text-white/75">·</span>
-                            <span
-                              className={`text-[11px] font-semibold ${
-                                m.hasSmartphone === false ? 'text-[#D14B72]' : 'text-[#8ef0d6]'
-                              }`}
-                            >
-                              {m.hasSmartphone === false
-                                ? 'ስማርት ስልክ የለውም'
-                                : m.username
-                                ? `@${m.username}`
-                                : 'ስማርት ስልክ'}
-                            </span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-white/12 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+                            {m.photoUrl ? (
+                              <img
+                                src={m.photoUrl}
+                                alt={m.fullName}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <User className="w-4 h-4 text-[#8ef0d6]/80" />
+                            )}
                           </div>
-                          <p className="text-[11px] text-white/62">
-                            {m.phone} · {m.zone || m.address}
-                            {m.householdName ? ` · ቤተሰብ፡ ${m.householdName}` : ''}
-                          </p>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold text-white">
+                                {m.fullName}
+                              </span>
+                              <span className="text-[11px] font-mono-num text-white/62">
+                                {m.badgeCode}
+                              </span>
+                              <span className="text-white/75">·</span>
+                              <span
+                                className={`text-[11px] font-semibold ${
+                                  m.hasSmartphone === false ? 'text-[#D14B72]' : 'text-[#8ef0d6]'
+                                }`}
+                              >
+                                {m.hasSmartphone === false
+                                  ? 'ስማርት ስልክ የለውም'
+                                  : m.username
+                                  ? `@${m.username}`
+                                  : 'ስማርት ስልክ'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-white/62">
+                              {m.phone} · {m.zone || m.address}
+                              {m.householdName ? ` · ቤተሰብ፡ ${m.householdName}` : ''}
+                            </p>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">

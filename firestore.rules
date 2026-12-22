@@ -55,10 +55,21 @@ service cloud.firestore {
       );
     }
 
+    function isConfiguredStaffEmail() {
+      return isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/church_config/main) && (
+          request.auth.token.email.lower() in get(/databases/$(database)/documents/church_config/main).data.get('pastorEmails', []) ||
+          request.auth.token.email.lower() in get(/databases/$(database)/documents/church_config/main).data.get('financeEmails', []) ||
+          request.auth.token.email.lower() in get(/databases/$(database)/documents/church_config/main).data.get('membershipEmails', [])
+        );
+    }
+
     function isAdmin() {
       return isBootstrappedAdmin() || (
         isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      ) || isConfiguredStaffEmail();
     }
 
     function isDeptId(d) {

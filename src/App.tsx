@@ -1597,10 +1597,17 @@ function AppContent() {
     baptized: boolean;
     spiritualStage: SpiritualStage;
     deptId: DeptId | '';
+    photoUrl?: string;
     username?: string;
     password?: string;
   }): Promise<IssuedCredentialSlip | null> => {
-    if (!user) return null;
+    if (!user) {
+      showToast(
+        'እባክዎ መጀመሪያ በ«የአመራር / ጽህፈት ቤት» ትር ላይ በተፈቀደው Google ኢሜይል ይግቡ።',
+        true
+      );
+      return null;
+    }
     const memberId = generateMemberDocId();
     const badgeCode = `FGBC-OFF-${Math.floor(1000 + Math.random() * 9000)}`;
     const deptStatus = { ...EMPTY_DEPT_STATUS };
@@ -1636,6 +1643,10 @@ function AppContent() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+
+      if (payload.photoUrl && payload.photoUrl.length <= VALIDATION_LIMITS.photoUrlMax) {
+        memberDoc.photoUrl = payload.photoUrl;
+      }
 
       if (hasDigitalAccount && payload.username) {
         memberDoc.username = payload.username;
@@ -1675,12 +1686,17 @@ function AppContent() {
       }
 
       showToast(`${payload.fullName} ለቀጠና እና የእረኝነት ክትትል ተመዝግበዋል!`);
-      return null;
+      return {
+        fullName: payload.fullName,
+        badgeCode,
+        username: '',
+        password: '',
+      };
     } catch (err) {
       console.error(`Member registration failed at ${failedPath}:`, err);
       const rawMsg = err instanceof Error ? err.message : 'ያልታወቀ ስህተት';
       const friendlyMsg = rawMsg.toLowerCase().includes('permission')
-        ? 'ምዝገባው አልተፈቀደም። እባክዎ በአስተዳዳሪ ወይም በጽህፈት ቤት ኢሜይል እንደገና ይግቡ።'
+        ? `ምዝገባው አልተፈቀደም (${user.email || '—'})። እባክዎ በአስተዳዳሪ ወይም በጽህፈት ቤት Google ኢሜይል እንደገና ይግቡ።`
         : `አባሉን መመዝገብ አልተቻለም፡ ${rawMsg}`;
       showToast(friendlyMsg, true);
       return null;
