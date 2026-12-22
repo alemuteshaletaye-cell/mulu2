@@ -16,7 +16,6 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 import {
   ArrowLeft,
@@ -1680,52 +1679,79 @@ function AppContent() {
         memberDoc.username = payload.username;
       }
 
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'members', memberId), memberDoc);
+      const memberRef = doc(db, 'members', memberId);
+      let loginRef: ReturnType<typeof doc> | null = null;
+      let createdMember = false;
+      let createdLogin = false;
 
-      if (hasDigitalAccount && payload.username && payload.password) {
-        if (!globalThis.crypto?.subtle) {
-          throw new Error('ይህ ብራውዘር የደህንነት ቁልፍ (Web Crypto) አይደግፍም፤ እባክዎ HTTPS ሊንክ ይጠቀሙ።');
+      try {
+        // Compute loginKey before any writes so Web Crypto errors never leave partial docs
+        let loginKey: string | null = null;
+        if (hasDigitalAccount && payload.username && payload.password) {
+          if (!globalThis.crypto?.subtle) {
+            throw new Error(
+              'ይህ ብራውዘር የደህንነት ቁልፍ (Web Crypto) አይደግፍም፤ እባክዎ HTTPS ሊንክ ይጠቀሙ።'
+            );
+          }
+          failedStep = 'deriveMemberLoginKey';
+          loginKey = await deriveMemberLoginKey(payload.username, payload.password);
         }
-        failedStep = `deriveMemberLoginKey`;
-        const loginKey = await deriveMemberLoginKey(payload.username, payload.password);
 
-        failedStep = `members + member_logins + member_auth_index`;
-        batch.set(doc(db, 'member_logins', loginKey), {
-          memberId,
-          username: payload.username,
-          badgeCode,
-          active: true,
-          issuedByUid: user.uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        // Step 1: Create member document
+        failedStep = `members/${memberId}`;
+        await setDoc(memberRef, memberDoc);
+        createdMember = true;
 
-        batch.set(doc(db, 'member_auth_index', memberId), {
-          memberId,
-          username: payload.username,
-          loginKey,
-          updatedAt: serverTimestamp(),
-        });
+        if (hasDigitalAccount && payload.username && payload.password && loginKey) {
+          // Step 2: Create PBKDF2 login lookup doc
+          failedStep = `member_logins/${loginKey.slice(0, 12)}...`;
+          loginRef = doc(db, 'member_logins', loginKey);
+          await setDoc(loginRef, {
+            memberId,
+            username: payload.username,
+            badgeCode,
+            active: true,
+            issuedByUid: user.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          createdLogin = true;
 
-        await batch.commit();
-        showToast(`${payload.fullName} (@${payload.username}) ተመዝግበዋል!`);
+          // Step 3: Create credential rotation index doc
+          failedStep = `member_auth_index/${memberId}`;
+          await setDoc(doc(db, 'member_auth_index', memberId), {
+            memberId,
+            username: payload.username,
+            loginKey,
+            updatedAt: serverTimestamp(),
+          });
+
+          showToast(`${payload.fullName} (@${payload.username}) ተመዝግበዋል!`);
+          return {
+            fullName: payload.fullName,
+            badgeCode,
+            username: payload.username,
+            password: payload.password,
+          };
+        }
+
+        showToast(`${payload.fullName} ለቀጠና እና የእረኝነት ክትትል ተመዝግበዋል!`);
         return {
           fullName: payload.fullName,
           badgeCode,
-          username: payload.username,
-          password: payload.password,
+          username: '',
+          password: '',
         };
+      } catch (innerErr) {
+        // Roll back any partial writes so no orphan member/login records remain
+        if (createdLogin && loginRef) {
+          await deleteDoc(loginRef).catch(() => {});
+        }
+        if (createdMember) {
+          await deleteDoc(memberRef).catch(() => {});
+        }
+        throw innerErr;
       }
-
-      await batch.commit();
-      showToast(`${payload.fullName} ለቀጠና እና የእረኝነት ክትትል ተመዝግበዋል!`);
-      return {
-        fullName: payload.fullName,
-        badgeCode,
-        username: '',
-        password: '',
-      };
     } catch (err) {
       console.error(`Member registration failed at ${failedStep}:`, err);
       const errCode =
@@ -1734,9 +1760,35 @@ function AppContent() {
           : '';
       const rawMsg = err instanceof Error ? err.message : 'ያልታወቀ ስህተት';
       const detail = errCode ? `[${errCode}]` : '';
+
+      let diag = '';
+      if (errCode === 'permission-denied' || rawMsg.toLowerCase().includes('permission')) {
+        try {
+          const tok = await user.getIdTokenResult(true);
+          const tokEmail = String(tok.claims.email || 'none');
+          const tokVer = String(tok.claims.email_verified ?? 'none');
+          let cfgStatus = 'unknown';
+          try {
+            const cfgSnap = await getDoc(doc(db, 'church_config', 'main'));
+            cfgStatus = cfgSnap.exists() ? 'admin-read-OK' : 'admin-read-OK(missing)';
+          } catch (cfgErr) {
+            const cfgCode =
+              typeof cfgErr === 'object' && cfgErr !== null && 'code' in cfgErr
+                ? String((cfgErr as { code?: unknown }).code || 'err')
+                : 'err';
+            cfgStatus = `admin-read-FAIL(${cfgCode})`;
+          }
+          diag = ` | token=${tokEmail} verified=${tokVer} ${cfgStatus} photoLen=${
+            payload.photoUrl ? payload.photoUrl.length : 0
+          } user=${payload.username || '-'} dept=${payload.deptId || '-'}`;
+        } catch {
+          diag = ` | photoLen=${payload.photoUrl ? payload.photoUrl.length : 0}`;
+        }
+      }
+
       const friendlyMsg =
         errCode === 'permission-denied' || rawMsg.toLowerCase().includes('permission')
-          ? `ምዝገባው አልተፈቀደም ${detail} (${user.email || '—'} · ደረጃ: ${failedStep})። እባክዎ በዋና አስተዳዳሪ ወይም በመቆጣጠሪያ በተፈቀደ Google ኢሜይል መግባትዎን ያረጋግጡ።`
+          ? `ምዝገባው አልተፈቀደም ${detail} (${user.email || '—'} · ደረጃ: ${failedStep})${diag}`
           : errCode === 'resource-exhausted' || rawMsg.toLowerCase().includes('quota')
           ? `የFirebase የዕለት ገደብ (Quota) አልቋል ${detail}። ነገ ከእኩለ ሌሊት በኋላ እንደገና ይሞክሩ።`
           : `አባሉን መመዝገብ አልተቻለም ${detail} (${failedStep})፡ ${rawMsg}`;
