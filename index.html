@@ -74,11 +74,19 @@
         });
         setTimeout(function () {
           if (window.__ECMS_MOUNTED__) return;
-          showBootError(
-            'ገጹ በትክክል አልተገነባም (Build ያስፈልጋል)',
-            'ይህ ፋይል raw source index.html ነው። በGitHub Pages ላይ ለማስኬድ Settings → Pages → Source ውስጥ "GitHub Actions" መርጠው Deploy to GitHub Pages workflow ያብሩ።'
-          );
-        }, 6000);
+          var hasRawSourceEntry = !!document.querySelector('script[src*="/src/main.tsx"]');
+          if (hasRawSourceEntry) {
+            showBootError(
+              'ገጹ በትክክል አልተገነባም (Build ያስፈልጋል)',
+              'ይህ ፋይል raw source index.html ነው። በGitHub Pages ላይ ለማስኬድ Settings → Pages → Source ውስጥ "GitHub Actions" መርጠው Deploy to GitHub Pages workflow ያብሩ፣ ወይም bole-fgbc-github.html ፋይሉን እንደ index.html ይጠቀሙ።'
+            );
+          } else {
+            showBootError(
+              'መተግበሪያው ገና በመጫን ላይ ነው',
+              'ኢንተርኔቱ ዝግተኛ ሊሆን ይችላል። እባክዎ ትንሽ ይጠብቁ ወይም ገጹን ያድሱ (Refresh)።'
+            );
+          }
+        }, 12000);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

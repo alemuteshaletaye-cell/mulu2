@@ -81,6 +81,8 @@ interface MembershipAdminPortalProps {
     username?: string;
     password?: string;
   }) => Promise<IssuedCredentialSlip | null>;
+  registrationError?: string | null;
+  onClearRegistrationError?: () => void;
   onResetMemberCredentials: (
     member: Member,
     username: string,
@@ -139,6 +141,8 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   assets,
   onSeedStarterData,
   onRegisterOfficeMember,
+  registrationError,
+  onClearRegistrationError,
   onResetMemberCredentials,
   onAddChurchAsset,
   onDeleteChurchAsset,
@@ -163,6 +167,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState(() => generateOfficePassword(8));
   const [submitting, setSubmitting] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   // One-time credential slip modal
   const [credentialSlip, setCredentialSlip] = useState<IssuedCredentialSlip | null>(null);
@@ -301,8 +306,12 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLocalError(null);
+    onClearRegistrationError?.();
     if (fullName.trim().length < 2 || phone.trim().length < 7 || address.trim().length < 2) {
-      onNotify('እባክዎ ሙሉ ስም፣ ስልክ ቁጥር እና መኖሪያ አድራሻ በትክክል ያስገቡ።', true);
+      const msg = 'እባክዎ ሙሉ ስም (ቢያንስ 2 ፊደል)፣ ስልክ ቁጥር (ቢያንስ 7 አሃዝ) እና መኖሪያ አድራሻ በትክክል ያስገቡ።';
+      setLocalError(msg);
+      onNotify(msg, true);
       return;
     }
 
@@ -317,19 +326,23 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         : suggestUsername(fullName, suffix);
       cleanPass = password.trim() || generateOfficePassword(8);
       if (!isValidUsername(cleanUser)) {
-        onNotify(
-          'የተጠቃሚ ስም (Username) ከ3-32 የእንግሊዝኛ ፊደል/ቁጥር (a-z, 0-9, ., _, -) መሆን አለበት።',
-          true
-        );
+        const msg =
+          'የተጠቃሚ ስም (Username) ከ3-32 የእንግሊዝኛ ፊደል/ቁጥር (a-z, 0-9, ., _, -) ብቻ መሆን አለበት። ባዶ ከተዉት ራሱ ይፈጥረዋል።';
+        setLocalError(msg);
+        onNotify(msg, true);
         return;
       }
       if (cleanPass.length < 6) {
-        onNotify('የይለፍ ቃሉ (Password) ቢያንስ 6 ፊደላት/ቁጥሮች መሆን አለበት።', true);
+        const msg = 'የይለፍ ቃሉ (Password) ቢያንስ 6 ፊደላት/ቁጥሮች መሆን አለበት።';
+        setLocalError(msg);
+        onNotify(msg, true);
         return;
       }
       const duplicate = members.find((m) => (m.username || '').toLowerCase() === cleanUser);
       if (duplicate) {
-        onNotify(`ይህ የተጠቃሚ ስም (@${cleanUser}) ቀድሞ ለሌላ አባል ተሰጥቷል!`, true);
+        const msg = `ይህ የተጠቃሚ ስም (@${cleanUser}) ቀድሞ ለሌላ አባል ተሰጥቷል! እባክዎ ሌላ ይምረጡ ወይም «በራስ-ሰር ፍጠር» ይጫኑ።`;
+        setLocalError(msg);
+        onNotify(msg, true);
         return;
       }
       if (!rawUser) setUsername(cleanUser);
@@ -792,13 +805,35 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                   </div>
                 )}
 
+                {(localError || registrationError) && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-rose-500/20 border border-rose-300/45 text-xs text-rose-100 leading-relaxed flex items-start justify-between gap-2"
+                  >
+                    <span className="break-words min-w-0">{localError || registrationError}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocalError(null);
+                        onClearRegistrationError?.();
+                      }}
+                      className="p-0.5 text-rose-200 hover:text-white shrink-0"
+                      aria-label="መልዕክቱን ዝጋ"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || processingPhoto}
                   className="w-full min-h-[44px] py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold transition-colors"
                 >
                   {submitting
                     ? 'በመመዝገብ ላይ...'
+                    : processingPhoto
+                    ? 'ፎቶ በማዘጋጀት ላይ...'
                     : hasSmartphone
                     ? 'አባሉን መዝግብ እና መግቢያ ስጥ'
                     : 'አባሉን ለቀጠና ክትትል መዝግብ'}

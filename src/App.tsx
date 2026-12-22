@@ -16,6 +16,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   ArrowLeft,
@@ -188,6 +189,7 @@ function AppContent() {
   const [badgeMember, setBadgeMember] = useState<Member | null>(null);
   const [printSheetOpen, setPrintSheetOpen] = useState(false);
   const [toast, setToast] = useState<{ msg: string; isError: boolean } | null>(null);
+  const [registrationError, setRegistrationError] = useState<string | null>(null);
 
   // Dual Authentication State:
   // 1. Firebase Auth (Google) -> Church Leadership & Office Staff ONLY
@@ -696,7 +698,17 @@ function AppContent() {
           doc(db, 'church_config', 'main'),
           (snap) => {
             if (snap.exists()) {
-              setChurchConfig((prev) => ({ ...prev, ...(snap.data() as ChurchConfig) }));
+              const raw = snap.data() as Partial<ChurchConfig>;
+              const norm = (arr?: string[]) =>
+                Array.isArray(arr)
+                  ? arr.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
+                  : [];
+              setChurchConfig((prev) => ({
+                ...prev,
+                pastorEmails: norm(raw.pastorEmails),
+                financeEmails: norm(raw.financeEmails),
+                membershipEmails: norm(raw.membershipEmails),
+              }));
             }
           },
           (err) => console.warn('Church config read skipped:', err.message)
@@ -949,12 +961,21 @@ function AppContent() {
         try {
           const cfgSnap = await getDoc(doc(db, 'church_config', 'main'));
           if (cfgSnap.exists()) {
-            const latestCfg = cfgSnap.data() as ChurchConfig;
-            setChurchConfig((prev) => ({ ...prev, ...latestCfg }));
+            const rawCfg = cfgSnap.data() as Partial<ChurchConfig>;
+            const norm = (arr?: string[]) =>
+              Array.isArray(arr)
+                ? arr.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
+                : [];
+            const normalizedCfg: ChurchConfig = {
+              pastorEmails: norm(rawCfg.pastorEmails),
+              financeEmails: norm(rawCfg.financeEmails),
+              membershipEmails: norm(rawCfg.membershipEmails),
+            };
+            setChurchConfig((prev) => ({ ...prev, ...normalizedCfg }));
             allowed =
-              (latestCfg.pastorEmails || []).includes(email) ||
-              (latestCfg.financeEmails || []).includes(email) ||
-              (latestCfg.membershipEmails || []).includes(email);
+              normalizedCfg.pastorEmails.includes(email) ||
+              normalizedCfg.financeEmails.includes(email) ||
+              normalizedCfg.membershipEmails.includes(email);
           }
         } catch (cfgErr) {
           console.warn('Could not verify remote church_config:', cfgErr);
@@ -1601,13 +1622,20 @@ function AppContent() {
     username?: string;
     password?: string;
   }): Promise<IssuedCredentialSlip | null> => {
+    setRegistrationError(null);
     if (!user) {
-      showToast(
-        'እባክዎ መጀመሪያ በ«የአመራር / ጽህፈት ቤት» ትር ላይ በተፈቀደው Google ኢሜይል ይግቡ።',
-        true
-      );
+      const msg = 'እባክዎ መጀመሪያ በ«የአመራር / ጽህፈት ቤት» ትር ላይ በተፈቀደው Google ኢሜይል ይግቡ።';
+      setRegistrationError(msg);
+      showToast(msg, true);
       return null;
     }
+    if (!user.emailVerified) {
+      const msg = `የገቡበት ኢሜይል (${user.email || '—'}) አልተረጋገጠም (email_verified=false)። እባክዎ በተረጋገጠ Google አካውንት ይግቡ።`;
+      setRegistrationError(msg);
+      showToast(msg, true);
+      return null;
+    }
+
     const memberId = generateMemberDocId();
     const badgeCode = `FGBC-OFF-${Math.floor(1000 + Math.random() * 9000)}`;
     const deptStatus = { ...EMPTY_DEPT_STATUS };
@@ -1617,17 +1645,17 @@ function AppContent() {
       payload.hasSmartphone && payload.username && payload.password
     );
 
-    let failedPath = `members/${memberId}`;
+    let failedStep = `members/${memberId}`;
     try {
       const memberDoc: Record<string, unknown> = {
         id: memberId,
         badgeCode,
         ownerUid: user.uid,
-        fullName: payload.fullName,
-        phone: payload.phone,
-        address: payload.address,
-        zone: payload.zone,
-        householdName: payload.householdName || '',
+        fullName: payload.fullName.trim().slice(0, VALIDATION_LIMITS.fullNameMax),
+        phone: payload.phone.trim().slice(0, VALIDATION_LIMITS.phoneMax),
+        address: payload.address.trim().slice(0, VALIDATION_LIMITS.addressMax),
+        zone: (payload.zone || BOLE_ZONES[0]).slice(0, VALIDATION_LIMITS.zoneMax),
+        householdName: (payload.householdName || '').trim().slice(0, VALIDATION_LIMITS.householdMax),
         hasSmartphone: payload.hasSmartphone,
         baptized: payload.baptized,
         spiritualStage: payload.spiritualStage,
@@ -1652,13 +1680,18 @@ function AppContent() {
         memberDoc.username = payload.username;
       }
 
-      await setDoc(doc(db, 'members', memberId), memberDoc);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'members', memberId), memberDoc);
 
       if (hasDigitalAccount && payload.username && payload.password) {
+        if (!globalThis.crypto?.subtle) {
+          throw new Error('ይህ ብራውዘር የደህንነት ቁልፍ (Web Crypto) አይደግፍም፤ እባክዎ HTTPS ሊንክ ይጠቀሙ።');
+        }
+        failedStep = `deriveMemberLoginKey`;
         const loginKey = await deriveMemberLoginKey(payload.username, payload.password);
 
-        failedPath = `member_logins/${loginKey}`;
-        await setDoc(doc(db, 'member_logins', loginKey), {
+        failedStep = `members + member_logins + member_auth_index`;
+        batch.set(doc(db, 'member_logins', loginKey), {
           memberId,
           username: payload.username,
           badgeCode,
@@ -1668,14 +1701,14 @@ function AppContent() {
           updatedAt: serverTimestamp(),
         });
 
-        failedPath = `member_auth_index/${memberId}`;
-        await setDoc(doc(db, 'member_auth_index', memberId), {
+        batch.set(doc(db, 'member_auth_index', memberId), {
           memberId,
           username: payload.username,
           loginKey,
           updatedAt: serverTimestamp(),
         });
 
+        await batch.commit();
         showToast(`${payload.fullName} (@${payload.username}) ተመዝግበዋል!`);
         return {
           fullName: payload.fullName,
@@ -1685,6 +1718,7 @@ function AppContent() {
         };
       }
 
+      await batch.commit();
       showToast(`${payload.fullName} ለቀጠና እና የእረኝነት ክትትል ተመዝግበዋል!`);
       return {
         fullName: payload.fullName,
@@ -1693,11 +1727,20 @@ function AppContent() {
         password: '',
       };
     } catch (err) {
-      console.error(`Member registration failed at ${failedPath}:`, err);
+      console.error(`Member registration failed at ${failedStep}:`, err);
+      const errCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
       const rawMsg = err instanceof Error ? err.message : 'ያልታወቀ ስህተት';
-      const friendlyMsg = rawMsg.toLowerCase().includes('permission')
-        ? `ምዝገባው አልተፈቀደም (${user.email || '—'})። እባክዎ በአስተዳዳሪ ወይም በጽህፈት ቤት Google ኢሜይል እንደገና ይግቡ።`
-        : `አባሉን መመዝገብ አልተቻለም፡ ${rawMsg}`;
+      const detail = errCode ? `[${errCode}]` : '';
+      const friendlyMsg =
+        errCode === 'permission-denied' || rawMsg.toLowerCase().includes('permission')
+          ? `ምዝገባው አልተፈቀደም ${detail} (${user.email || '—'} · ደረጃ: ${failedStep})። እባክዎ በዋና አስተዳዳሪ ወይም በመቆጣጠሪያ በተፈቀደ Google ኢሜይል መግባትዎን ያረጋግጡ።`
+          : errCode === 'resource-exhausted' || rawMsg.toLowerCase().includes('quota')
+          ? `የFirebase የዕለት ገደብ (Quota) አልቋል ${detail}። ነገ ከእኩለ ሌሊት በኋላ እንደገና ይሞክሩ።`
+          : `አባሉን መመዝገብ አልተቻለም ${detail} (${failedStep})፡ ${rawMsg}`;
+      setRegistrationError(friendlyMsg);
       showToast(friendlyMsg, true);
       return null;
     }
@@ -2105,8 +2148,14 @@ function AppContent() {
 
   const handleSaveChurchConfig = async (config: Omit<ChurchConfig, 'updatedAt'>) => {
     try {
+      const norm = (arr?: string[]) =>
+        Array.isArray(arr)
+          ? Array.from(new Set(arr.map((e) => String(e).trim().toLowerCase()).filter(Boolean))).slice(0, 10)
+          : [];
       await setDoc(doc(db, 'church_config', 'main'), {
-        ...config,
+        pastorEmails: norm(config.pastorEmails),
+        financeEmails: norm(config.financeEmails),
+        membershipEmails: norm(config.membershipEmails),
         updatedAt: serverTimestamp(),
       });
       showToast('የተፈቀዱ ኢሜይሎች በተሳካ ሁኔታ ተቀምጠዋል!');
@@ -2768,6 +2817,8 @@ function AppContent() {
                   assets={churchAssets}
                   onSeedStarterData={handleSeedStarterData}
                   onRegisterOfficeMember={handleRegisterOfficeMember}
+                  registrationError={registrationError}
+                  onClearRegistrationError={() => setRegistrationError(null)}
                   onResetMemberCredentials={handleResetMemberCredentials}
                   onAddChurchAsset={handleAddChurchAsset}
                   onDeleteChurchAsset={handleDeleteChurchAsset}

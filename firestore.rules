@@ -55,14 +55,18 @@ service cloud.firestore {
       );
     }
 
+    function listContainsEmail(cfg, field, email) {
+      return field in cfg && cfg[field] is list && email in cfg[field];
+    }
+
     function isConfiguredStaffEmail() {
       return isVerifiedUser() &&
         'email' in request.auth.token &&
         request.auth.token.email is string &&
         exists(/databases/$(database)/documents/church_config/main) && (
-          request.auth.token.email.lower() in get(/databases/$(database)/documents/church_config/main).data.get('pastorEmails', []) ||
-          request.auth.token.email.lower() in get(/databases/$(database)/documents/church_config/main).data.get('financeEmails', []) ||
-          request.auth.token.email.lower() in get(/databases/$(database)/documents/church_config/main).data.get('membershipEmails', [])
+          listContainsEmail(get(/databases/$(database)/documents/church_config/main).data, 'pastorEmails', request.auth.token.email.lower()) ||
+          listContainsEmail(get(/databases/$(database)/documents/church_config/main).data, 'financeEmails', request.auth.token.email.lower()) ||
+          listContainsEmail(get(/databases/$(database)/documents/church_config/main).data, 'membershipEmails', request.auth.token.email.lower())
         );
     }
 
