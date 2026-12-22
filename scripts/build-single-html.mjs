@@ -60,11 +60,36 @@ html = html.replace(
     const assetPath = path.join(distDir, cleanRel);
     if (!fs.existsSync(assetPath)) return match;
     let js = fs.readFileSync(assetPath, 'utf8').replace(/<\/script/gi, '<\\/script');
-    // Inline Vite-emitted ./assets/*.{jpg,png,webp,svg} so single-HTML works standalone offline
+
+    // 1. Inline Vite 8 `new URL(`file.jpg`,import.meta.url).href` asset expressions
+    let inlinedUrls = 0;
+    js = js.replace(
+      /new URL\(([`'"])([^`'"]+\.(?:jpg|jpeg|png|webp|svg))\1\s*,\s*import\.meta\.url\)\.href/g,
+      (m, _q, file) => {
+        const cleanFile = file.replace(/^\.?\//, '').replace(/^assets\//, '');
+        const uri = toDataUri(`assets/${cleanFile}`) || toDataUri(cleanFile);
+        if (uri) {
+          inlinedUrls += 1;
+          return JSON.stringify(uri);
+        }
+        return m;
+      }
+    );
+
+    // 2. Inline any remaining `./assets/*.{jpg,png,webp,svg}` string paths
+    let inlinedPaths = 0;
     js = js.replace(/\.\/assets\/([a-zA-Z0-9._-]+\.(?:jpg|jpeg|png|webp|svg))/g, (m, file) => {
       const uri = toDataUri(`assets/${file}`);
-      return uri || m;
+      if (uri) {
+        inlinedPaths += 1;
+        return uri;
+      }
+      return m;
     });
+
+    console.log(
+      `Inlined JS assets: ${inlinedUrls} import.meta.url expression(s), ${inlinedPaths} ./assets/ path(s)`
+    );
     return `<script type="module">\n${js}\n</script>`;
   }
 );

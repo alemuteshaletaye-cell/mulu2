@@ -27,10 +27,12 @@ jobs:
           node-version: "22"
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Build
-        run: npm run build
+        env:
+          NODE_ENV: production
+        run: npx vite build --mode production
 
       - name: Prepare SPA fallback and nojekyll
         run: |
