@@ -657,7 +657,7 @@ export const FinancePortal: React.FC<FinancePortalProps> = ({
               <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
                 <FgbcLogo size={42} />
                 <div>
-                  <p className="text-xs font-bold">የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን — የቦሌ አጥቢያ</p>
+                  <p className="text-xs font-bold">ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ</p>
                   <p className="text-[11px] text-[#1B6CA8] font-semibold">
                     ኦፊሴላዊ የአስራት እና መባ ደረሰኝ (Official Receipt)
                   </p>

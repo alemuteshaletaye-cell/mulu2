@@ -1,21 +1,25 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   Expand,
+  ExternalLink,
   Lightbulb,
   Minimize2,
   Music2,
   Pause,
   Play,
-  Power,
   RotateCcw,
   Sun,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import sanctuaryHeroImg from '../../assets/images/bole_sanctuary_hero_1797402533852.jpg';
 import worshipFellowshipImg from '../../assets/images/bole_worship_fellowship_1797402533465.jpg';
+import { WorshipSong } from '../../types';
 
 /* ============================================================
  * 1. SLIDING SPRING PILL TAB BAR (Top Center)
@@ -240,39 +244,139 @@ export const SanctuaryCameraTile: React.FC<SanctuaryCameraTileProps> = ({
 };
 
 /* ============================================================
- * 3. INTERACTIVE 270° MINT PRAYER & READING GOAL DIAL
+ * 3. REAL PRAYER & BIBLE STUDY COUNTDOWN / FILL-UP DIAL
  * ============================================================ */
+export type TimerGoalMode = 'prayer' | 'bible';
+
+function playCompletionChime() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5 gentle chord
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + idx * 0.22;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 1.2);
+    });
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 2200);
+  } catch {
+    // Ignore audio context restrictions
+  }
+}
+
+function fmtCountdown(totalSec: number): string {
+  const s = Math.max(0, Math.ceil(totalSec));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 interface PrayerGoalDialProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   value: number;
   min?: number;
   max?: number;
   unit?: string;
-  active: boolean;
+  active?: boolean;
   onChange: (nextVal: number) => void;
-  onToggleActive: () => void;
+  onToggleActive?: () => void;
   onCommit?: (finalVal: number) => void;
+  onComplete?: (mode: TimerGoalMode, minutes: number) => void;
   badgeText?: string;
 }
 
 export const PrayerGoalDial: React.FC<PrayerGoalDialProps> = ({
   title,
-  subtitle,
   value,
-  min = 5,
-  max = 60,
+  min = 1,
+  max = 120,
   unit = 'ደቂቃ',
-  active,
   onChange,
-  onToggleActive,
   onCommit,
-  badgeText = 'ንቁ የጸሎት ግብ',
+  onComplete,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const draggingRef = useRef(false);
+  const endTimeRef = useRef<number | null>(null);
   const latestValRef = useRef(value);
   latestValRef.current = value;
+
+  const [mode, setMode] = useState<TimerGoalMode>('prayer');
+  const [running, setRunning] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [remainingSec, setRemainingSec] = useState<number>(value * 60);
+  const [draftMin, setDraftMin] = useState<string>(String(value));
+
+  const totalSec = Math.max(60, value * 60);
+
+  // Sync draft & remaining time when target minutes change while idle
+  useEffect(() => {
+    setDraftMin(String(value));
+    if (!running && !completed) {
+      setRemainingSec(value * 60);
+    }
+  }, [value, running, completed]);
+
+  const remainingSecRef = useRef(remainingSec);
+  remainingSecRef.current = remainingSec;
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  // Real wall-clock anchored countdown timer (interval created once per run)
+  useEffect(() => {
+    if (!running) {
+      endTimeRef.current = null;
+      return;
+    }
+    if (endTimeRef.current === null) {
+      endTimeRef.current = Date.now() + remainingSecRef.current * 1000;
+    }
+    const id = window.setInterval(() => {
+      if (endTimeRef.current === null) return;
+      const leftMs = endTimeRef.current - Date.now();
+      if (leftMs <= 0) {
+        window.clearInterval(id);
+        endTimeRef.current = null;
+        setRemainingSec(0);
+        setRunning(false);
+        setCompleted(true);
+        playCompletionChime();
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(
+              mode === 'prayer' ? 'የጸሎት ጊዜዎ ተጠናቋል!' : 'የመጽሐፍ ቅዱስ ጥናት ጊዜዎ ተጠናቋል!',
+              { body: `${value} ${unit} በተሳካ ሁኔታ ጨርሰዋል — እግዚአብሔር ይባርክዎ!` }
+            );
+          }
+        } catch {
+          // ignore notification error
+        }
+        onCompleteRef.current?.(mode, value);
+      } else {
+        setRemainingSec(leftMs / 1000);
+      }
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [mode, running, unit, value]);
 
   const size = 260;
   const cx = size / 2;
@@ -281,8 +385,16 @@ export const PrayerGoalDial: React.FC<PrayerGoalDialProps> = ({
   const startDeg = -135;
   const sweepDeg = 270;
 
-  const ratio = Math.max(0, Math.min(1, (value - min) / (max - min)));
-  const currentDeg = startDeg + ratio * sweepDeg;
+  // When running or completed, ring FILLS smoothly from 0% -> 100% elapsed!
+  // When idle (never started), ring previews the selected minute ratio.
+  const isInProgress = running || remainingSec < totalSec - 0.5 || completed;
+  const elapsedPct = completed
+    ? 1
+    : isInProgress
+    ? Math.max(0, Math.min(1, (totalSec - remainingSec) / totalSec))
+    : Math.max(0, Math.min(1, (value - min) / (max - min)));
+
+  const currentDeg = startDeg + elapsedPct * sweepDeg;
 
   const polarToXY = (degFromTop: number, radius: number) => {
     const rad = ((degFromTop - 90) * Math.PI) / 180;
@@ -304,65 +416,150 @@ export const PrayerGoalDial: React.FC<PrayerGoalDialProps> = ({
       const major = i % 5 === 0;
       const outer = polarToXY(deg, r - 22);
       const inner = polarToXY(deg, r - (major ? 34 : 29));
-      const lit = active && deg <= currentDeg + 0.5;
+      const lit = (running || completed) ? deg <= currentDeg + 0.5 : deg <= currentDeg + 0.5 && isInProgress;
       return { i, major, outer, inner, lit };
     });
-  }, [active, currentDeg]);
+  }, [completed, currentDeg, isInProgress, running]);
 
   const updateFromPointer = (clientX: number, clientY: number) => {
+    if (running) return;
     const svg = svgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
     const dx = clientX - (rect.left + rect.width / 2);
     const dy = clientY - (rect.top + rect.height / 2);
-    // Angle where 0 is top, +clockwise
     let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
     if (deg > 180) deg -= 360;
     const clamped = Math.max(startDeg, Math.min(startDeg + sweepDeg, deg));
     const nextRatio = (clamped - startDeg) / sweepDeg;
-    const nextVal = Math.round(min + nextRatio * (max - min));
+    const nextVal = Math.max(min, Math.min(max, Math.round(min + nextRatio * (max - min))));
     latestValRef.current = nextVal;
+    setCompleted(false);
+    setRemainingSec(nextVal * 60);
     onChange(nextVal);
   };
 
+  const applyMinutes = (raw: number) => {
+    const clamped = Math.max(min, Math.min(max, Math.round(raw || 1)));
+    setRunning(false);
+    setCompleted(false);
+    endTimeRef.current = null;
+    setRemainingSec(clamped * 60);
+    setDraftMin(String(clamped));
+    onChange(clamped);
+    onCommit?.(clamped);
+  };
+
+  const handleToggleStart = () => {
+    if (completed) {
+      setCompleted(false);
+      setRemainingSec(totalSec);
+      endTimeRef.current = Date.now() + totalSec * 1000;
+      setRunning(true);
+      return;
+    }
+    if (running) {
+      setRunning(false);
+      endTimeRef.current = null;
+    } else {
+      try {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
+      const nextLeft = remainingSec <= 1 ? totalSec : remainingSec;
+      setRemainingSec(nextLeft);
+      endTimeRef.current = Date.now() + nextLeft * 1000;
+      setRunning(true);
+    }
+  };
+
+  const handleReset = () => {
+    setRunning(false);
+    setCompleted(false);
+    endTimeRef.current = null;
+    setRemainingSec(totalSec);
+  };
+
+  const modeLabel = mode === 'prayer' ? 'ጸሎት' : 'መጽሐፍ ቅዱስ ጥናት';
+
   return (
     <div className="spatial-card p-5 sm:p-6 flex flex-col justify-between gap-4">
-      <div className="flex items-start justify-between gap-3">
+      {/* Header + Mode Switch */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-lg sm:text-[21px] font-bold tracking-tight text-white truncate">
-            {title} · <span className="font-mono-num">{value}</span> {unit}
+          <h3 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+            {title}
           </h3>
-          <div className="mt-1.5 inline-flex items-center gap-2 text-xs font-medium text-white/80">
+          <div className="mt-1 inline-flex items-center gap-2 text-xs font-medium text-white/75">
             <span
               className="w-2 h-2 rounded-full"
               style={{
-                backgroundColor: active ? '#7ee8d0' : 'rgba(255,255,255,0.4)',
-                boxShadow: active ? '0 0 10px #7ee8d0' : 'none',
+                backgroundColor: completed
+                  ? '#e3fbb0'
+                  : running
+                  ? '#7ee8d0'
+                  : 'rgba(255,255,255,0.4)',
+                boxShadow: running || completed ? '0 0 10px #7ee8d0' : 'none',
               }}
             />
-            <span>{active ? badgeText : 'ቆሟል (Paused)'}</span>
+            <span>
+              {completed
+                ? `የ${modeLabel} ጊዜዎ ተጠናቋል ✓`
+                : running
+                ? `${modeLabel} በመሙላት ላይ · ${Math.round(elapsedPct * 100)}%`
+                : `ደቂቃ ይሙሉና ጀምር ይበሉ`}
+            </span>
           </div>
         </div>
         <button
           type="button"
-          onClick={() => {
-            onChange(22);
-            onCommit?.(22);
-          }}
-          aria-label="ግቡን ወደ 22 ደቂቃ መልስ"
-          className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white/85 transition-transform duration-300 hover:rotate-90 shrink-0"
+          onClick={handleReset}
+          aria-label="ሰዓቱን እንደገና ጀምር"
+          className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white/85 transition-transform duration-300 hover:-rotate-45 shrink-0"
         >
           <RotateCcw className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Interactive 270° SVG Radial Dial */}
-      <div className="relative mx-auto w-[228px] h-[228px] sm:w-[248px] sm:h-[248px] flex items-center justify-center select-none touch-none">
+      {/* Mode Selector: ጸሎት | መጽሐፍ ቅዱስ ጥናት */}
+      <div className="flex items-center gap-1 p-1 rounded-full bg-white/10 border border-white/14">
+        <button
+          type="button"
+          onClick={() => {
+            setMode('prayer');
+            setCompleted(false);
+          }}
+          className={`flex-1 min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+            mode === 'prayer' ? 'bg-white text-[#0c2b27] shadow-sm' : 'text-white/75 hover:text-white'
+          }`}
+        >
+          ጸሎት
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMode('bible');
+            setCompleted(false);
+          }}
+          className={`flex-1 min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+            mode === 'bible' ? 'bg-white text-[#0c2b27] shadow-sm' : 'text-white/75 hover:text-white'
+          }`}
+        >
+          መጽሐፍ ቅዱስ ጥናት
+        </button>
+      </div>
+
+      {/* Interactive 270° SVG Fill-Up Radial Timer Dial */}
+      <div className="relative mx-auto w-[212px] h-[212px] sm:w-[232px] sm:h-[232px] flex items-center justify-center select-none touch-none">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${size} ${size}`}
-          className="w-full h-full cursor-pointer overflow-visible"
+          className={`w-full h-full overflow-visible ${running ? 'cursor-default' : 'cursor-pointer'}`}
           onPointerDown={(e) => {
+            if (running) return;
             draggingRef.current = true;
             e.currentTarget.setPointerCapture(e.pointerId);
             updateFromPointer(e.clientX, e.clientY);
@@ -402,8 +599,8 @@ export const PrayerGoalDial: React.FC<PrayerGoalDialProps> = ({
             strokeLinecap="round"
           />
 
-          {/* Glowing Blurred Mint Value Arc */}
-          {active && ratio > 0.01 && (
+          {/* Glowing Mint Progress Arc */}
+          {(running || completed) && elapsedPct > 0.005 && (
             <path
               d={describeArc(startDeg, currentDeg, r)}
               fill="none"
@@ -411,16 +608,16 @@ export const PrayerGoalDial: React.FC<PrayerGoalDialProps> = ({
               strokeWidth="22"
               strokeLinecap="round"
               filter="url(#havenArcGlow)"
-              opacity="0.55"
+              opacity="0.6"
             />
           )}
 
-          {/* Crisp Mint Value Arc */}
-          {ratio > 0.01 && (
+          {/* Crisp Mint Arc (fills from 0 -> 100% during countdown) */}
+          {elapsedPct > 0.005 && (
             <path
               d={describeArc(startDeg, currentDeg, r)}
               fill="none"
-              stroke={active ? 'url(#havenMintArc)' : 'rgba(255,255,255,0.28)'}
+              stroke={running || completed ? 'url(#havenMintArc)' : 'rgba(142,240,214,0.48)'}
               strokeWidth="22"
               strokeLinecap="round"
             />
@@ -434,47 +631,111 @@ export const PrayerGoalDial: React.FC<PrayerGoalDialProps> = ({
               y1={t.outer.y}
               x2={t.inner.x}
               y2={t.inner.y}
-              stroke={t.lit ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.24)'}
+              stroke={t.lit ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.22)'}
               strokeWidth={t.major ? '2.4' : '1.4'}
               strokeLinecap="round"
             />
           ))}
 
-          {/* Draggable White Knob */}
+          {/* Knob */}
           <circle
             cx={knobPos.x}
             cy={knobPos.y}
-            r="12"
+            r="11"
             fill="#ffffff"
-            stroke={active ? '#0c2b27' : 'rgba(0,0,0,0.25)'}
+            stroke={running || completed ? '#0c2b27' : 'rgba(0,0,0,0.3)'}
             strokeWidth="2.5"
             style={{ filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.35))' }}
           />
         </svg>
 
-        {/* Center Power / Amen Toggle Button */}
+        {/* Center Play / Pause / Done Control */}
         <button
           type="button"
-          onClick={onToggleActive}
-          aria-label={active ? 'የጸሎት ግቡን ለጊዜው አቁም' : 'የጸሎት ግቡን አብራ'}
-          className="absolute w-16 h-16 rounded-full bg-[#191d1a]/90 border border-white/20 flex items-center justify-center text-white transition-transform duration-200 hover:scale-105 active:scale-95"
+          onClick={handleToggleStart}
+          aria-label={running ? 'ሰዓቱን አቁም' : 'ሰዓቱን ጀምር'}
+          className="absolute w-16 h-16 rounded-full bg-[#191d1a]/92 border border-white/22 flex items-center justify-center text-white transition-transform duration-200 hover:scale-105 active:scale-95"
           style={{
-            boxShadow: active
-              ? '0 0 0 8px rgba(126, 232, 208, 0.16), 0 0 28px rgba(126, 232, 208, 0.35)'
+            boxShadow: running
+              ? '0 0 0 8px rgba(126, 232, 208, 0.2), 0 0 28px rgba(126, 232, 208, 0.4)'
+              : completed
+              ? '0 0 0 8px rgba(227, 251, 176, 0.28), 0 0 32px rgba(227, 251, 176, 0.5)'
               : '0 8px 20px rgba(0,0,0,0.35)',
           }}
         >
-          <Power className={`w-6 h-6 ${active ? 'text-[#8ef0d6]' : 'text-white/50'}`} />
+          {completed ? (
+            <Bell className="w-6 h-6 text-[#e3fbb0] animate-bounce" />
+          ) : running ? (
+            <Pause className="w-6 h-6 text-[#8ef0d6] fill-current" />
+          ) : (
+            <Play className="w-6 h-6 text-[#8ef0d6] fill-current ml-0.5" />
+          )}
         </button>
       </div>
 
-      {/* Bottom Readout */}
-      <div className="text-center space-y-0.5">
-        <p className="text-4xl font-bold tracking-tight font-mono-num text-white leading-none">
-          {value}
-          <span className="text-base font-semibold text-white/75 ml-1.5">{unit}</span>
+      {/* Live Countdown Readout + Completion Notification */}
+      <div className="text-center space-y-1">
+        <p className="text-3xl sm:text-4xl font-bold tracking-tight font-mono-num text-white leading-none">
+          {fmtCountdown(remainingSec)}
         </p>
-        <p className="text-xs text-white/70">{subtitle}</p>
+        {completed ? (
+          <p className="text-xs font-bold text-[#e3fbb0]">
+            የ{modeLabel} ጊዜዎ ተጠናቋል! እግዚአብሔር ይባርክዎ!
+          </p>
+        ) : (
+          <p className="text-[11px] text-white/68">
+            {running
+              ? `${modeLabel} · ሲያልቅ ወዲያውኑ በድምጽና መልዕክት ያሳውቅዎታል`
+              : `ከ${min}–${max} ${unit} ይምረጡ ወይም ክቡን ያንቀሳቅሱ`}
+          </p>
+        )}
+      </div>
+
+      {/* Direct Minute Input + Quick Presets */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/12">
+        <div className="flex items-center gap-1.5">
+          {[5, 15, 30].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => applyMinutes(preset)}
+              className={`min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-bold font-mono-num transition-colors ${
+                value === preset
+                  ? 'bg-[#7ee8d0] text-[#0c2b27]'
+                  : 'bg-white/10 text-white/80 hover:bg-white/20'
+              }`}
+            >
+              {preset}ደ
+            </button>
+          ))}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyMinutes(Number(draftMin));
+          }}
+          className="flex items-center gap-1.5"
+        >
+          <input
+            type="number"
+            min={min}
+            max={max}
+            aria-label="ደቂቃ ያስገቡ"
+            value={draftMin}
+            onChange={(e) => setDraftMin(e.target.value)}
+            onBlur={() => applyMinutes(Number(draftMin))}
+            className="spatial-input w-16 min-h-[34px] px-2 py-1 rounded-full text-xs font-mono-num text-center focus:outline-none"
+          />
+          <span className="text-[11px] text-white/70">{unit}</span>
+          <button
+            type="button"
+            onClick={handleToggleStart}
+            className="spatial-mint-btn min-h-[34px] px-3.5 py-1 rounded-full text-[11px] whitespace-nowrap"
+          >
+            {completed ? 'ደግመህ ጀምር' : running ? 'አቁም' : 'ጀምር'}
+          </button>
+        </form>
       </div>
     </div>
   );
@@ -528,7 +789,7 @@ export const MorningScenePill: React.FC<MorningScenePillProps> = ({
       <button
         type="button"
         onClick={handlePlay}
-        aria-label="የጠዋት ጸሎት ድባብ አብራ"
+        aria-label={title}
         className="relative z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center text-white shrink-0 transition-transform duration-200 hover:scale-105 active:scale-95"
       >
         <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -681,7 +942,7 @@ export const SanctuaryLightsCard: React.FC<SanctuaryLightsCardProps> = ({
       <div className="flex items-end justify-between gap-2">
         <div className="min-w-0">
           <p className={`text-sm font-bold truncate ${lightsOn ? 'text-[#0c2b27]' : 'text-white'}`}>
-            የመቅደስ ብርሃን
+            ዳሽቦርድ ላይት
           </p>
           <p
             className={`text-[11px] font-mono-num truncate mt-0.5 ${
@@ -697,7 +958,7 @@ export const SanctuaryLightsCard: React.FC<SanctuaryLightsCardProps> = ({
           role="switch"
           aria-checked={lightsOn}
           onClick={onToggle}
-          aria-label="የመቅደስ ብርሃን መቆጣጠሪያ"
+          aria-label="ዳሽቦርድ ላይት መቆጣጠሪያ"
           className={`w-12 h-7 rounded-full p-0.5 transition-colors duration-200 shrink-0 ${
             lightsOn ? 'bg-[#0c2b27]' : 'bg-white/20'
           }`}
@@ -805,170 +1066,247 @@ export const BrightnessSliderPill: React.FC<BrightnessSliderPillProps> = ({
 };
 
 /* ============================================================
- * 8. WORSHIP & DEVOTIONAL AUDIO PLAYER CARD
+ * 8. REAL WORSHIP & HYMN AUDIO PLAYER (Connected to Pastor's Firestore Songs)
  * ============================================================ */
-const WORSHIP_TRACKS = [
-  {
-    title: 'የማለዳ ምስጋና (Morning Grace)',
-    artist: 'የቦሌ የአምልኮ ቡድን',
-    durationSec: 214,
-    art: sanctuaryHeroImg,
-  },
-  {
-    title: 'የሰላም ወንዝ (Still Waters)',
-    artist: 'የኳየር ህብረት',
-    durationSec: 198,
-    art: worshipFellowshipImg,
-  },
-  {
-    title: 'በጸሎት መጽናት (Quiet Altar)',
-    artist: 'የጸሎት እና አምልኮ መሳሪያ',
-    durationSec: 242,
-    art: sanctuaryHeroImg,
-  },
-];
-
 function fmtTime(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const s = Math.floor(sec);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+function isYouTubeUrl(url: string): boolean {
+  return /(?:youtube\.com|youtu\.be)/i.test(url);
+}
+
 interface WorshipMusicPlayerProps {
+  songs?: WorshipSong[];
   playing: boolean;
   onTogglePlay: (next: boolean) => void;
+  onNotify?: (msg: string, isError?: boolean) => void;
 }
 
 export const WorshipMusicPlayer: React.FC<WorshipMusicPlayerProps> = ({
+  songs = [],
   playing,
   onTogglePlay,
+  onNotify,
 }) => {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [trackIdx, setTrackIdx] = useState(0);
-  const [elapsed, setElapsed] = useState(42);
-  const track = WORSHIP_TRACKS[trackIdx];
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [muted, setMuted] = useState(false);
 
+  const safeIdx = songs.length > 0 ? trackIdx % songs.length : 0;
+  const track = songs[safeIdx] || null;
+  const isYt = track ? isYouTubeUrl(track.audioUrl) : false;
+
+  // Reset elapsed when track changes
   useEffect(() => {
-    if (!playing) return;
-    const id = window.setInterval(() => {
-      setElapsed((prev) => {
-        if (prev + 1 >= track.durationSec) {
-          setTrackIdx((i) => (i + 1) % WORSHIP_TRACKS.length);
-          return 0;
-        }
-        return prev + 1;
+    setElapsed(0);
+    setDuration(0);
+  }, [track?.id]);
+
+  // Sync real HTML5 <audio> playback with playing prop
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !track || isYt) return;
+    audio.muted = muted;
+    if (playing) {
+      audio.play().catch(() => {
+        onTogglePlay(false);
+        onNotify?.('ይህን የመዝሙር ሊንክ በቀጥታ ማጫወት አልተቻለም — እባክዎ ቀጥታ MP3 ሊንክ ይጠቀሙ።', true);
       });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [playing, track.durationSec]);
+    } else {
+      audio.pause();
+    }
+  }, [isYt, muted, onNotify, onTogglePlay, playing, track]);
 
   const handleNext = () => {
-    setTrackIdx((i) => (i + 1) % WORSHIP_TRACKS.length);
-    setElapsed(0);
+    if (songs.length === 0) return;
+    setTrackIdx((i) => (i + 1) % songs.length);
   };
 
   const handlePrev = () => {
-    if (elapsed > 5) {
+    if (songs.length === 0) return;
+    if (audioRef.current && audioRef.current.currentTime > 4) {
+      audioRef.current.currentTime = 0;
       setElapsed(0);
     } else {
-      setTrackIdx((i) => (i - 1 + WORSHIP_TRACKS.length) % WORSHIP_TRACKS.length);
-      setElapsed(0);
+      setTrackIdx((i) => (i - 1 + songs.length) % songs.length);
     }
   };
 
-  const progressPct = Math.min(100, (elapsed / track.durationSec) * 100);
+  const progressPct = duration > 0 ? Math.min(100, (elapsed / duration) * 100) : 0;
+  const artSrc = safeIdx % 2 === 0 ? sanctuaryHeroImg : worshipFellowshipImg;
+
+  if (!track) {
+    return (
+      <div className="spatial-card p-5 flex items-center gap-4">
+        <div className="w-16 h-16 rounded-[20px] overflow-hidden shrink-0 border border-white/15 bg-[#121614] flex items-center justify-center">
+          <Music2 className="w-7 h-7 text-[#8ef0d6]" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-sm font-bold text-white">የዕለቱ የአምልኮ መዝሙር</p>
+          <p className="text-xs text-white/70 leading-relaxed">
+            ዋና መጋቢው ከመጋቢ ገጽ መዝሙር (MP3 ወይም YouTube ሊንክ) ሲጨምሩ አባላት በየዕለቱ እዚህ ያዳምጡታል።
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="spatial-card p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4">
-      {/* Album Art with clip-path wipe on track change */}
-      <div className="relative w-full sm:w-[132px] aspect-[16/9] sm:aspect-square rounded-[22px] overflow-hidden shrink-0 border border-white/15 bg-[#121614]">
+      {/* Real hidden audio element for direct audio URLs */}
+      {!isYt && (
+        <audio
+          ref={audioRef}
+          src={track.audioUrl}
+          preload="metadata"
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          onTimeUpdate={(e) => setElapsed(e.currentTarget.currentTime || 0)}
+          onEnded={() => {
+            if (songs.length > 1) handleNext();
+            else onTogglePlay(false);
+          }}
+          onError={() => {
+            if (playing) {
+              onTogglePlay(false);
+              onNotify?.('የመዝሙሩ ድምጽ ሊጫን አልቻለም። ትክክለኛ MP3/Audio ሊንክ መሆኑን ያረጋግጡ።', true);
+            }
+          }}
+        />
+      )}
+
+      {/* Cover Art */}
+      <div className="relative w-full sm:w-[128px] aspect-[16/9] sm:aspect-square rounded-[22px] overflow-hidden shrink-0 border border-white/15 bg-[#121614]">
         <img
-          key={trackIdx}
-          src={track.art}
+          key={track.id}
+          src={artSrc}
           alt={track.title}
           className="w-full h-full object-cover art-wipe-in"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
       </div>
 
-      {/* Track Metadata & Controls */}
+      {/* Metadata & Controls */}
       <div className="flex-1 min-w-0 w-full space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-white">
             <span className="w-4 h-4 rounded-full spatial-mint-btn inline-flex items-center justify-center">
               <Music2 className="w-2.5 h-2.5 text-[#0c2b27]" />
             </span>
-            <span>አሁን በመጫወት ላይ</span>
-            <span className="inline-flex items-end gap-[2px] h-2.5">
-              <i className={`w-[2px] h-2.5 bg-[#8ef0d6] rounded-full eq-bar ${!playing ? 'eq-bar-paused' : ''}`} />
-              <i
-                className={`w-[2px] h-2 bg-[#e3fbb0] rounded-full eq-bar ${!playing ? 'eq-bar-paused' : ''}`}
-                style={{ animationDelay: '-0.3s' }}
-              />
-              <i
-                className={`w-[2px] h-2.5 bg-[#3cc4b4] rounded-full eq-bar ${!playing ? 'eq-bar-paused' : ''}`}
-                style={{ animationDelay: '-0.6s' }}
-              />
-            </span>
+            <span>{isYt ? 'YouTube መዝሙር' : playing ? 'በመጫወት ላይ' : 'የዕለቱ መዝሙር'}</span>
+            {!isYt && (
+              <span className="inline-flex items-end gap-[2px] h-2.5">
+                <i className={`w-[2px] h-2.5 bg-[#8ef0d6] rounded-full eq-bar ${!playing ? 'eq-bar-paused' : ''}`} />
+                <i
+                  className={`w-[2px] h-2 bg-[#e3fbb0] rounded-full eq-bar ${!playing ? 'eq-bar-paused' : ''}`}
+                  style={{ animationDelay: '-0.3s' }}
+                />
+                <i
+                  className={`w-[2px] h-2.5 bg-[#3cc4b4] rounded-full eq-bar ${!playing ? 'eq-bar-paused' : ''}`}
+                  style={{ animationDelay: '-0.6s' }}
+                />
+              </span>
+            )}
           </span>
           <span className="font-mono-num text-[11px] text-white/75">
-            {fmtTime(elapsed)} / {fmtTime(track.durationSec)}
+            {isYt ? `${safeIdx + 1} / ${songs.length}` : `${fmtTime(elapsed)} / ${fmtTime(duration)}`}
           </span>
         </div>
 
         <div className="min-w-0">
-          <p key={`t-${trackIdx}`} className="text-base sm:text-lg font-bold text-white truncate">
+          <p key={`t-${track.id}`} className="text-base font-bold text-white truncate">
             {track.title}
           </p>
-          <p className="text-xs text-white/70 truncate">{track.artist}</p>
+          <p className="text-xs text-white/70 truncate">
+            {track.artist}
+            {track.note ? ` · ${track.note}` : ''}
+          </p>
         </div>
 
-        {/* Clickable progress bar */}
-        <div
-          role="progressbar"
-          aria-valuenow={Math.round(progressPct)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-            setElapsed(Math.round(ratio * track.durationSec));
-          }}
-          className="h-1.5 rounded-full bg-white/15 cursor-pointer overflow-hidden"
-        >
+        {!isYt && (
           <div
-            className="h-full rounded-full transition-[width] duration-200"
-            style={{ width: `${progressPct}%`, background: 'var(--grad)' }}
-          />
-        </div>
+            role="progressbar"
+            aria-valuenow={Math.round(progressPct)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            onClick={(e) => {
+              if (!audioRef.current || duration <= 0) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+              audioRef.current.currentTime = ratio * duration;
+              setElapsed(ratio * duration);
+            }}
+            className="h-1.5 rounded-full bg-white/15 cursor-pointer overflow-hidden"
+          >
+            <div
+              className="h-full rounded-full transition-[width] duration-150"
+              style={{ width: `${progressPct}%`, background: 'var(--grad)' }}
+            />
+          </div>
+        )}
 
-        <div className="flex items-center justify-end gap-2 pt-0.5">
-          <button
-            type="button"
-            onClick={handlePrev}
-            aria-label="ቀዳሚ ዝማሬ"
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onTogglePlay(!playing)}
-            aria-label={playing ? 'አቁም' : 'አጫውት'}
-            className="w-10 h-10 rounded-full bg-white text-[#141917] hover:scale-105 active:scale-95 flex items-center justify-center shadow-md transition-transform"
-          >
-            {playing ? (
-              <Pause className="w-4 h-4 fill-current" />
-            ) : (
-              <Play className="w-4 h-4 fill-current ml-0.5" />
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          {!isYt ? (
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? 'ድምጽ ክፈት' : 'ድምጽ ዝጋ'}
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white/80"
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+          ) : (
+            <a
+              href={track.audioUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="spatial-mint-btn min-h-[34px] px-3.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              በYouTube አዳምጥ
+            </a>
+          )}
+
+          <div className="flex items-center gap-2">
+            {songs.length > 1 && (
+              <button
+                type="button"
+                onClick={handlePrev}
+                aria-label="ቀዳሚ ዝማሬ"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
             )}
-          </button>
-          <button
-            type="button"
-            onClick={handleNext}
-            aria-label="ቀጣይ ዝማሬ"
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+            {!isYt && (
+              <button
+                type="button"
+                onClick={() => onTogglePlay(!playing)}
+                aria-label={playing ? 'አቁም' : 'አጫውት'}
+                className="w-10 h-10 rounded-full bg-white text-[#141917] hover:scale-105 active:scale-95 flex items-center justify-center shadow-md transition-transform"
+              >
+                {playing ? (
+                  <Pause className="w-4 h-4 fill-current" />
+                ) : (
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                )}
+              </button>
+            )}
+            {songs.length > 1 && (
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label="ቀጣይ ዝማሬ"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

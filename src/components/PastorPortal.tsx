@@ -18,10 +18,12 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Download,
+  ExternalLink,
   FileText,
   Heart,
   HeartPulse,
   KeyRound,
+  Music2,
   PenLine,
   PhoneCall,
   PlusCircle,
@@ -52,6 +54,7 @@ import {
   PastorPost,
   PrayerRequest,
   VALIDATION_LIMITS,
+  WorshipSong,
   formatTimestamp,
 } from '../types';
 import { exportToCsv } from '../utils/exportCsv';
@@ -63,6 +66,7 @@ interface PastorPortalProps {
   departmentSecrets: Record<DeptId, DepartmentSecret>;
   pastorPost: PastorPost;
   events: ChurchEvent[];
+  worshipSongs?: WorshipSong[];
   prayers: PrayerRequest[];
   attendanceRecords: AttendanceRecord[];
   ministryReports: MinistryReport[];
@@ -76,6 +80,13 @@ interface PastorPortalProps {
     speaker?: string;
   }) => Promise<void>;
   onDeleteEvent: (eventId: string) => Promise<void>;
+  onCreateWorshipSong?: (payload: {
+    title: string;
+    artist: string;
+    audioUrl: string;
+    note?: string;
+  }) => Promise<void>;
+  onDeleteWorshipSong?: (songId: string) => Promise<void>;
   onSeedStarterData?: () => Promise<void>;
   onUpdateDepartmentControl: (
     deptId: DeptId,
@@ -99,6 +110,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   departmentSecrets,
   pastorPost,
   events,
+  worshipSongs = [],
   prayers,
   attendanceRecords,
   ministryReports,
@@ -106,6 +118,8 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   onPublishPastorPost,
   onCreateEvent,
   onDeleteEvent,
+  onCreateWorshipSong,
+  onDeleteWorshipSong,
   onSeedStarterData,
   onUpdateDepartmentControl,
   onTogglePrayerPrayed,
@@ -139,6 +153,13 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   const [evtSpeaker, setEvtSpeaker] = useState('');
   const [savingEvent, setSavingEvent] = useState(false);
   const [seedingStarter, setSeedingStarter] = useState(false);
+
+  // Daily Worship Song Manager State
+  const [songTitle, setSongTitle] = useState('');
+  const [songArtist, setSongArtist] = useState('');
+  const [songUrl, setSongUrl] = useState('');
+  const [songNote, setSongNote] = useState('');
+  const [savingSong, setSavingSong] = useState(false);
 
   // Department Leaders Inline Editor State
   const [leaderDrafts, setLeaderDrafts] = useState<
@@ -331,6 +352,30 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
     }
   };
 
+  const handleCreateSongSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onCreateWorshipSong) return;
+    if (songTitle.trim().length < 2 || songArtist.trim().length < 2 || !/^https?:\/\/.+/i.test(songUrl.trim())) {
+      onNotify('እባክዎ ትክክለኛ ርዕስ፣ ዘማሪ እና https:// የሚጀምር የድምጽ ወይም YouTube ሊንክ ያስገቡ።', true);
+      return;
+    }
+    setSavingSong(true);
+    try {
+      await onCreateWorshipSong({
+        title: songTitle.trim(),
+        artist: songArtist.trim(),
+        audioUrl: songUrl.trim(),
+        note: songNote.trim(),
+      });
+      setSongTitle('');
+      setSongArtist('');
+      setSongUrl('');
+      setSongNote('');
+    } finally {
+      setSavingSong(false);
+    }
+  };
+
   const handleSeedClick = async () => {
     if (!onSeedStarterData) return;
     setSeedingStarter(true);
@@ -501,7 +546,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
               className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeTab === id
                   ? 'bg-white text-[#0c2b27] shadow-sm'
-                  : 'text-white/72 hover:text-[#0B1220] dark:hover:text-white'
+                  : 'text-white/72 hover:text-white'
               }`}
             >
               {label}
@@ -701,7 +746,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                           p.prayed
                             ? 'bg-emerald-600 text-white'
-                            : 'bg-white/14 text-white/85 hover:bg-[#7ee8d0] text-[#0c2b27] hover:text-white'
+                            : 'bg-white/14 text-white/90 hover:bg-[#7ee8d0] hover:text-[#0c2b27]'
                         }`}
                       >
                         {p.prayed ? 'ተጸልዮበታል ✓' : 'ጸልያለሁ'}
@@ -979,6 +1024,138 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
               ))}
             </div>
           </section>
+
+          {/* PASTOR-MANAGED DAILY WORSHIP SONGS MANAGER */}
+          {onCreateWorshipSong && (
+            <section className="glass-panel rounded-[24px] p-5 sm:p-6 space-y-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    <Music2 className="w-4 h-4 text-[#8ef0d6]" />
+                    የዕለቱ የአምልኮ መዝሙሮች (Worship Songs)
+                  </h3>
+                  <p className="text-xs text-white/68 mt-1">
+                    እዚህ የሚጨምሯቸው መዝሙሮች ወዲያውኑ በመነሻ ገጽ እና በሁሉም የምዕመናን ዳሽቦርድ ላይ ይታያሉ። ቀጥታ MP3 ሊንክ ሲያስገቡ በመተግበሪያው ውስጥ ይጫወታል፤ የYouTube ሊንክ ሲያስገቡ በአንድ ጠቅታ ይከፈታል።
+                  </p>
+                </div>
+                <span className="font-mono-num text-xs font-semibold text-[#8ef0d6]">
+                  {worshipSongs.length} መዝሙር
+                </span>
+              </div>
+
+              <form
+                onSubmit={handleCreateSongSubmit}
+                className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-white/[0.06] border border-white/14"
+              >
+                <div className="md:col-span-4">
+                  <input
+                    type="text"
+                    required
+                    maxLength={VALIDATION_LIMITS.songTitleMax}
+                    value={songTitle}
+                    onChange={(e) => setSongTitle(e.target.value)}
+                    placeholder="የመዝሙሩ ርዕስ (ምሳሌ: የማለዳ ምስጋና)"
+                    className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <input
+                    type="text"
+                    required
+                    maxLength={VALIDATION_LIMITS.songArtistMax}
+                    value={songArtist}
+                    onChange={(e) => setSongArtist(e.target.value)}
+                    placeholder="ዘማሪ / ኳየር"
+                    className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  />
+                </div>
+                <div className="md:col-span-5">
+                  <input
+                    type="url"
+                    required
+                    maxLength={VALIDATION_LIMITS.songUrlMax}
+                    value={songUrl}
+                    onChange={(e) => setSongUrl(e.target.value)}
+                    placeholder="https://... (MP3 ወይም YouTube ሊንክ)"
+                    className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+                  />
+                </div>
+                <div className="md:col-span-9">
+                  <input
+                    type="text"
+                    maxLength={VALIDATION_LIMITS.songNoteMax}
+                    value={songNote}
+                    onChange={(e) => setSongNote(e.target.value)}
+                    placeholder="አጭር ማስታወሻ ወይም መልዕክት (አማራጭ)"
+                    className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <button
+                    type="submit"
+                    disabled={savingSong}
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    {savingSong ? 'በመጨመር ላይ...' : 'መዝሙር ጨምር'}
+                  </button>
+                </div>
+              </form>
+
+              {worshipSongs.length === 0 ? (
+                <p className="py-8 text-center text-xs text-white/62">
+                  ገና የተጨመረ የአምልኮ መዝሙር የለም — የመጀመሪያውን መዝሙር ከላይ ያክሉ።
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {worshipSongs.map((song) => {
+                    const isYt = /(?:youtube\.com|youtu\.be)/i.test(song.audioUrl);
+                    return (
+                      <div
+                        key={song.id}
+                        className="p-4 rounded-xl bg-white/[0.07] border border-white/14 flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 text-[11px]">
+                            <span className="font-bold text-[#8ef0d6]">
+                              {isYt ? 'YouTube' : 'Audio / MP3'}
+                            </span>
+                            <span className="text-white/50">·</span>
+                            <span className="text-white/70 truncate">{song.artist}</span>
+                          </div>
+                          <p className="text-sm font-bold text-white truncate">{song.title}</p>
+                          {song.note && (
+                            <p className="text-[11px] text-white/68 line-clamp-2">{song.note}</p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a
+                            href={song.audioUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="መዝሙሩን ክፈት"
+                            className="min-h-[36px] min-w-[36px] px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                          </a>
+                          {onDeleteWorshipSong && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteWorshipSong(song.id)}
+                              aria-label="መዝሙሩን አጥፋ"
+                              className="min-h-[36px] min-w-[36px] px-2.5 py-1 rounded-lg text-[#fda4cf] hover:bg-rose-500/20 text-xs font-semibold inline-flex items-center justify-center"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
 

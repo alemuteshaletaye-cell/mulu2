@@ -33,12 +33,14 @@ import {
 import worshipFellowshipImg from '../assets/images/bole_worship_fellowship_1797402533465.jpg';
 import {
   AmbianceTheme,
+  CHURCH_OFFICIAL_NAME,
   CHURCH_SOCIAL_CHANNELS,
   ChurchEvent,
   ChurchStats,
   Department,
   DeptId,
   PastorPost,
+  WorshipSong,
 } from '../types';
 import { FgbcLogo } from './FgbcLogo';
 import { AnimatedCounter } from './AnimatedCounter';
@@ -62,6 +64,7 @@ interface HomePageProps {
   pastorPost: PastorPost;
   departments: Department[];
   events: ChurchEvent[];
+  worshipSongs?: WorshipSong[];
   darkMode: boolean;
   ambiance: AmbianceTheme;
   worshipVideoUrl: string;
@@ -88,6 +91,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   pastorPost,
   departments,
   events,
+  worshipSongs = [],
   darkMode,
   ambiance,
   worshipVideoUrl,
@@ -169,14 +173,11 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   const handleActivateMorningScene = () => {
-    onChangeAmbiance('morning');
+    const nextBrightness =
+      brightness >= 95 ? 75 : brightness >= 70 ? 45 : brightness >= 40 ? 85 : 100;
     if (!lightsOn) onToggleLights();
-    onChangeBrightness(86);
-    setPrayerGoalMin(22);
-    setPrayerDialActive(true);
-    onToggleMusic(true);
-    setCamFeedMode('sanctuary');
-    notify('የጠዋት ጸሎት ድባብ · ብርሃን 86%፣ 22 ደቂቃ ጸሎት፣ ዝማሬ በርቷል');
+    onChangeBrightness(nextBrightness);
+    notify(`ብራይትነስ መቆጣጠሪያ · ${nextBrightness}%`);
   };
 
   const handleCompleteReading = () => {
@@ -221,7 +222,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       active: lightsOn && activeTab === 'word',
       onClick: () => {
         onToggleLights();
-        notify(lightsOn ? 'የመቅደስ ብርሃን ጠፍቷል' : 'የመቅደስ ብርሃን በርቷል');
+        notify(lightsOn ? 'ዳሽቦርድ ላይት ጠፍቷል' : 'ዳሽቦርድ ላይት በርቷል');
       },
     },
     {
@@ -356,10 +357,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
-                  የቦሌ አጥቢያ ዲጂታል መቅደስ
+                  {CHURCH_OFFICIAL_NAME}
                 </h1>
                 <p className="text-[11px] text-white/70 truncate">
-                  የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን · ዕብ 13፡8
+                  ዲጂታል መቅደስ · ዕብ 13፡8
                 </p>
               </div>
             </div>
@@ -417,8 +418,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-4">
                       <MorningScenePill
-                        title="የጠዋት ጸሎት"
-                        subtitle="ብርሃን 86% · ዝማሬ"
+                        title="ብራይትነስ መቆጣጠሪያ"
+                        subtitle={`ብርሃን፡ ${brightness}% · ጠቅ አድርገው ይቀይሩ`}
                         onActivate={handleActivateMorningScene}
                       />
                       <ReadingPlanToggleCard
@@ -434,7 +435,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         brightness={brightness}
                         onToggle={() => {
                           onToggleLights();
-                          notify(lightsOn ? 'የመቅደስ ብርሃን ጠፍቷል' : 'የመቅደስ ብርሃን በርቷል');
+                          notify(lightsOn ? 'ዳሽቦርድ ላይት ጠፍቷል' : 'ዳሽቦርድ ላይት በርቷል');
                         }}
                       />
                       <BrightnessSliderPill
@@ -449,31 +450,35 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </div>
                 </div>
 
-                {/* RIGHT 6 COLS: Big Mint Draggable Prayer Goal Dial + Worship Audio Player */}
+                {/* RIGHT 6 COLS: Real Countdown Fill-Up Timer Dial + Real Worship Audio Player */}
                 <div className="lg:col-span-6 flex flex-col justify-between gap-4">
                   <PrayerGoalDial
-                    title="የጸሎት እና ቃል ግብ"
-                    subtitle="የዕለት የጸሎት ጊዜ ለማስተካከል ክቡን ያንቀሳቅሱ"
+                    title="የጸሎት እና ቃል ጊዜ መቁጠሪያ"
                     value={prayerGoalMin}
-                    min={5}
-                    max={60}
+                    min={1}
+                    max={120}
                     unit="ደቂቃ"
                     active={prayerDialActive}
                     onChange={setPrayerGoalMin}
-                    onToggleActive={() => {
-                      setPrayerDialActive((a) => !a);
-                      notify(prayerDialActive ? 'የጸሎት ግቡ ለጊዜው ቆሟል' : 'የጸሎት ግቡ ነቅቷል');
-                    }}
-                    onCommit={(val) => notify(`የዕለት የጸሎት ግብ ${val} ደቂቃ ተቀምጧል`)}
-                    badgeText={prayerDialActive ? 'ንቁ የጸሎት ሰዓት' : 'ቆሟል'}
+                    onToggleActive={() => setPrayerDialActive((a) => !a)}
+                    onCommit={(val) => notify(`የ${val} ደቂቃ ጊዜ ተዘጋጅቷል — ጀምር ይበሉ`)}
+                    onComplete={(mode, mins) =>
+                      notify(
+                        mode === 'prayer'
+                          ? `የ${mins} ደቂቃ የጸሎት ጊዜዎ ተጠናቋል! እግዚአብሔር ይባርክዎ!`
+                          : `የ${mins} ደቂቃ የመጽሐፍ ቅዱስ ጥናት ጊዜዎ ተጠናቋል! እግዚአብሔር ይባርክዎ!`
+                      )
+                    }
                   />
 
                   <WorshipMusicPlayer
+                    songs={worshipSongs}
                     playing={musicPlaying}
                     onTogglePlay={(next) => {
                       onToggleMusic(next);
-                      notify(next ? 'የአምልኮ ዝማሬ ተጀምሯል' : 'የአምልኮ ዝማሬ ቆሟል');
+                      notify(next ? 'የአምልኮ መዝሙር ተጀምሯል' : 'የአምልኮ መዝሙር ቆሟል');
                     }}
+                    onNotify={onNotify}
                   />
                 </div>
               </div>
@@ -609,11 +614,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
 
                 <WorshipMusicPlayer
+                  songs={worshipSongs}
                   playing={musicPlaying}
                   onTogglePlay={(next) => {
                     onToggleMusic(next);
-                    notify(next ? 'የአምልኮ ዝማሬ ተጀምሯል' : 'የአምልኮ ዝማሬ ቆሟል');
+                    notify(next ? 'የአምልኮ መዝሙር ተጀምሯል' : 'የአምልኮ መዝሙር ቆሟል');
                   }}
+                  onNotify={onNotify}
                 />
 
                 <div className="spatial-card p-5 space-y-2.5">

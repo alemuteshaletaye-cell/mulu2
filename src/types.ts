@@ -130,6 +130,20 @@ export interface ChurchEvent {
   updatedAt?: unknown;
 }
 
+export interface WorshipSong {
+  id: string;
+  title: string;
+  artist: string;
+  audioUrl: string;
+  note?: string;
+  isActive: boolean;
+  createdByUid?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export const CHURCH_OFFICIAL_NAME = 'ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ';
+
 export interface Member {
   id: string;
   badgeCode: string;
@@ -536,6 +550,10 @@ export const VALIDATION_LIMITS = {
   assetNameMax: 140,
   expenseTitleMax: 160,
   eventTitleMax: 160,
+  songTitleMax: 140,
+  songArtistMax: 120,
+  songUrlMax: 600,
+  songNoteMax: 300,
   refPattern: /^[A-Z0-9_-]{4,40}$/,
 };
 

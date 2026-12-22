@@ -299,6 +299,22 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "category", "dateLabel", "location", "rsvpCount", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "WorshipSong": {
+      "title": "WorshipSong",
+      "description": "Pastor-published daily worship song with direct audio or YouTube URL for members.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "artist": { "type": "string", "maxLength": 120 },
+        "audioUrl": { "type": "string", "maxLength": 600 },
+        "note": { "type": "string", "maxLength": 300 },
+        "isActive": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "artist", "audioUrl", "isActive", "createdByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -319,6 +335,7 @@
     "/ministry_reports/{reportId}": { "schema": "MinistryReport", "description": "Ministry leader reports to Senior Pastor" },
     "/church_assets/{assetId}": { "schema": "ChurchAsset", "description": "Secretariat church inventory and assets" },
     "/church_expenses/{expenseId}": { "schema": "ChurchExpense", "description": "Finance expenses and charity aid with Pastor approval" },
-    "/church_events/{eventId}": { "schema": "ChurchEvent", "description": "Upcoming church programs and conferences with RSVP counts" }
+    "/church_events/{eventId}": { "schema": "ChurchEvent", "description": "Upcoming church programs and conferences with RSVP counts" },
+    "/church_songs/{songId}": { "schema": "WorshipSong", "description": "Daily worship songs managed by Senior Pastor for members" }
   }
 }

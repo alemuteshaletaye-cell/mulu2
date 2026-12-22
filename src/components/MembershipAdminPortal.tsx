@@ -492,7 +492,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               deskTab === id
                 ? 'bg-white/10 text-white shadow-2xs'
-                : 'text-white/72 hover:text-[#0B1220] dark:hover:text-white'
+                : 'text-white/72 hover:text-white'
             }`}
           >
             {label}
@@ -1130,10 +1130,10 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                   <FgbcLogo size={58} />
                   <div>
                     <p className="text-sm sm:text-base font-bold text-[#0F172A]">
-                      የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን
+                      ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ
                     </p>
                     <p className="text-xs font-semibold text-[#1B6CA8]">
-                      የቦሌ አጥቢያ ጽህፈት ቤት · Addis Ababa, Ethiopia
+                      ጽህፈት ቤት · Addis Ababa, Ethiopia
                     </p>
                   </div>
                 </div>

@@ -65,11 +65,11 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
 
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 23px "Noto Sans Ethiopic", sans-serif';
-    ctx.fillText('የኢትዮጵያ ሙሉወንጌል አማኞች ቤተክርስቲያን', 340, 78);
+    ctx.font = 'bold 21px "Noto Sans Ethiopic", sans-serif';
+    ctx.fillText('ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ', 340, 78);
     ctx.fillStyle = '#BFDBFE';
-    ctx.font = '600 18px "Noto Sans Ethiopic", sans-serif';
-    ctx.fillText('የቦሌ አጥብያ — ኦፊሴላዊ የአባልነት ዲጂታል ባጅ', 340, 122);
+    ctx.font = '600 17px "Noto Sans Ethiopic", sans-serif';
+    ctx.fillText('ኦፊሴላዊ የአባልነት ዲጂታል ባጅ', 340, 122);
     ctx.fillStyle = '#E2E8F0';
     ctx.font = '500 14px "Noto Sans Ethiopic", sans-serif';
     ctx.fillText('“ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።” ዕብ 13፡8', 340, 166);
@@ -108,7 +108,7 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
       const deptText =
         approvedDepts.length > 0
           ? approvedDepts.map((d) => d.name).join(' · ')
-          : 'የቦሌ አጥብያ ምዕመን';
+          : 'የቦሌ አጥቢያ ምዕመን';
       ctx.fillText(deptText, 340, 492);
 
       if (qrCanvasRef.current) {
@@ -171,10 +171,10 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
             <FgbcLogo size={36} />
           </div>
           <p className="text-[11px] font-medium text-[#8ef0d6]">
-            የኢትዮጵያ ሙሉወንጌል አማኞች ቤተክርስቲያን
+            ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ
           </p>
           <h3 className="text-sm font-bold text-white mt-0.5">
-            የቦሌ አጥቢያ · የአባልነት ዲጂታል ባጅ
+            የአባልነት ዲጂታል ባጅ
           </h3>
         </div>
 

@@ -384,6 +384,20 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidWorshipSong(data) {
+      return data.keys().hasAll(['title', 'artist', 'audioUrl', 'isActive', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'artist', 'audioUrl', 'note', 'isActive', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.artist is string && data.artist.size() >= 2 && data.artist.size() <= 120 &&
+        data.audioUrl is string && data.audioUrl.size() >= 8 && data.audioUrl.size() <= 600 &&
+        data.audioUrl.matches('^https?://.+') &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        data.isActive is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ================= COLLECTION RULES =================
 
     // 1. Admins registry
@@ -673,6 +687,21 @@ service cloud.firestore {
            incoming().rsvpCount == existing().rsvpCount + 1)
         );
       allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // 17. Daily Worship Songs (Public read active songs, Admin manage)
+    match /church_songs/{songId} {
+      allow get: if isValidId(songId) && (resource.data.isActive == true || isAdmin());
+      allow list: if isAdmin() || (resource.data.isActive == true && request.query.limit <= 30);
+      allow create: if isAdmin() && isValidId(songId) && isValidWorshipSong(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(songId) && isValidWorshipSong(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(songId);
     }
   }
 }

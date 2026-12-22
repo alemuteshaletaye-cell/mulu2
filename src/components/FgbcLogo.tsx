@@ -19,7 +19,7 @@ export const FgbcLogo: React.FC<FgbcLogoProps> = ({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={`shrink-0 ${className}`}
-      aria-label="የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን — የቦሌ አጥቢያ አርማ"
+      aria-label="ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ አርማ"
     >
       <circle cx="100" cy="100" r="92" fill="white" stroke="#1B6CA8" strokeWidth="5.5" />
       <path

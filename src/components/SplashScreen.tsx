@@ -50,7 +50,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ visible, onFinish })
         </p>
 
         <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white max-w-sm leading-snug">
-          የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን
+          ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ
         </h1>
 
         <p className="mt-2.5 text-xs text-white/70 max-w-xs leading-relaxed">

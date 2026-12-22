@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import {
   AmbianceTheme,
+  CHURCH_OFFICIAL_NAME,
   CHURCH_SOCIAL_CHANNELS,
   ChurchEvent,
   Department,
@@ -46,6 +47,7 @@ import {
   SPIRITUAL_STAGES,
   TitheReceipt,
   VALIDATION_LIMITS,
+  WorshipSong,
   formatTimestamp,
 } from '../types';
 import { AnimatedCounter } from './AnimatedCounter';
@@ -77,6 +79,7 @@ interface MemberPortalProps {
   onChangeAmbiance: (theme: AmbianceTheme) => void;
   pastorPost: PastorPost;
   events: ChurchEvent[];
+  worshipSongs?: WorshipSong[];
   departments: Department[];
   deptMessages: Record<DeptId, DepartmentMessage[]>;
   directMessages: DirectMessage[];
@@ -122,6 +125,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   onChangeAmbiance,
   pastorPost,
   events,
+  worshipSongs = [],
   departments,
   deptMessages,
   directMessages,
@@ -234,7 +238,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   };
 
   const handleShareDevotional = () => {
-    const shareText = `የቦሌ ሙሉወንጌል አጥቢያ · የዕለቱ ቃል\n«${pastorPost.title}»\n${pastorPost.verse}\n\nንባብ፡ ${pastorPost.bibleReading || 'መዝ 91'}\n\n${pastorPost.body}`;
+    const shareText = `${CHURCH_OFFICIAL_NAME} · የዕለቱ ቃል\n«${pastorPost.title}»\n${pastorPost.verse}\n\nንባብ፡ ${pastorPost.bibleReading || 'መዝ 91'}\n\n${pastorPost.body}`;
     if (navigator.share) {
       navigator
         .share({ title: pastorPost.title, text: shareText })
@@ -467,14 +471,14 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   onNotify={onNotify}
                 />
                 <MorningScenePill
-                  title="የጠዋት ጸሎት ድባብ"
-                  subtitle="ብርሃን 88% · ዝማሬ · ጸጥ ያለ መቅደስ"
+                  title="ብራይትነስ መቆጣጠሪያ"
+                  subtitle={`ብርሃን፡ ${brightness}% · ጠቅ አድርገው ይቀይሩ`}
                   onActivate={() => {
-                    onChangeAmbiance('morning');
+                    const nextBrightness =
+                      brightness >= 95 ? 75 : brightness >= 70 ? 45 : brightness >= 40 ? 85 : 100;
                     if (!lightsOn) onToggleLights();
-                    onChangeBrightness(88);
-                    onToggleMusic(true);
-                    onNotify('የጠዋት ጸሎት ድባብ በርቷል — ሰላማዊ ጊዜ ይሁንልዎ!');
+                    onChangeBrightness(nextBrightness);
+                    onNotify(`ብራይትነስ መቆጣጠሪያ · ${nextBrightness}%`);
                   }}
                 />
               </div>
@@ -502,7 +506,12 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   lightsOn={lightsOn}
                   onChange={onChangeBrightness}
                 />
-                <WorshipMusicPlayer playing={musicPlaying} onTogglePlay={onToggleMusic} />
+                <WorshipMusicPlayer
+                  songs={worshipSongs}
+                  playing={musicPlaying}
+                  onTogglePlay={onToggleMusic}
+                  onNotify={onNotify}
+                />
               </div>
             </div>
           )}
@@ -571,8 +580,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   className="holo-id-card w-full text-left rounded-[28px] p-5 sm:p-6 text-white border border-white/22 shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B6CA8]"
                 >
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <div className="text-[11px] text-[#8ef0d6] font-medium">
-                      የአባልነት ዲጂታል ባጅ · የቦሌ አጥቢያ
+                    <div className="text-[11px] text-[#8ef0d6] font-medium truncate">
+                      {CHURCH_OFFICIAL_NAME} · ዲጂታል ባጅ
                     </div>
                     <span className="text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap bg-white/10 border border-white/15 px-2.5 py-1 rounded-xl">
                       <QrCode className="w-3.5 h-3.5" />

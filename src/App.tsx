@@ -41,6 +41,7 @@ import {
   AttendanceRecord,
   BOLE_ZONES,
   BOOTSTRAPPED_ADMIN_EMAILS,
+  CHURCH_OFFICIAL_NAME,
   CareStatus,
   ChurchAsset,
   ChurchConfig,
@@ -69,6 +70,8 @@ import {
   PrayerRequest,
   SpiritualStage,
   TitheReceipt,
+  VALIDATION_LIMITS,
+  WorshipSong,
   ZERO_ABSENCES,
   normalizeAbsences,
   normalizeDeptStatus,
@@ -222,6 +225,7 @@ function AppContent() {
   const [firestoreEventIds, setFirestoreEventIds] = useState<string[]>([]);
   const [churchAssets, setChurchAssets] = useState<ChurchAsset[]>([]);
   const [churchExpenses, setChurchExpenses] = useState<ChurchExpense[]>([]);
+  const [worshipSongs, setWorshipSongs] = useState<WorshipSong[]>([]);
   const [blockedFraudCount, setBlockedFraudCount] = useState(0);
 
   const lastSyncedStatsRef = useRef<string>('');
@@ -510,6 +514,19 @@ function AppContent() {
           }
         },
         (err) => console.warn('Church events read skipped:', err.message)
+      )
+    );
+
+    // 5. Public Daily Worship Songs managed by Senior Pastor
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'church_songs'), where('isActive', '==', true), limit(30)),
+        (snap) => {
+          const list: WorshipSong[] = [];
+          snap.forEach((d) => list.push({ ...(d.data() as WorshipSong), id: d.id }));
+          setWorshipSongs(sortDescByCreatedAt(list));
+        },
+        (err) => console.warn('Worship songs read skipped:', err.message)
       )
     );
 
@@ -994,6 +1011,53 @@ function AppContent() {
       showToast('ፕሮግራሙ ተሰርዟል።');
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `church_events/${eventId}`);
+    }
+  };
+
+  const handleCreateWorshipSong = async (payload: {
+    title: string;
+    artist: string;
+    audioUrl: string;
+    note?: string;
+  }) => {
+    if (!user) return;
+    const cleanTitle = payload.title.trim().slice(0, VALIDATION_LIMITS.songTitleMax);
+    const cleanArtist = payload.artist.trim().slice(0, VALIDATION_LIMITS.songArtistMax);
+    const cleanUrl = payload.audioUrl.trim().slice(0, VALIDATION_LIMITS.songUrlMax);
+    const cleanNote = (payload.note || '').trim().slice(0, VALIDATION_LIMITS.songNoteMax);
+
+    if (cleanTitle.length < 2 || cleanArtist.length < 2) {
+      showToast('እባክዎ የመዝሙሩን ርዕስ እና የዘማሪውን/ኳየሩን ስም ያስገቡ።', true);
+      return;
+    }
+    if (!/^https?:\/\/.+/i.test(cleanUrl)) {
+      showToast('የመዝሙሩ ሊንክ በ https:// ወይም http:// መጀመር አለበት።', true);
+      return;
+    }
+
+    try {
+      await addDoc(collection(db, 'church_songs'), {
+        title: cleanTitle,
+        artist: cleanArtist,
+        audioUrl: cleanUrl,
+        note: cleanNote,
+        isActive: true,
+        createdByUid: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`"${cleanTitle}" ለምዕመናን በዕለቱ መዝሙር ዝርዝር ላይ ታትሟል!`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'church_songs');
+    }
+  };
+
+  const handleDeleteWorshipSong = async (songId: string) => {
+    try {
+      await deleteDoc(doc(db, 'church_songs', songId));
+      showToast('መዝሙሩ ከዕለቱ ዝርዝር ተሰርዟል።');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `church_songs/${songId}`);
     }
   };
 
@@ -1921,7 +1985,7 @@ function AppContent() {
         });
       }
 
-      showToast('የቦሌ ሙሉወንጌል ናሙና መረጃዎች ተፈጥረዋል! የአባል መግቢያ፡ bole.member / Bole@2026');
+      showToast(`የ${CHURCH_OFFICIAL_NAME} ናሙና መረጃዎች ተፈጥረዋል! የአባል መግቢያ፡ bole.member / Bole@2026`);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'starter_seed');
     }
@@ -2048,7 +2112,7 @@ function AppContent() {
               className="flex items-center gap-2.5 text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
             >
               <FgbcLogo size={28} />
-              <span>የቦሌ ሙሉወንጌል</span>
+              <span className="truncate max-w-[200px] sm:max-w-[320px]">{CHURCH_OFFICIAL_NAME}</span>
             </a>
 
             {/* Zone 2: Portal Navigation Links — STRICTLY ON PASTOR PAGE ONLY */}
@@ -2168,6 +2232,7 @@ function AppContent() {
           pastorPost={pastorPost}
           departments={departments}
           events={churchEvents}
+          worshipSongs={worshipSongs}
           darkMode={darkMode}
           ambiance={ambiance}
           worshipVideoUrl={worshipVideoUrl}
@@ -2367,6 +2432,7 @@ function AppContent() {
                 onChangeAmbiance={setAmbiance}
                 pastorPost={pastorPost}
                 events={churchEvents}
+                worshipSongs={worshipSongs}
                 departments={departments}
                 deptMessages={deptMessages}
                 directMessages={directMessages}
@@ -2392,6 +2458,7 @@ function AppContent() {
                   departmentSecrets={departmentSecrets}
                   pastorPost={pastorPost}
                   events={churchEvents}
+                  worshipSongs={worshipSongs}
                   prayers={prayers}
                   attendanceRecords={attendanceRecords}
                   ministryReports={ministryReports}
@@ -2399,6 +2466,8 @@ function AppContent() {
                   onPublishPastorPost={handlePublishPastorPost}
                   onCreateEvent={handleCreateEvent}
                   onDeleteEvent={handleDeleteEvent}
+                  onCreateWorshipSong={handleCreateWorshipSong}
+                  onDeleteWorshipSong={handleDeleteWorshipSong}
                   onSeedStarterData={handleSeedStarterData}
                   onUpdateDepartmentControl={handleUpdateDepartmentControl}
                   onTogglePrayerPrayed={handleTogglePrayerPrayed}
@@ -2498,7 +2567,7 @@ function AppContent() {
       {/* QUIET FROSTED FOOTER */}
       <footer className="relative z-10 border-t border-white/12 bg-black/25 backdrop-blur-md py-3.5 px-6">
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-white/70">
-          <span>የኢትዮጵያ ወንጌላዊት አማኞች ቤተክርስቲያን — የቦሌ አጥቢያ</span>
+          <span>{CHURCH_OFFICIAL_NAME}</span>
           <span>“ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።” · ዕብ 13፡8</span>
         </div>
       </footer>

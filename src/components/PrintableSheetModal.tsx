@@ -42,7 +42,7 @@ export const PrintableSheetModal: React.FC<PrintableSheetModalProps> = ({
             <FgbcLogo size={42} />
             <div>
               <h2 className="text-base font-bold text-[#0c2b27]">
-                የኢትዮጵያ ሙሉወንጌል አማኞች ቤተክርስቲያን — የቦሌ አጥቢያ
+                ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ
               </h2>
               <p className="text-xs text-slate-600 mt-0.5">
                 “ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።” — ወደ ዕብራውያን 13፡8
@@ -111,10 +111,10 @@ export const PrintableSheetModal: React.FC<PrintableSheetModalProps> = ({
               የአስራት እና መባ የባንክ ሂሳብ ቁጥሮች
             </h4>
             <p className="font-mono-num">
-              የኢትዮጵያ ንግድ ባንክ (CBE): <strong className="text-white">1000294857362</strong>
+              የኢትዮጵያ ንግድ ባንክ (CBE): <strong className="text-[#0c2b27]">1000294857362</strong>
             </p>
             <p className="font-mono-num">
-              ቴሌብር (Telebirr): <strong className="text-white">0911223344</strong>
+              ቴሌብር (Telebirr): <strong className="text-[#0c2b27]">0911223344</strong>
             </p>
           </div>
         </div>
