@@ -21,18 +21,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: "22"
+          bun-version: latest
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        run: bun install --no-progress
 
       - name: Build
         env:
           NODE_ENV: production
-        run: npx vite build --mode production
+        run: bunx vite build --mode production
 
       - name: Prepare SPA fallback and nojekyll
         run: |
