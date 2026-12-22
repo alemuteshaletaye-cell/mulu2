@@ -117,17 +117,17 @@ service cloud.firestore {
           'choir', 'worship_choir', 'bible_study', 'discipleship', 'salvation',
           'deacons'
         ]) &&
-        (!('children' in m) || (m.children is int && m.children >= 0 && m.children <= 500)) &&
-        (!('youth' in m) || (m.youth is int && m.youth >= 0 && m.youth <= 500)) &&
-        (!('fathers' in m) || (m.fathers is int && m.fathers >= 0 && m.fathers <= 500)) &&
-        (!('mothers' in m) || (m.mothers is int && m.mothers >= 0 && m.mothers <= 500)) &&
-        (!('prayer' in m) || (m.prayer is int && m.prayer >= 0 && m.prayer <= 500)) &&
-        (!('choir' in m) || (m.choir is int && m.choir >= 0 && m.choir <= 500)) &&
-        (!('worship_choir' in m) || (m.worship_choir is int && m.worship_choir >= 0 && m.worship_choir <= 500)) &&
-        (!('bible_study' in m) || (m.bible_study is int && m.bible_study >= 0 && m.bible_study <= 500)) &&
-        (!('discipleship' in m) || (m.discipleship is int && m.discipleship >= 0 && m.discipleship <= 500)) &&
-        (!('salvation' in m) || (m.salvation is int && m.salvation >= 0 && m.salvation <= 500)) &&
-        (!('deacons' in m) || (m.deacons is int && m.deacons >= 0 && m.deacons <= 500));
+        (!('children' in m) || (m.children is number && m.children >= 0 && m.children <= 500)) &&
+        (!('youth' in m) || (m.youth is number && m.youth >= 0 && m.youth <= 500)) &&
+        (!('fathers' in m) || (m.fathers is number && m.fathers >= 0 && m.fathers <= 500)) &&
+        (!('mothers' in m) || (m.mothers is number && m.mothers >= 0 && m.mothers <= 500)) &&
+        (!('prayer' in m) || (m.prayer is number && m.prayer >= 0 && m.prayer <= 500)) &&
+        (!('choir' in m) || (m.choir is number && m.choir >= 0 && m.choir <= 500)) &&
+        (!('worship_choir' in m) || (m.worship_choir is number && m.worship_choir >= 0 && m.worship_choir <= 500)) &&
+        (!('bible_study' in m) || (m.bible_study is number && m.bible_study >= 0 && m.bible_study <= 500)) &&
+        (!('discipleship' in m) || (m.discipleship is number && m.discipleship >= 0 && m.discipleship <= 500)) &&
+        (!('salvation' in m) || (m.salvation is number && m.salvation >= 0 && m.salvation <= 500)) &&
+        (!('deacons' in m) || (m.deacons is number && m.deacons >= 0 && m.deacons <= 500));
     }
 
     function didNotSelfApproveKey(nextMap, prevMap, k) {

@@ -1834,9 +1834,18 @@ function AppContent() {
           }
 
           let listStatus = 'unknown';
+          let exDiff = '';
           try {
             const listSnap = await getDocsFromServer(query(collection(db, 'members'), limit(1)));
             listStatus = `srvList=OK(${listSnap.size})`;
+            if (!listSnap.empty && memberDoc) {
+              const exData = listSnap.docs[0].data() as Record<string, unknown>;
+              const exKeys = Object.keys(exData).sort();
+              const newKeys = Object.keys(memberDoc).sort();
+              const onlyNew = newKeys.filter((k) => !exKeys.includes(k));
+              const onlyEx = exKeys.filter((k) => !newKeys.includes(k));
+              exDiff = ` exCount=${exKeys.length} onlyNew=[${onlyNew.join(',')}] onlyEx=[${onlyEx.join(',')}] exRegLen=${String(exData.registrationType ?? '').length} exCreatedType=${exData.createdAt ? typeof exData.createdAt : 'missing'}`;
+            }
           } catch (listErr) {
             listStatus = `srvList=FAIL(${errTag(listErr)})`;
           }
@@ -1849,12 +1858,19 @@ function AppContent() {
             idxStatus = `srvIdx=FAIL(${errTag(idxErr)})`;
           }
 
-          const types = memberDoc
-            ? Object.entries(memberDoc)
-                .map(([k, v]) => `${k}:${v === null ? 'null' : typeof v}`)
-                .join(',')
-            : 'none';
+          const deptBad = Object.entries(deptStatus)
+            .filter(([, v]) => v !== 'none' && v !== 'pending' && v !== 'approved')
+            .map(([k, v]) => `${k}=${String(v)}`);
+          const absBad = Object.entries(ZERO_ABSENCES)
+            .filter(([, v]) => typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 500)
+            .map(([k, v]) => `${k}=${String(v)}`);
+          const host = typeof window !== 'undefined' ? window.location.host : 'unknown';
+          const proj = String(db.app.options.projectId || 'none');
           const shape = [
+            `host=${host}`,
+            `proj=${proj}`,
+            `idMatch=${memberDoc?.id === memberId}`,
+            `uidMatch=${memberDoc?.ownerUid === user.uid}`,
             `badge=${badgeCode}`,
             `nameLen=${String(memberDoc?.fullName ?? '').length}`,
             `phoneLen=${String(memberDoc?.phone ?? '').length}`,
@@ -1864,14 +1880,16 @@ function AppContent() {
             `stage=${String(memberDoc?.spiritualStage ?? '')}`,
             `regLen=${String(memberDoc?.registrationType ?? '').length}`,
             `deptKeys=${Object.keys(deptStatus).length}`,
+            `deptBad=[${deptBad.join(',')}]`,
             `absKeys=${Object.keys(ZERO_ABSENCES).length}`,
+            `absBad=[${absBad.join(',')}]`,
             `keys=${memberDoc ? Object.keys(memberDoc).length : 0}`,
             `uidLen=${user.uid.length}`,
             `photoLen=${payload.photoUrl ? payload.photoUrl.length : 0}`,
             `user=${payload.username || '-'}`,
             `dept=${payload.deptId || '-'}`,
           ].join(' ');
-          diag = ` | token=${tokEmail} verified=${tokVer} ${cfgStatus} ${listStatus} ${idxStatus} ${strippedNote} | ${shape} | types=${types}`;
+          diag = ` | token=${tokEmail} verified=${tokVer} ${cfgStatus} ${listStatus} ${idxStatus} ${strippedNote}${exDiff} | ${shape}`;
         } catch {
           diag = ` | photoLen=${payload.photoUrl ? payload.photoUrl.length : 0}`;
         }
