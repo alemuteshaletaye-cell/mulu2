@@ -18,7 +18,6 @@ import {
   where,
 } from 'firebase/firestore';
 import {
-  ArrowLeft,
   BookOpen,
   ClipboardList,
   Command,
@@ -411,7 +410,7 @@ function AppContent() {
     const isBadgeLink = Boolean(parseBadgeHashId());
     initialStaffRoutedRef.current = true;
     if (isBadgeLink) return;
-    if (explicitHash && explicitHash !== 'member') {
+    if (explicitHash) {
       setRoute(explicitHash);
       return;
     }
@@ -1645,8 +1644,9 @@ function AppContent() {
     );
 
     let failedStep = `members/${memberId}`;
+    let memberDoc: Record<string, unknown> | null = null;
     try {
-      const memberDoc: Record<string, unknown> = {
+      memberDoc = {
         id: memberId,
         badgeCode,
         ownerUid: user.uid,
@@ -1697,9 +1697,22 @@ function AppContent() {
           loginKey = await deriveMemberLoginKey(payload.username, payload.password);
         }
 
-        // Step 1: Create member document
+        // Step 1: Create member document (retry once on stale token permission-denied)
         failedStep = `members/${memberId}`;
-        await setDoc(memberRef, memberDoc);
+        try {
+          await setDoc(memberRef, memberDoc);
+        } catch (firstErr) {
+          const firstCode =
+            typeof firstErr === 'object' && firstErr !== null && 'code' in firstErr
+              ? String((firstErr as { code?: unknown }).code || '')
+              : '';
+          if (firstCode === 'permission-denied') {
+            await user.getIdTokenResult(true);
+            await setDoc(memberRef, memberDoc);
+          } else {
+            throw firstErr;
+          }
+        }
         createdMember = true;
 
         if (hasDigitalAccount && payload.username && payload.password && loginKey) {
@@ -1778,9 +1791,24 @@ function AppContent() {
                 : 'err';
             cfgStatus = `admin-read-FAIL(${cfgCode})`;
           }
-          diag = ` | token=${tokEmail} verified=${tokVer} ${cfgStatus} photoLen=${
-            payload.photoUrl ? payload.photoUrl.length : 0
-          } user=${payload.username || '-'} dept=${payload.deptId || '-'}`;
+          const shape = [
+            `badge=${badgeCode}`,
+            `nameLen=${String(memberDoc?.fullName ?? '').length}`,
+            `phoneLen=${String(memberDoc?.phone ?? '').length}`,
+            `addrLen=${String(memberDoc?.address ?? '').length}`,
+            `zoneLen=${String(memberDoc?.zone ?? '').length}`,
+            `hhLen=${String(memberDoc?.householdName ?? '').length}`,
+            `stage=${String(memberDoc?.spiritualStage ?? '')}`,
+            `regLen=${String(memberDoc?.registrationType ?? '').length}`,
+            `deptKeys=${Object.keys(deptStatus).length}`,
+            `absKeys=${Object.keys(ZERO_ABSENCES).length}`,
+            `keys=${memberDoc ? Object.keys(memberDoc).length : 0}`,
+            `uidLen=${user.uid.length}`,
+            `photoLen=${payload.photoUrl ? payload.photoUrl.length : 0}`,
+            `user=${payload.username || '-'}`,
+            `dept=${payload.deptId || '-'}`,
+          ].join(' ');
+          diag = ` | token=${tokEmail} verified=${tokVer} ${cfgStatus} | ${shape}`;
         } catch {
           diag = ` | photoLen=${payload.photoUrl ? payload.photoUrl.length : 0}`;
         }
@@ -2442,18 +2470,14 @@ function AppContent() {
         <header className="sticky top-0 z-40 px-3 sm:px-6 pt-3">
           <div className="glass max-w-[1440px] mx-auto px-4 sm:px-6 h-14 rounded-full flex items-center justify-between gap-4">
             {/* Zone 1: Single-line Brand Wordmark */}
-            <a
-              href={`#/${route}`}
-              onClick={(e) => {
-                e.preventDefault();
-                if (isBootstrappedAdmin) navigateTo('all-admin');
-                else if (memberSession) navigateTo('member');
-              }}
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="flex items-center gap-2.5 text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
             >
               <FgbcLogo size={28} />
               <span className="truncate max-w-[200px] sm:max-w-[320px]">{CHURCH_OFFICIAL_NAME}</span>
-            </a>
+            </button>
 
             {/* Zone 2: Portal Navigation Links — STRICTLY ON CONTROL PAGE ONLY */}
             {showControlPortalLinks ? (
@@ -2527,17 +2551,6 @@ function AppContent() {
                   </button>
                 ))}
 
-              {!showControlPortalLinks && isBootstrappedAdmin && (
-                <button
-                  type="button"
-                  onClick={() => navigateTo('all-admin')}
-                  className="w-full min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-sm font-semibold text-[#8ef0d6] hover:bg-white/10"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>ወደ መቆጣጠሪያ ተመለስ</span>
-                </button>
-              )}
-
               <div className="pt-2 mt-2 border-t border-white/14 flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -2607,7 +2620,7 @@ function AppContent() {
               </div>
 
               {/* Portal Switcher — ONLY ON CONTROL PAGE */}
-              {showControlPortalLinks ? (
+              {showControlPortalLinks && (
                 <div className="space-y-1">
                   <p className="px-3 text-[11px] font-semibold text-white/50 mb-2">
                     የቤተክርስቲያን ፖርታሎች
@@ -2631,19 +2644,6 @@ function AppContent() {
                     );
                   })}
                 </div>
-              ) : (
-                isBootstrappedAdmin && (
-                  <div className="space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('all-admin')}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors"
-                    >
-                      <ArrowLeft className="w-4 h-4 text-[#8ef0d6]" />
-                      <span>ወደ መቆጣጠሪያ ተመለስ</span>
-                    </button>
-                  </div>
-                )
               )}
 
               {/* Quick Utilities */}
@@ -2720,16 +2720,6 @@ function AppContent() {
               </div>
 
               <div className="flex items-center gap-2 lg:hidden">
-                {!showControlPortalLinks && isBootstrappedAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('all-admin')}
-                    className="min-h-[40px] px-3 py-1.5 rounded-full bg-white/12 border border-white/18 text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1 whitespace-nowrap"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    መቆጣጠሪያ
-                  </button>
-                )}
                 <PWAInstallButton compact />
                 {effectiveMember && (
                   <button
@@ -2820,7 +2810,7 @@ function AppContent() {
                   onNotify={showToast}
                 />
               ) : (
-                <AccessDeniedPanel onReturn={() => navigateTo('member')} />
+                <AccessDeniedPanel onSignOut={handleSignOut} />
               ))}
 
             {route === 'leader' &&
@@ -2842,7 +2832,7 @@ function AppContent() {
                   onNotify={showToast}
                 />
               ) : (
-                <AccessDeniedPanel onReturn={() => navigateTo('member')} />
+                <AccessDeniedPanel onSignOut={handleSignOut} />
               ))}
 
             {route === 'finance' &&
@@ -2858,7 +2848,7 @@ function AppContent() {
                   onNotify={showToast}
                 />
               ) : (
-                <AccessDeniedPanel onReturn={() => navigateTo('member')} />
+                <AccessDeniedPanel onSignOut={handleSignOut} />
               ))}
 
             {route === 'membership-admin' &&
@@ -2878,7 +2868,7 @@ function AppContent() {
                   onNotify={showToast}
                 />
               ) : (
-                <AccessDeniedPanel onReturn={() => navigateTo('member')} />
+                <AccessDeniedPanel onSignOut={handleSignOut} />
               ))}
 
             {route === 'all-admin' &&
@@ -2901,7 +2891,7 @@ function AppContent() {
                   onNotify={showToast}
                 />
               ) : (
-                <AccessDeniedPanel onReturn={() => navigateTo('member')} />
+                <AccessDeniedPanel onSignOut={handleSignOut} />
               ))}
           </main>
         </div>
@@ -2959,21 +2949,21 @@ function AppContent() {
   );
 }
 
-function AccessDeniedPanel({ onReturn }: { onReturn: () => void }) {
+function AccessDeniedPanel({ onSignOut }: { onSignOut: () => void }) {
   return (
     <div className="glass max-w-md mx-auto my-12 rounded-[32px] p-7 text-center space-y-3">
       <h2 className="text-base font-bold text-white">
         ይህ ገጽ ለተፈቀደላቸው የቤተክርስቲያን መሪዎች ብቻ ነው
       </h2>
       <p className="text-xs text-white/75 leading-relaxed">
-        የገቡበት መለያ ለዚህ የአስተዳደር ፖርታል ፈቃድ የለውም። እባክዎ ወደ ምዕመናን ገጽ ይመለሱ።
+        የገቡበት መለያ ለዚህ ገጽ ፈቃድ የለውም። እባክዎ ወጥተው በተፈቀደው መለያ ይግቡ።
       </p>
       <button
         type="button"
-        onClick={onReturn}
+        onClick={onSignOut}
         className="spatial-mint-btn min-h-[44px] px-5 py-2.5 rounded-full text-xs"
       >
-        ወደ ምዕመናን ገጽ ተመለስ
+        ውጣ እና በሌላ መለያ ግባ
       </button>
     </div>
   );
