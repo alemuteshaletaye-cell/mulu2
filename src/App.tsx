@@ -1739,11 +1739,14 @@ function AppContent() {
                       strippedOptionalFields = true;
                       strippedNote = 'core-14-no-photo';
                     } catch (fourthErr) {
-                      strippedNote = `fallback=FAIL(${errCodeOf(fourthErr) || 'err'})`;
+                      strippedNote = `core14-nophoto=FAIL(${errCodeOf(fourthErr) || 'err'})`;
                       throw fourthErr;
                     }
+                  } else if (errCodeOf(thirdErr) === 'permission-denied') {
+                    strippedNote = `core14=FAIL(${errCodeOf(thirdErr)})`;
+                    throw thirdErr;
                   } else {
-                    strippedNote = `fallback=FAIL(${errCodeOf(thirdErr) || 'err'})`;
+                    strippedNote = `core14=FAIL(${errCodeOf(thirdErr) || 'err'})`;
                     throw thirdErr;
                   }
                 }
@@ -1850,11 +1853,22 @@ function AppContent() {
             listStatus = `srvList=OK(${listSnap.size})`;
             if (!listSnap.empty && memberDoc) {
               const exData = listSnap.docs[0].data() as Record<string, unknown>;
+              const exId = listSnap.docs[0].id;
               const exKeys = Object.keys(exData).sort();
               const newKeys = Object.keys(memberDoc).sort();
               const onlyNew = newKeys.filter((k) => !exKeys.includes(k));
               const onlyEx = exKeys.filter((k) => !newKeys.includes(k));
-              exDiff = ` exCount=${exKeys.length} onlyNew=[${onlyNew.join(',')}] onlyEx=[${onlyEx.join(',')}] exRegLen=${String(exData.registrationType ?? '').length} exCreatedType=${exData.createdAt ? typeof exData.createdAt : 'missing'}`;
+              const exDept =
+                exData.deptStatus && typeof exData.deptStatus === 'object'
+                  ? Object.keys(exData.deptStatus as Record<string, unknown>).sort()
+                  : [];
+              const exAbs =
+                exData.absences && typeof exData.absences === 'object'
+                  ? Object.keys(exData.absences as Record<string, unknown>).sort()
+                  : [];
+              const exIsOffice = /^m_[a-f0-9]{32}$/.test(exId);
+              const exIdEqOwner = exId === String(exData.ownerUid ?? '');
+              exDiff = ` exCount=${exKeys.length} onlyNew=[${onlyNew.join(',')}] onlyEx=[${onlyEx.join(',')}] exIsOffice=${exIsOffice} exIdEqOwner=${exIdEqOwner} exDeptCount=${exDept.length} exAbsCount=${exAbs.length} exRegLen=${String(exData.registrationType ?? '').length}`;
             }
           } catch (listErr) {
             listStatus = `srvList=FAIL(${errTag(listErr)})`;
@@ -1877,6 +1891,7 @@ function AppContent() {
           const host = typeof window !== 'undefined' ? window.location.host : 'unknown';
           const proj = String(db.app.options.projectId || 'none');
           const shape = [
+            `v=core14`,
             `host=${host}`,
             `proj=${proj}`,
             `idMatch=${memberDoc?.id === memberId}`,
