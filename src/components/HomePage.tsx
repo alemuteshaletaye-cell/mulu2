@@ -127,9 +127,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [camFeedMode, setCamFeedMode] = useState<'sanctuary' | 'fellowship'>('sanctuary');
   const [streakDays, setStreakDays] = useState<number>(() => {
     try {
-      return Math.max(1, Number(localStorage.getItem('bole_reading_streak') || '5'));
+      const n = Number(localStorage.getItem('bole_reading_streak') || '0');
+      return Number.isFinite(n) && n >= 0 ? n : 0;
     } catch {
-      return 5;
+      return 0;
     }
   });
   const [rsvpedIds, setRsvpedIds] = useState<Record<string, boolean>>(() => {
@@ -366,22 +367,28 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-              {/* Ambiance Switcher */}
+              {/* Ambiance Switcher (Morning / Evening / Crisp Light) */}
               <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-white/10 border border-white/14">
                 {(
                   [
-                    ['morning', 'ጠዋት', Sunrise],
-                    ['evening', 'ምሽት', Moon],
-                    ['crisp', 'ብርሃን', Sparkles],
+                    ['morning', 'ጠዋት', Sunrise, 88, false, 'የጠዋት ብርሃን ድባብ'],
+                    ['evening', 'ምሽት', Moon, 30, true, 'የምሽት ድባብ'],
+                    ['crisp', 'ብርሃን', Sparkles, 100, false, 'ሙሉ ብርሃን ድባብ'],
                   ] as const
-                ).map(([id, label, Icon]) => (
+                ).map(([id, label, Icon, targetBright, wantDark, toastMsg]) => (
                   <button
                     key={id}
                     type="button"
-                    onClick={() => onChangeAmbiance(id)}
+                    onClick={() => {
+                      onChangeAmbiance(id);
+                      if (!lightsOn) onToggleLights();
+                      onChangeBrightness(targetBright);
+                      if (wantDark !== darkMode) onToggleDark();
+                      notify(toastMsg);
+                    }}
                     className={`min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-all whitespace-nowrap ${
                       ambiance === id
-                        ? 'bg-white text-[#181c18]'
+                        ? 'bg-white text-[#181c18] shadow-sm'
                         : 'text-white/75 hover:text-white'
                     }`}
                   >
@@ -505,7 +512,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <p className="text-[11px] text-white/65">ጸሎት ተሳታፊ</p>
                     <p className="text-2xl font-bold font-mono-num text-[#e3fbb0] mt-0.5">
                       <AnimatedCounter
-                        value={Number(pastorPost.dailyPrayerCount || 24) + stats.prayerCount}
+                        value={Number(pastorPost.dailyPrayerCount || 0) + stats.prayerCount}
                         duration={950}
                       />
                     </p>

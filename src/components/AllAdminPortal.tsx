@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Copy,
   ExternalLink,
@@ -9,6 +10,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ interface AllAdminPortalProps {
   onNavigate: (route: PortalRoute) => void;
   onCreateDemoMember: () => Promise<(IssuedCredentialSlip & { memberId: string }) | null>;
   onSeedStarterData?: () => Promise<void>;
+  onResetAllData?: () => Promise<void>;
   onPreviewAsMember: (memberId: string) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -39,6 +42,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
   onNavigate,
   onCreateDemoMember,
   onSeedStarterData,
+  onResetAllData,
   onPreviewAsMember,
   onNotify,
 }) => {
@@ -48,6 +52,8 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
   const [saving, setSaving] = useState(false);
   const [creatingDemo, setCreatingDemo] = useState(false);
   const [seedingStarter, setSeedingStarter] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [resettingAll, setResettingAll] = useState(false);
   const [latestDemoCreds, setLatestDemoCreds] = useState<
     (IssuedCredentialSlip & { memberId: string }) | null
   >(null);
@@ -534,6 +540,69 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
           </button>
         </form>
       </section>
+
+      {/* RESET ALL CHURCH DATA TO 0 (FRESH START) */}
+      {onResetAllData && (
+        <section className="glass-panel-rose rounded-[24px] p-6 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1 max-w-2xl">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-[#fda4cf]" />
+                ሁሉንም መረጃ ወደ 0 ዳግም አስጀምር (Reset All Data)
+              </h3>
+              <p className="text-xs text-white/75 leading-relaxed">
+                ሲስተሙን እንደ አዲስ ለመጀመር ሁሉንም የተመዘገቡ አባላት፣ ጸሎቶች፣ ደረሰኞች፣ ወጪዎች፣ ንብረቶች፣ ሪፖርቶች፣ መዝሙሮች እና ጉባኤዎች ያጸዳል። የ10ሩ ህብረቶች መዋቅር እና የተፈቀዱ አድሚን ኢሜይሎች ግን ይጠበቃሉ።
+              </p>
+            </div>
+
+            {!confirmResetOpen && (
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(true)}
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="w-4 h-4" />
+                ሁሉንም መረጃ 0 አድርግ
+              </button>
+            )}
+          </div>
+
+          {confirmResetOpen && (
+            <div className="rounded-2xl border border-rose-400/40 bg-black/30 p-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-rose-200">
+                እርግጠኛ ነዎት? ይህ ተግባር ሁሉንም የተመዘገቡ መረጃዎች በቋሚነት ያጠፋል።
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={resettingAll}
+                  onClick={() => setConfirmResetOpen(false)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl spatial-btn-soft text-xs font-semibold"
+                >
+                  ሰርዝ
+                </button>
+                <button
+                  type="button"
+                  disabled={resettingAll}
+                  onClick={async () => {
+                    setResettingAll(true);
+                    try {
+                      await onResetAllData();
+                      setConfirmResetOpen(false);
+                    } finally {
+                      setResettingAll(false);
+                    }
+                  }}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {resettingAll ? 'በማጽዳት ላይ...' : 'አዎ፣ ሁሉንም ወደ 0 አስጀምር'}
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

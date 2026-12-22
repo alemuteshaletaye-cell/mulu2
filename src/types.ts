@@ -373,7 +373,7 @@ export const DEFAULT_PASTOR_POST: PastorPost = {
   bibleReading: 'መዝሙረ ዳዊት 91፡1-16 እና ፊልጵስዩስ 4፡4-9 — በእግዚአብሔር ጥበቃና ሰላም መኖር',
   urgentAnnouncement:
     'አስቸኳይ ማስታወቂያ፦ እሁድ ጠዋት 2:30 ጀምሮ የጌታ እራት እና የህብረት ምስጋና ስርዓት ስለሚኖር ሁሉም ምዕመናን በሰዓቱ እንድትገኙ እናሳስባለን።',
-  dailyPrayerCount: 24,
+  dailyPrayerCount: 0,
   weeklyProgram: 'ረቡዕ 11:30 የቃል ጥናት · አርብ 11:30 የጸሎት ጊዜ · እሁድ 2:30 ዋናው አምልኮ',
   specialProgram: 'የወሩ መጨረሻ ቅዳሜ ከጠዋቱ 3:00 ጀምሮ ልዩ የአገልጋዮች እና የቤተሰብ ኮንፈረንስ',
   announcement: 'የአዲስ አባላት እና የደቀ መዛሙርት ትምህርት ምዝገባ በጽህፈት ቤት እና በመተግበሪያው ተጀምሯል።',
@@ -509,7 +509,7 @@ export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [
     dateLabel: 'እሁድ · ጠዋት 2:30 — 6:00',
     location: 'ዋናው አዳራሽ — ቦሌ መድኃኔዓለም',
     speaker: 'ዋና መጋቢ እና የኳየር ህብረት',
-    rsvpCount: 48,
+    rsvpCount: 0,
   },
   {
     id: 'evt_wednesday_word',
@@ -518,7 +518,7 @@ export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [
     dateLabel: 'ረቡዕ · ምሽት 11:30 — 1:30',
     location: 'ዋናው አዳራሽ — ቦሌ',
     speaker: 'መምህር ኤፍሬም ተስፋዬ',
-    rsvpCount: 31,
+    rsvpCount: 0,
   },
   {
     id: 'evt_friday_prayer',
@@ -527,7 +527,7 @@ export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [
     dateLabel: 'አርብ · ምሽት 11:30 — 2:00',
     location: 'የጸሎት ቤት አዳራሽ',
     speaker: 'ወንድም ዮናስ ከበደ',
-    rsvpCount: 27,
+    rsvpCount: 0,
   },
 ];
 

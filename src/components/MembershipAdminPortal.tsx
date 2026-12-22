@@ -247,8 +247,12 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     let cleanPass: string | undefined;
 
     if (hasSmartphone) {
-      cleanUser = normalizeUsername(username);
-      cleanPass = password.trim();
+      const rawUser = username.trim();
+      const suffix = String(Math.floor(1000 + Math.random() * 9000));
+      cleanUser = rawUser
+        ? normalizeUsername(rawUser)
+        : suggestUsername(fullName, suffix);
+      cleanPass = password.trim() || generateOfficePassword(8);
       if (!isValidUsername(cleanUser)) {
         onNotify(
           'የተጠቃሚ ስም (Username) ከ3-32 የእንግሊዝኛ ፊደል/ቁጥር (a-z, 0-9, ., _, -) መሆን አለበት።',
@@ -265,6 +269,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         onNotify(`ይህ የተጠቃሚ ስም (@${cleanUser}) ቀድሞ ለሌላ አባል ተሰጥቷል!`, true);
         return;
       }
+      if (!rawUser) setUsername(cleanUser);
     }
 
     setSubmitting(true);
@@ -282,6 +287,10 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         username: cleanUser,
         password: cleanPass,
       });
+      if (slip === null && hasSmartphone) {
+        // Registration failed — keep inputs intact so admin can retry
+        return;
+      }
       if (slip) {
         setCredentialSlip(slip);
         setCopiedSlip(false);
@@ -293,6 +302,9 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
       setDeptId('');
       setUsername('');
       setPassword(generateOfficePassword(8));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ምዝገባው አልተሳካም፤ እባክዎ ደግመው ይሞክሩ።';
+      onNotify(msg, true);
     } finally {
       setSubmitting(false);
     }
@@ -651,10 +663,9 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="text"
-                        required
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="Username (dawit.4821)"
+                        placeholder="Username (ባዶ ከሆነ በራስ-ሰር ይፈጠራል)"
                         className="px-3 py-2 rounded-lg ecms-input text-base sm:text-xs font-mono-num"
                       />
                       <input

@@ -21,18 +21,13 @@ export const BadgeModal: React.FC<BadgeModalProps> = ({
 
   useEffect(() => {
     if (!member || !qrCanvasRef.current) return;
-    const payload = JSON.stringify({
-      church: 'FGBC-BOLE',
-      badge: member.badgeCode,
-      memberId: member.id,
-      name: member.fullName,
-      phone: member.phone,
-    });
-    QRCode.toCanvas(qrCanvasRef.current, payload, {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const badgeUrl = `${baseUrl}#/badge/${encodeURIComponent(member.id)}`;
+    QRCode.toCanvas(qrCanvasRef.current, badgeUrl, {
       width: 156,
       margin: 1,
       color: { dark: '#002347', light: '#FFFFFF' },
-      errorCorrectionLevel: 'H',
+      errorCorrectionLevel: 'M',
     }).catch((err) => console.error('QR generation failed:', err));
   }, [member]);
 

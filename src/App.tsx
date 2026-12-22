@@ -6,6 +6,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   increment,
   limit,
   onSnapshot,
@@ -116,6 +117,11 @@ const VALID_ROUTES: PortalRoute[] = [
 function parseHashRoute(): PortalRoute | null {
   const raw = window.location.hash.replace(/^#\/?/, '').trim() as PortalRoute;
   return VALID_ROUTES.includes(raw) ? raw : null;
+}
+
+function parseBadgeHashId(): string | null {
+  const match = window.location.hash.match(/^#\/badge\/([a-zA-Z0-9_-]{1,128})$/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 const sortDescByCreatedAt = <T extends { createdAt?: unknown }>(items: T[]): T[] => {
@@ -251,6 +257,16 @@ function AppContent() {
     }
   }, [darkMode]);
 
+  const handleToggleDark = useCallback(() => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      setAmbiance(next ? 'evening' : 'morning');
+      setRoomBrightness(next ? 30 : 88);
+      setLightsOn(true);
+      return next;
+    });
+  }, []);
+
   // Persist Ambiance & Optional Worship Background Loop URL
   useEffect(() => {
     try {
@@ -302,15 +318,51 @@ function AppContent() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isAuthenticated]);
 
-  // Hash routing sync
+  // Hash routing sync + direct QR badge deep-link (#/badge/<memberId>)
+  const openBadgeByHashId = useCallback(
+    async (memberId: string) => {
+      const localHit = members.find((m) => m.id === memberId);
+      if (localHit) {
+        setBadgeMember(localHit);
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, 'members', memberId));
+        if (snap.exists()) {
+          const data = { ...(snap.data() as Member), id: snap.id };
+          if (data.active === false) {
+            showToast('ይህ የአባልነት ባጅ ንቁ አይደለም።', true);
+            return;
+          }
+          setBadgeMember(data);
+        } else {
+          showToast('የተፈለገው የአባልነት ባጅ አልተገኘም።', true);
+        }
+      } catch (err) {
+        console.warn('Badge QR deep-link lookup failed:', err);
+        showToast('ባጁን መክፈት አልተቻለም። እባክዎ ኢንተርኔትዎን ወይም ፈቃድዎን ያረጋግጡ።', true);
+      }
+    },
+    [members, showToast]
+  );
+
   useEffect(() => {
+    const badgeId = parseBadgeHashId();
+    if (badgeId && authReady) {
+      void openBadgeByHashId(badgeId);
+    }
     const onHashChange = () => {
+      const nextBadgeId = parseBadgeHashId();
+      if (nextBadgeId) {
+        void openBadgeByHashId(nextBadgeId);
+        return;
+      }
       const next = parseHashRoute();
       if (next) setRoute(next);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [authReady, openBadgeByHashId]);
 
   const navigateTo = useCallback((nextRoute: PortalRoute) => {
     setRoute(nextRoute);
@@ -355,12 +407,16 @@ function AppContent() {
     if (!authReady || !user || !isAnyAdmin || initialStaffRoutedRef.current) return;
 
     const explicitHash = parseHashRoute();
+    const isBadgeLink = Boolean(parseBadgeHashId());
     initialStaffRoutedRef.current = true;
+    if (isBadgeLink) return;
     if (explicitHash && explicitHash !== 'member') {
       setRoute(explicitHash);
       return;
     }
-    if (isPastor) {
+    if (isBootstrappedAdmin) {
+      navigateTo('all-admin');
+    } else if (isPastor) {
       navigateTo('pastor');
     } else if (isMembershipAdmin) {
       navigateTo('membership-admin');
@@ -372,6 +428,7 @@ function AppContent() {
   }, [
     authReady,
     isAnyAdmin,
+    isBootstrappedAdmin,
     isFinance,
     isMembershipAdmin,
     isPastor,
@@ -474,7 +531,7 @@ function AppContent() {
             setPastorPost({ ...DEFAULT_PASTOR_POST, ...(snap.data() as PastorPost) });
           }
         },
-        (err) => handleFirestoreError(err, OperationType.GET, 'church_content/pastor_post')
+        (err) => console.warn('Pastor post read skipped:', err.message)
       )
     );
 
@@ -493,7 +550,7 @@ function AppContent() {
               setDepartments((prev) => prev.map((d) => (d.id === baseDept.id ? updated : d)));
             }
           },
-          (err) => handleFirestoreError(err, OperationType.GET, `departments/${baseDept.id}`)
+          (err) => console.warn(`Department ${baseDept.id} read skipped:`, err.message)
         )
       );
     });
@@ -573,7 +630,7 @@ function AppContent() {
               setCurrentMember(null);
             }
           },
-          (err) => handleFirestoreError(err, OperationType.GET, `members/${activeMemberId}`)
+          (err) => console.warn(`Member ${activeMemberId} read skipped:`, err.message)
         )
       );
 
@@ -588,12 +645,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as DirectMessage), id: d.id }));
             setDirectMessages(sortDescByCreatedAt(list));
           },
-          (err) =>
-            handleFirestoreError(
-              err,
-              OperationType.LIST,
-              `members/${activeMemberId}/direct_messages`
-            )
+          (err) => console.warn('Direct messages read skipped:', err.message)
         )
       );
 
@@ -605,7 +657,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as TitheReceipt), id: d.id }));
             setReceipts(sortDescByCreatedAt(list));
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'receipts')
+          (err) => console.warn('Member receipts read skipped:', err.message)
         )
       );
     }
@@ -620,7 +672,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as PrayerRequest), id: d.id }));
             setPrayers(list);
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'prayers')
+          (err) => console.warn('Admin prayers read skipped:', err.message)
         )
       );
     } else {
@@ -632,7 +684,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as PrayerRequest), id: d.id }));
             setPrayers(sortDescByCreatedAt(list));
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'prayers')
+          (err) => console.warn('Public prayers read skipped:', err.message)
         )
       );
     }
@@ -647,7 +699,7 @@ function AppContent() {
               setChurchConfig((prev) => ({ ...prev, ...(snap.data() as ChurchConfig) }));
             }
           },
-          (err) => handleFirestoreError(err, OperationType.GET, 'church_config/main')
+          (err) => console.warn('Church config read skipped:', err.message)
         )
       );
 
@@ -664,7 +716,7 @@ function AppContent() {
             });
             setDepartmentSecrets(next);
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'department_secrets')
+          (err) => console.warn('Department secrets read skipped:', err.message)
         )
       );
 
@@ -676,7 +728,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as Member), id: d.id }));
             setMembers(list);
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'members')
+          (err) => console.warn('Members read skipped:', err.message)
         )
       );
 
@@ -688,7 +740,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as TitheReceipt), id: d.id }));
             setReceipts(list);
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'receipts')
+          (err) => console.warn('Admin receipts read skipped:', err.message)
         )
       );
 
@@ -700,7 +752,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as AttendanceRecord), id: d.id }));
             setAttendanceRecords(list);
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'attendance')
+          (err) => console.warn('Attendance read skipped:', err.message)
         )
       );
 
@@ -712,7 +764,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as MinistryReport), id: d.id }));
             setMinistryReports(list);
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'ministry_reports')
+          (err) => console.warn('Ministry reports read skipped:', err.message)
         )
       );
 
@@ -724,7 +776,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as ChurchAsset), id: d.id }));
             setChurchAssets(list);
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'church_assets')
+          (err) => console.warn('Church assets read skipped:', err.message)
         )
       );
 
@@ -736,7 +788,7 @@ function AppContent() {
             snap.forEach((d) => list.push({ ...(d.data() as ChurchExpense), id: d.id }));
             setChurchExpenses(list);
           },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'church_expenses')
+          (err) => console.warn('Church expenses read skipped:', err.message)
         )
       );
     }
@@ -792,12 +844,7 @@ function AppContent() {
         snap.forEach((d) => list.push({ ...(d.data() as DirectMessage), id: d.id }));
         setDirectMessages(sortDescByCreatedAt(list));
       },
-      (err) =>
-        handleFirestoreError(
-          err,
-          OperationType.LIST,
-          `members/${previewMemberId}/direct_messages`
-        )
+      (err) => console.warn('Preview direct messages read skipped:', err.message)
     );
     return () => unsub();
   }, [activeMemberId, authReady, isAnyAdmin, previewMemberId]);
@@ -820,7 +867,7 @@ function AppContent() {
           snap.forEach((d) => list.push({ ...(d.data() as DepartmentMessage), id: d.id }));
           setDeptMessages((prev) => ({ ...prev, [deptId]: sortDescByCreatedAt(list) }));
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, `departments/${deptId}/messages`)
+        (err) => console.warn(`Dept ${deptId} messages read skipped:`, err.message)
       )
     );
     return () => {
@@ -849,9 +896,24 @@ function AppContent() {
         return;
       }
 
+      // Eagerly load member profile so badge & tabs appear immediately without lag flash
+      try {
+        const mSnap = await getDoc(doc(db, 'members', loginData.memberId));
+        if (mSnap.exists()) {
+          const mData = { ...(mSnap.data() as Member), id: mSnap.id };
+          if (mData.active === false) {
+            showToast('ይህ የአባልነት መግቢያ በጽህፈት ቤት ታግዷል።', true);
+            return;
+          }
+          setCurrentMember(mData);
+        }
+      } catch (err) {
+        console.warn('Eager member profile load skipped:', err);
+      }
+
       // Sign out any lingering Google staff session so member stays cleanly scoped to Member Portal
       if (user) {
-        await signOut(auth);
+        await signOut(auth).catch(() => {});
       }
 
       setMemberSession({
@@ -875,14 +937,32 @@ function AppContent() {
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       const email = (cred.user.email || '').toLowerCase();
-      const allowed =
+
+      let allowed =
         BOOTSTRAPPED_ADMIN_EMAILS.includes(email) ||
         churchConfig.pastorEmails.includes(email) ||
         churchConfig.financeEmails.includes(email) ||
         churchConfig.membershipEmails.includes(email);
 
+      // Fetch latest church_config/main immediately after sign-in so non-bootstrapped staff aren't falsely rejected
       if (!allowed) {
-        await signOut(auth);
+        try {
+          const cfgSnap = await getDoc(doc(db, 'church_config', 'main'));
+          if (cfgSnap.exists()) {
+            const latestCfg = cfgSnap.data() as ChurchConfig;
+            setChurchConfig((prev) => ({ ...prev, ...latestCfg }));
+            allowed =
+              (latestCfg.pastorEmails || []).includes(email) ||
+              (latestCfg.financeEmails || []).includes(email) ||
+              (latestCfg.membershipEmails || []).includes(email);
+          }
+        } catch (cfgErr) {
+          console.warn('Could not verify remote church_config:', cfgErr);
+        }
+      }
+
+      if (!allowed) {
+        await signOut(auth).catch(() => {});
         showToast(
           'ይህ ኢሜይል ለአመራር/ጽህፈት ቤት አልተመዘገበም። አባላት በጽህፈት ቤት በተሰጣቸው Username እና Password ይግቡ።',
           true
@@ -894,9 +974,20 @@ function AppContent() {
       showToast('በተፈቀደ የአመራር Google አካውንት ገብተዋል!');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'መግባት አልተቻለም።';
-      if (!message.includes('popup-closed-by-user')) {
-        showToast(`የመግቢያ ስህተት፡ ${message}`, true);
+      if (
+        message.includes('popup-closed-by-user') ||
+        message.includes('cancelled-popup-request')
+      ) {
+        return;
       }
+      if (message.includes('unauthorized-domain')) {
+        showToast(
+          'ይህ ድረ-ገጽ በFirebase Authorized Domains ውስጥ አልተፈቀደም። እባክዎ አስተዳዳሪውን ያነጋግሩ።',
+          true
+        );
+        return;
+      }
+      showToast(`የመግቢያ ስህተት፡ ${message}`, true);
     } finally {
       setSigningInGoogle(false);
     }
@@ -1586,7 +1677,12 @@ function AppContent() {
       showToast(`${payload.fullName} ለቀጠና እና የእረኝነት ክትትል ተመዝግበዋል!`);
       return null;
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, failedPath);
+      console.error(`Member registration failed at ${failedPath}:`, err);
+      const rawMsg = err instanceof Error ? err.message : 'ያልታወቀ ስህተት';
+      const friendlyMsg = rawMsg.toLowerCase().includes('permission')
+        ? 'ምዝገባው አልተፈቀደም። እባክዎ በአስተዳዳሪ ወይም በጽህፈት ቤት ኢሜይል እንደገና ይግቡ።'
+        : `አባሉን መመዝገብ አልተቻለም፡ ${rawMsg}`;
+      showToast(friendlyMsg, true);
       return null;
     }
   };
@@ -2003,33 +2099,160 @@ function AppContent() {
     }
   };
 
-  // ================= STRICT PASTOR-ONLY PORTAL VISIBILITY =================
-  // Per user instruction: The portal tabs (ምዕመናን, መጋቢ, ህብረት መሪ, ፋይናንስ, ጽህፈት ቤት, መቆጣጠሪያ)
-  // appear EXCLUSIVELY on the Pastor's page (`route === 'pastor'`), NEVER on other pages!
-  const showPastorPortalLinks = route === 'pastor' && isPastor;
+  // ================= SUPER ADMIN FULL DATA RESET (START FRESH AT 0) =================
+  const handleResetAllData = async () => {
+    if (!user || !isBootstrappedAdmin) {
+      showToast('ይህ እርምጃ ለዋና አስተዳዳሪ ብቻ ነው።', true);
+      return;
+    }
+    try {
+      const deleteCollectionDocs = async (colPath: string) => {
+        const snap = await getDocs(collection(db, colPath));
+        const deletions = snap.docs.map((d) => deleteDoc(d.ref));
+        await Promise.all(deletions);
+      };
 
-  const pastorPortalNavItems = useMemo(() => {
-    if (!showPastorPortalLinks) return [];
-    const items: { id: PortalRoute; label: string; icon: React.ReactNode; visible: boolean }[] = [
-      { id: 'member', label: 'ምዕመናን', icon: <BookOpen className="w-4 h-4" />, visible: true },
-      { id: 'pastor', label: 'መጋቢ', icon: <ShieldCheck className="w-4 h-4" />, visible: true },
-      { id: 'leader', label: 'ህብረት መሪ', icon: <Users className="w-4 h-4" />, visible: true },
-      { id: 'finance', label: 'ፋይናንስ', icon: <Wallet className="w-4 h-4" />, visible: true },
+      // 1. Delete members' direct_messages, then members
+      const membersSnap = await getDocs(collection(db, 'members'));
+      for (const mDoc of membersSnap.docs) {
+        const dmSnap = await getDocs(collection(db, 'members', mDoc.id, 'direct_messages'));
+        await Promise.all(dmSnap.docs.map((d) => deleteDoc(d.ref)));
+        await deleteDoc(mDoc.ref);
+      }
+
+      // 2. Delete member_logins (via member_auth_index since member_logins cannot be listed) and auth index
+      const authIdxSnap = await getDocs(collection(db, 'member_auth_index'));
+      for (const idxDoc of authIdxSnap.docs) {
+        const loginKey = (idxDoc.data() as { loginKey?: string }).loginKey;
+        if (loginKey) {
+          await deleteDoc(doc(db, 'member_logins', loginKey)).catch(() => {});
+        }
+        await deleteDoc(idxDoc.ref);
+      }
+
+      // 3. Delete department private messages across all 10 ministries
+      for (const deptId of ALL_DEPT_IDS) {
+        await deleteCollectionDocs(`departments/${deptId}/messages`);
+      }
+
+      // 4. Delete dynamic operational collections
+      const collectionsToWipe = [
+        'prayers',
+        'receipts',
+        'attendance',
+        'ministry_reports',
+        'church_assets',
+        'church_expenses',
+        'church_events',
+        'church_songs',
+      ];
+      for (const colName of collectionsToWipe) {
+        await deleteCollectionDocs(colName);
+      }
+
+      // 5. Reset church_stats/public to 0
+      const zeroStats: ChurchStats = {
+        memberCount: 0,
+        departmentCount: departments.length,
+        prayerCount: 0,
+        attendanceCount: 0,
+        verifiedReceiptsCount: 0,
+        smartphoneCount: 0,
+        nonSmartphoneCount: 0,
+      };
+      lastSyncedStatsRef.current = JSON.stringify(zeroStats);
+      await setDoc(doc(db, 'church_stats', 'public'), {
+        ...zeroStats,
+        updatedAt: serverTimestamp(),
+      });
+
+      // 6. Reset pastor_post dailyPrayerCount to 0 (preserving current text fields)
+      await setDoc(doc(db, 'church_content', 'pastor_post'), {
+        title: pastorPost.title || DEFAULT_PASTOR_POST.title,
+        verse: pastorPost.verse || DEFAULT_PASTOR_POST.verse,
+        body: pastorPost.body || DEFAULT_PASTOR_POST.body,
+        bibleReading: pastorPost.bibleReading || '',
+        urgentAnnouncement: '',
+        dailyPrayerCount: 0,
+        weeklyProgram: pastorPost.weeklyProgram || DEFAULT_PASTOR_POST.weeklyProgram,
+        specialProgram: pastorPost.specialProgram || DEFAULT_PASTOR_POST.specialProgram,
+        announcement: pastorPost.announcement || '',
+        prayer: pastorPost.prayer || DEFAULT_PASTOR_POST.prayer,
+        updatedBy: user.uid,
+        updatedAt: serverTimestamp(),
+      });
+
+      // 7. Clear local reading streak / RSVP flags
+      try {
+        localStorage.removeItem('bole_bible_streak');
+        localStorage.removeItem('bole_rsvp_events');
+        Object.keys(localStorage).forEach((k) => {
+          if (k.startsWith('bole_bible_read_') || k.startsWith('bole_daily_prayed_')) {
+            localStorage.removeItem(k);
+          }
+        });
+      } catch {
+        // ignore storage errors
+      }
+
+      // 8. Clear local state immediately
+      setMembers([]);
+      setCurrentMember(null);
+      setPreviewMemberId(null);
+      setDirectMessages([]);
+      setPrayers([]);
+      setReceipts([]);
+      setAttendanceRecords([]);
+      setMinistryReports([]);
+      setChurchAssets([]);
+      setChurchExpenses([]);
+      setChurchEvents(DEFAULT_CHURCH_EVENTS);
+      setFirestoreEventIds([]);
+      setWorshipSongs([]);
+      setDeptMessages(
+        ALL_DEPT_IDS.reduce(
+          (acc, id) => {
+            acc[id] = [];
+            return acc;
+          },
+          {} as Record<DeptId, DepartmentMessage[]>
+        )
+      );
+      setPublicStats(zeroStats);
+      setBlockedFraudCount(0);
+
+      showToast('ሁሉም መረጃዎች በተሳካ ሁኔታ ወደ 0 ዳግም ተጀምረዋል! አሁን እንደ አዲስ መጠቀም ይችላሉ።');
+    } catch (err) {
+      console.error('Reset all data failed:', err);
+      const message = err instanceof Error ? err.message : 'ያልታወቀ ስህተት';
+      showToast(`ዳግም ማስጀመር አልተቻለም፡ ${message}`, true);
+    }
+  };
+
+  // ================= STRICT CONTROL-PAGE-ONLY PORTAL VISIBILITY =================
+  // Per user instruction: The portal tabs (ምዕመናን, መጋቢ, ህብረት መሪ, ፋይናንስ, ጽህፈት ቤት, መቆጣጠሪያ)
+  // appear EXCLUSIVELY on the Control page (`route === 'all-admin'`), NEVER on other pages!
+  const showControlPortalLinks = route === 'all-admin' && isBootstrappedAdmin;
+
+  const controlPortalNavItems = useMemo(() => {
+    if (!showControlPortalLinks) return [];
+    return [
+      { id: 'member' as PortalRoute, label: 'ምዕመናን', icon: <BookOpen className="w-4 h-4" /> },
+      { id: 'pastor' as PortalRoute, label: 'መጋቢ', icon: <ShieldCheck className="w-4 h-4" /> },
+      { id: 'leader' as PortalRoute, label: 'ህብረት መሪ', icon: <Users className="w-4 h-4" /> },
+      { id: 'finance' as PortalRoute, label: 'ፋይናንስ', icon: <Wallet className="w-4 h-4" /> },
       {
-        id: 'membership-admin',
+        id: 'membership-admin' as PortalRoute,
         label: 'ጽህፈት ቤት',
         icon: <ClipboardList className="w-4 h-4" />,
-        visible: true,
       },
       {
-        id: 'all-admin',
+        id: 'all-admin' as PortalRoute,
         label: 'መቆጣጠሪያ',
         icon: <Settings className="w-4 h-4" />,
-        visible: isBootstrappedAdmin,
       },
     ];
-    return items.filter((item) => item.visible);
-  }, [isBootstrappedAdmin, showPastorPortalLinks]);
+  }, [showControlPortalLinks]);
 
   const publicPrayers = useMemo(
     () => prayers.filter((p) => p.visibility !== 'pastor'),
@@ -2106,7 +2329,7 @@ function AppContent() {
               href={`#/${route}`}
               onClick={(e) => {
                 e.preventDefault();
-                if (isPastor) navigateTo('pastor');
+                if (isBootstrappedAdmin) navigateTo('all-admin');
                 else if (memberSession) navigateTo('member');
               }}
               className="flex items-center gap-2.5 text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
@@ -2115,13 +2338,13 @@ function AppContent() {
               <span className="truncate max-w-[200px] sm:max-w-[320px]">{CHURCH_OFFICIAL_NAME}</span>
             </a>
 
-            {/* Zone 2: Portal Navigation Links — STRICTLY ON PASTOR PAGE ONLY */}
-            {showPastorPortalLinks ? (
+            {/* Zone 2: Portal Navigation Links — STRICTLY ON CONTROL PAGE ONLY */}
+            {showControlPortalLinks ? (
               <nav
                 className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/10 border border-white/12 text-xs font-semibold"
                 aria-label="ዋና ማውጫ"
               >
-                {pastorPortalNavItems.map((item) => {
+                {controlPortalNavItems.map((item) => {
                   const active = route === item.id;
                   return (
                     <button
@@ -2170,8 +2393,8 @@ function AppContent() {
           {/* Mobile Frosted Drawer Nav */}
           {mobileMenuOpen && (
             <div className="md:hidden mt-2 glass-strong rounded-3xl px-4 py-3 space-y-1 max-w-[1440px] mx-auto">
-              {showPastorPortalLinks &&
-                pastorPortalNavItems.map((item) => (
+              {showControlPortalLinks &&
+                controlPortalNavItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -2187,21 +2410,21 @@ function AppContent() {
                   </button>
                 ))}
 
-              {!showPastorPortalLinks && isPastor && (
+              {!showControlPortalLinks && isBootstrappedAdmin && (
                 <button
                   type="button"
-                  onClick={() => navigateTo('pastor')}
+                  onClick={() => navigateTo('all-admin')}
                   className="w-full min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-sm font-semibold text-[#8ef0d6] hover:bg-white/10"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>ወደ መጋቢ ገጽ ተመለስ</span>
+                  <span>ወደ መቆጣጠሪያ ተመለስ</span>
                 </button>
               )}
 
               <div className="pt-2 mt-2 border-t border-white/14 flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => setDarkMode((d) => !d)}
+                  onClick={handleToggleDark}
                   className="min-h-[44px] px-3 py-2 rounded-full text-xs font-semibold text-white/90 inline-flex items-center gap-2 hover:bg-white/10"
                 >
                   {darkMode ? (
@@ -2245,7 +2468,7 @@ function AppContent() {
           onChangeBrightness={setRoomBrightness}
           onToggleLights={() => setLightsOn((v) => !v)}
           onToggleMusic={setMusicPlaying}
-          onToggleDark={() => setDarkMode((d) => !d)}
+          onToggleDark={handleToggleDark}
           onChangeAmbiance={setAmbiance}
           onChangeWorshipVideoUrl={setWorshipVideoUrl}
           onMemberLogin={handleMemberLogin}
@@ -2266,13 +2489,13 @@ function AppContent() {
                 </p>
               </div>
 
-              {/* Portal Switcher — ONLY ON PASTOR PAGE */}
-              {showPastorPortalLinks ? (
+              {/* Portal Switcher — ONLY ON CONTROL PAGE */}
+              {showControlPortalLinks ? (
                 <div className="space-y-1">
                   <p className="px-3 text-[11px] font-semibold text-white/50 mb-2">
                     የቤተክርስቲያን ፖርታሎች
                   </p>
-                  {pastorPortalNavItems.map((item) => {
+                  {controlPortalNavItems.map((item) => {
                     const active = route === item.id;
                     return (
                       <button
@@ -2292,15 +2515,15 @@ function AppContent() {
                   })}
                 </div>
               ) : (
-                isPastor && (
+                isBootstrappedAdmin && (
                   <div className="space-y-1">
                     <button
                       type="button"
-                      onClick={() => navigateTo('pastor')}
+                      onClick={() => navigateTo('all-admin')}
                       className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors"
                     >
                       <ArrowLeft className="w-4 h-4 text-[#8ef0d6]" />
-                      <span>ወደ መጋቢ ገጽ ተመለስ</span>
+                      <span>ወደ መቆጣጠሪያ ተመለስ</span>
                     </button>
                   </div>
                 )
@@ -2329,7 +2552,7 @@ function AppContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDarkMode((d) => !d)}
+                  onClick={handleToggleDark}
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-xs font-medium text-white/85 hover:bg-white/10 transition-colors"
                 >
                   {darkMode ? (
@@ -2380,14 +2603,14 @@ function AppContent() {
               </div>
 
               <div className="flex items-center gap-2 lg:hidden">
-                {!showPastorPortalLinks && isPastor && (
+                {!showControlPortalLinks && isBootstrappedAdmin && (
                   <button
                     type="button"
-                    onClick={() => navigateTo('pastor')}
+                    onClick={() => navigateTo('all-admin')}
                     className="min-h-[40px] px-3 py-1.5 rounded-full bg-white/12 border border-white/18 text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1 whitespace-nowrap"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    መጋቢ
+                    መቆጣጠሪያ
                   </button>
                 )}
                 <PWAInstallButton compact />
@@ -2551,6 +2774,7 @@ function AppContent() {
                   onNavigate={navigateTo}
                   onCreateDemoMember={handleCreateDemoMember}
                   onSeedStarterData={handleSeedStarterData}
+                  onResetAllData={handleResetAllData}
                   onPreviewAsMember={(memberId) => {
                     setPreviewMemberId(memberId);
                     navigateTo('member');
@@ -2576,7 +2800,12 @@ function AppContent() {
       <BadgeModal
         member={badgeMember}
         departments={departments}
-        onClose={() => setBadgeMember(null)}
+        onClose={() => {
+          setBadgeMember(null);
+          if (parseBadgeHashId()) {
+            window.location.hash = isAuthenticated ? `#/${route}` : '';
+          }
+        }}
         onNotify={showToast}
       />
 
@@ -2589,10 +2818,10 @@ function AppContent() {
       <CommandPalette
         open={commandOpen}
         onClose={() => setCommandOpen(false)}
-        showPortalLinks={showPastorPortalLinks}
+        showPortalLinks={showControlPortalLinks}
         canSearchMembers={isAnyAdmin}
         darkMode={darkMode}
-        onToggleDark={() => setDarkMode((d) => !d)}
+        onToggleDark={handleToggleDark}
         onNavigate={navigateTo}
         onOpenBadge={() => {
           if (effectiveMember) setBadgeMember(effectiveMember);

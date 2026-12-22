@@ -57,6 +57,7 @@ import {
   ReadingPlanToggleCard,
   SanctuaryCameraTile,
   SanctuaryLightsCard,
+  SpatialPillTabs,
   WorshipMusicPlayer,
 } from './spatial/SpatialWidgets';
 
@@ -141,7 +142,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   onOpenBadge,
   onNotify,
 }) => {
-  const [mobileTab, setMobileTab] = useState<'word' | 'ministries' | 'giving' | 'prayer'>('word');
+  type MemberTab = 'home' | 'word' | 'ministries' | 'giving' | 'prayer' | 'messages';
+  const [activeTab, setActiveTab] = useState<MemberTab>('home');
   const [ministryTab, setMinistryTab] = useState<'fellowship' | 'education'>('fellowship');
   const [creatingDemo, setCreatingDemo] = useState(false);
   const [cameraFeed, setCameraFeed] = useState<'sanctuary' | 'fellowship'>('sanctuary');
@@ -207,19 +209,15 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
   useEffect(() => {
     if (!currentMember || !miniQrRef.current) return;
-    const payload = JSON.stringify({
-      church: 'ECMS-BOLE',
-      badge: currentMember.badgeCode,
-      memberId: currentMember.id,
-      name: currentMember.fullName,
-    });
-    QRCode.toCanvas(miniQrRef.current, payload, {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const directBadgeUrl = `${baseUrl}#/badge/${encodeURIComponent(currentMember.id)}`;
+    QRCode.toCanvas(miniQrRef.current, directBadgeUrl, {
       width: 56,
       margin: 1,
       color: { dark: '#0B1220', light: '#FFFFFF' },
       errorCorrectionLevel: 'M',
     }).catch(() => {});
-  }, [currentMember, mobileTab]);
+  }, [currentMember, activeTab]);
 
   const handleToggleBibleRead = () => {
     const next = !bibleReadToday;
@@ -385,11 +383,29 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
     return 0;
   }, [approvedDepts.length, currentMember]);
 
+  const tabItems = [
+    { id: 'home' as const, label: 'መቅደስ', icon: <Home className="w-4 h-4" /> },
+    { id: 'word' as const, label: 'የዕለቱ ቃል', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'ministries' as const, label: 'ህብረቶች', icon: <Users className="w-4 h-4" /> },
+    { id: 'giving' as const, label: 'አስራት/መባ', icon: <Wallet className="w-4 h-4" /> },
+    { id: 'prayer' as const, label: 'ጸሎት', icon: <Heart className="w-4 h-4" /> },
+    {
+      id: 'messages' as const,
+      label: unreadDmCount > 0 ? `መልዕክቶች (${unreadDmCount})` : 'መልዕክቶች',
+      icon: <Mail className="w-4 h-4" />,
+    },
+  ];
+
+  const handleSelectTab = (tab: MemberTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <div className={`relative pb-28 md:pb-6 ${isEvening && darkMode ? 'evening-surface' : ''}`}>
+    <div className={`relative pb-6 space-y-5 ${isEvening && darkMode ? 'evening-surface' : ''}`}>
       {/* REFINED FROSTED URGENT ANNOUNCEMENT PILL */}
       {pastorPost.urgentAnnouncement && (
-        <div className="relative z-10 mb-5 rounded-2xl sm:rounded-full overflow-hidden glass-strong px-4 py-2.5 flex items-center gap-3 border border-white/20">
+        <div className="relative z-10 rounded-2xl sm:rounded-full overflow-hidden glass-strong px-4 py-2 flex items-center gap-3 border border-white/20">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap shrink-0 text-[#e3fbb0]">
             <span className="w-2 h-2 rounded-full bg-[#e3fbb0] animate-pulse" />
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -405,179 +421,79 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         </div>
       )}
 
-      <div className="relative z-10 space-y-6">
-        {/* HAVEN SPATIAL SANCTUARY CONTROL WINDOW */}
-        <section className="glass rounded-[32px] p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#7ee8d0] shadow-[0_0_12px_#7ee8d0]" />
-              <span className="text-xs sm:text-sm font-bold text-white">
-                የመቅደስ ድባብ መቆጣጠሪያ
-              </span>
-              <span className="hidden sm:inline text-[11px] text-white/65">
-                · ብርሃን፣ ቀጥታ እይታ፣ ንባብ እና የአምልኮ ዝማሬ
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1 p-1 rounded-full bg-white/10 border border-white/15">
-                {(
-                  [
-                    ['sanctuary', 'ዋና መቅደስ'],
-                    ['fellowship', 'ህብረት'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setCameraFeed(id)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors ${
-                      cameraFeed === id
-                        ? 'bg-white text-[#0c2b27]'
-                        : 'text-white/80 hover:text-white'
-                    }`}
+      {/* HORIZONTAL SCROLLABLE SPATIAL PILL TABS (MATCHING FRONT PAGE) */}
+      <div className="relative z-20 w-full flex justify-center">
+        <SpatialPillTabs
+          items={tabItems}
+          activeId={activeTab}
+          onSelect={handleSelectTab}
+          ariaLabel="የአባላት ገጽ ማውጫ"
+        />
+      </div>
+
+      {/* TAB 1: HOME (መቅደስ — Digital ID Card, Summary Strip, Sanctuary Controls) */}
+      {activeTab === 'home' && (
+        <div className="relative z-10 space-y-5">
+          {/* STAFF LIVE MEMBER PREVIEW BAR */}
+          {isStaffPreview && onSelectPreviewMember && (
+            <div className="glass-panel rounded-2xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[#7ee8d0]/30">
+              <div className="flex items-center gap-2 text-xs">
+                <Eye className="w-4 h-4 text-[#8ef0d6] shrink-0" />
+                <span className="font-bold text-white evening-heading">
+                  የአባላት ገጽ ቅድመ-ዕይታ
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {allMembers.length > 0 && (
+                  <select
+                    aria-label="በአባል ስም ቅድመ-ዕይታ ምረጥ"
+                    value={previewMemberId || ''}
+                    onChange={(e) => onSelectPreviewMember(e.target.value || null)}
+                    className="ecms-input min-h-[44px] px-3 py-1.5 rounded-xl text-base sm:text-xs flex-1 sm:flex-initial"
                   >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setSpatialPanelOpen((v) => !v)}
-                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-white transition-colors"
-              >
-                {spatialPanelOpen ? 'አጥፋ' : 'ክፈት'}
-              </button>
-            </div>
-          </div>
+                    <option value="">-- አባል ይምረጡ ({allMembers.length}) --</option>
+                    {allMembers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.fullName} {m.username ? `(@${m.username})` : '(ከስማርትፎን ውጭ)'}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
-          {spatialPanelOpen && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-              {/* Live Sanctuary Camera Tile */}
-              <div className="lg:col-span-5 flex flex-col justify-between gap-3">
-                <SanctuaryCameraTile
-                  title={
-                    cameraFeed === 'sanctuary'
-                      ? 'የቦሌ ዋና መቅደስ (Live Sanctuary)'
-                      : 'የቅዱሳን ህብረት እና አምልኮ'
-                  }
-                  subtitle={
-                    cameraFeed === 'sanctuary'
-                      ? 'የማለዳ ብርሃን · ቀጥታ የመቅደስ እይታ'
-                      : 'የአምልኮ ቡድን · ሳምንታዊ መርሐ-ግብር'
-                  }
-                  feedMode={cameraFeed}
-                  videoUrl={worshipVideoUrl}
-                  compact
-                  onNotify={onNotify}
-                />
-                <MorningScenePill
-                  title="ብራይትነስ መቆጣጠሪያ"
-                  subtitle={`ብርሃን፡ ${brightness}% · ጠቅ አድርገው ይቀይሩ`}
-                  onActivate={() => {
-                    const nextBrightness =
-                      brightness >= 95 ? 75 : brightness >= 70 ? 45 : brightness >= 40 ? 85 : 100;
-                    if (!lightsOn) onToggleLights();
-                    onChangeBrightness(nextBrightness);
-                    onNotify(`ብራይትነስ መቆጣጠሪያ · ${nextBrightness}%`);
-                  }}
-                />
-              </div>
-
-              {/* Controls: Lights, Reading Streak, Brightness Dimmer & Worship Player */}
-              <div className="lg:col-span-7 flex flex-col gap-3.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <SanctuaryLightsCard
-                    lightsOn={lightsOn}
-                    brightness={brightness}
-                    onToggle={onToggleLights}
-                  />
-                  <ReadingPlanToggleCard
-                    title={pastorPost.bibleReading || 'መዝሙረ ዳዊት 91'}
-                    streak={readingStreak}
-                    onComplete={() => {
-                      if (!bibleReadToday) {
-                        handleToggleBibleRead();
+                {onCreateDemoMember && (
+                  <button
+                    type="button"
+                    disabled={creatingDemo}
+                    onClick={async () => {
+                      setCreatingDemo(true);
+                      try {
+                        await onCreateDemoMember();
+                      } finally {
+                        setCreatingDemo(false);
                       }
                     }}
-                  />
-                </div>
-                <BrightnessSliderPill
-                  brightness={brightness}
-                  lightsOn={lightsOn}
-                  onChange={onChangeBrightness}
-                />
-                <WorshipMusicPlayer
-                  songs={worshipSongs}
-                  playing={musicPlaying}
-                  onTogglePlay={onToggleMusic}
-                  onNotify={onNotify}
-                />
+                    className="min-h-[44px] px-4 py-2 rounded-xl spatial-mint-btn disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    {creatingDemo ? 'በመፍጠር ላይ...' : 'የሙከራ አባል ፍጠር'}
+                  </button>
+                )}
               </div>
             </div>
           )}
-        </section>
-        {/* STAFF LIVE MEMBER PREVIEW BAR */}
-        {isStaffPreview && onSelectPreviewMember && (
-          <div className="glass-panel rounded-2xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[#7ee8d0]/30">
-            <div className="flex items-center gap-2 text-xs">
-              <Eye className="w-4 h-4 text-[#8ef0d6] shrink-0" />
-              <span className="font-bold text-white evening-heading">
-                የአባላት ገጽ ቅድመ-ዕይታ
-              </span>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {allMembers.length > 0 && (
-                <select
-                  aria-label="በአባል ስም ቅድመ-ዕይታ ምረጥ"
-                  value={previewMemberId || ''}
-                  onChange={(e) => onSelectPreviewMember(e.target.value || null)}
-                  className="ecms-input min-h-[44px] px-3 py-1.5 rounded-xl text-base sm:text-xs flex-1 sm:flex-initial"
-                >
-                  <option value="">-- አባል ይምረጡ ({allMembers.length}) --</option>
-                  {allMembers.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.fullName} {m.username ? `(@${m.username})` : '(ከስማርትፎን ውጭ)'}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {onCreateDemoMember && (
-                <button
-                  type="button"
-                  disabled={creatingDemo}
-                  onClick={async () => {
-                    setCreatingDemo(true);
-                    try {
-                      await onCreateDemoMember();
-                    } finally {
-                      setCreatingDemo(false);
-                    }
-                  }}
-                  className="min-h-[44px] px-4 py-2 rounded-xl spatial-mint-btn disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  {creatingDemo ? 'በመፍጠር ላይ...' : 'የሙከራ አባል ፍጠር'}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT COLUMN (4 COLS): MEMBER ID CARD, SPIRITUAL MILESTONES, 10 MINISTRIES & TITHE */}
-          <div className="lg:col-span-4 space-y-6">
-            {/* Digital Member ID Card */}
-            <div className={mobileTab === 'word' || mobileTab === 'giving' ? 'block' : 'hidden md:block'}>
+          {/* Member ID Card + Quick 3-Number Strip */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-5">
               {currentMember ? (
                 <motion.button
                   type="button"
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.45, ease: EASE_OUT }}
+                  transition={{ duration: 0.4, ease: EASE_OUT }}
                   onClick={() => onOpenBadge(currentMember)}
-                  className="holo-id-card w-full text-left rounded-[28px] p-5 sm:p-6 text-white border border-white/22 shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B6CA8]"
+                  className="holo-id-card w-full h-full text-left rounded-[28px] p-5 sm:p-6 text-white border border-white/22 shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B6CA8] flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <div className="text-[11px] text-[#8ef0d6] font-medium truncate">
@@ -633,7 +549,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   </div>
                 </motion.button>
               ) : (
-                <div className="glass-panel rounded-[28px] p-6 space-y-2">
+                <div className="glass-panel h-full rounded-[28px] p-6 flex flex-col justify-center space-y-2">
                   <p className="text-xs font-bold text-[#8ef0d6] evening-blue">
                     {isStaffPreview ? 'የአባላት ገጽ ቅድመ-ዕይታ' : 'የጽህፈት ቤት የአባልነት መለያ'}
                   </p>
@@ -646,889 +562,1004 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               )}
             </div>
 
-            {/* Spiritual Journey & 1-Tap Pastoral Visit Request */}
-            {currentMember && (
-              <section
-                className={`glass-panel rounded-[28px] p-5 sm:p-6 space-y-4 ${
-                  mobileTab === 'word' ? 'block' : 'hidden md:block'
-                }`}
+            <div className="lg:col-span-7 flex flex-col justify-between gap-4">
+              {/* Quick 3-Column Summary Strip */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: EASE_OUT }}
+                className="glass-panel rounded-[28px] overflow-hidden grid grid-cols-3 divide-x divide-white/12 evening-divider"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
-                    <Award className="w-4 h-4 text-[#8ef0d6]" />
-                    መንፈሳዊ ጉዞ
-                  </h3>
-                  <span className="text-xs font-semibold text-brand-rose evening-rose">
-                    {currentMember.baptized ? 'የተጠመቁ ✓' : SPIRITUAL_STAGES[spiritualStageIndex]}
-                  </span>
-                </div>
-
-                {/* 4-Stage Visual Milestone Stepper */}
-                <div className="grid grid-cols-4 gap-1.5">
-                  {SPIRITUAL_STAGES.map((stage, idx) => {
-                    const completed = idx <= spiritualStageIndex;
-                    return (
-                      <div key={stage} className="space-y-1.5">
-                        <div
-                          className={`h-1.5 rounded-full transition-colors ${
-                            completed ? 'bg-[#7ee8d0]' : 'bg-white/14'
-                          }`}
-                        />
-                        <p
-                          className={`text-[10px] font-semibold truncate ${
-                            completed
-                              ? 'text-[#8ef0d6] evening-blue'
-                              : 'text-white/62'
-                          }`}
-                        >
-                          {stage}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="glass-subtile rounded-2xl p-3.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-white/62 evening-muted flex items-center gap-1.5">
-                      <Home className="w-3.5 h-3.5 text-[#8ef0d6]" />
-                      ቀጠና / ቤተሰብ
-                    </span>
-                    <span className="font-semibold text-white evening-heading truncate">
-                      {currentMember.zone?.split('—')[0]?.trim() || currentMember.address}
-                    </span>
-                  </div>
-                </div>
-
                 <button
                   type="button"
-                  onClick={() => setVisitOpen((v) => !v)}
-                  className="w-full min-h-[44px] py-2.5 px-3 rounded-xl border border-[#fda4cf]/30 bg-rose-500/15 hover:bg-rose-500/25 text-brand-rose evening-rose text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                  onClick={() => handleSelectTab('ministries')}
+                  className="p-4 sm:p-5 text-left hover:bg-white/5 transition-colors"
                 >
-                  <HeartHandshake className="w-4 h-4" />
-                  {visitOpen ? 'ቅጹን ዝጋ' : 'የእረኝነት ጉብኝት / ምክር ጠይቅ'}
-                </button>
-
-                {visitOpen && (
-                  <form onSubmit={handleVisitRequestSubmit} className="space-y-2.5 pt-1">
-                    <select
-                      value={visitReason}
-                      onChange={(e) => setVisitReason(e.target.value)}
-                      className="ecms-input w-full min-h-[46px] px-3 py-2 rounded-xl text-base sm:text-xs"
-                    >
-                      <option value="የቤት የጸሎት ጉብኝት">የቤት የጸሎት ጉብኝት</option>
-                      <option value="መንፈሳዊ ምክር እና ውይይት">መንፈሳዊ ምክር እና ውይይት</option>
-                      <option value="የሕመምተኛ ጸሎት እና ጠየቃ">የሕመምተኛ ጸሎት እና ጠየቃ</option>
-                      <option value="የቤተሰብ ወይም የጋብቻ ጉዳይ">የቤተሰብ ወይም የጋብቻ ጉዳይ</option>
-                    </select>
-                    <textarea
-                      rows={2}
-                      value={visitNote}
-                      onChange={(e) => setVisitNote(e.target.value)}
-                      placeholder="አጭር ማብራሪያ ወይም ምቹ ቀን..."
-                      className="ecms-input w-full px-3 py-2.5 rounded-xl text-base sm:text-xs resize-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={sendingVisit}
-                      className="w-full min-h-[44px] py-2 rounded-xl spatial-btn-rose text-white text-xs font-semibold transition-colors"
-                    >
-                      {sendingVisit ? 'በመላክ ላይ...' : 'በሚስጥር ለመጋቢው ላክ'}
-                    </button>
-                  </form>
-                )}
-              </section>
-            )}
-
-            {/* 10 Segmented Fellowship & Education Ministries Join Workflow */}
-            <section
-              className={`glass-panel rounded-[28px] p-5 sm:p-6 space-y-4 ${
-                mobileTab === 'ministries' ? 'block' : 'hidden md:block'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
-                  {ministryTab === 'fellowship' ? (
-                    <Users className="w-4 h-4 text-[#8ef0d6]" />
-                  ) : (
-                    <GraduationCap className="w-4 h-4 text-brand-rose" />
-                  )}
-                  ህብረቶች እና ትምህርቶች
-                </h3>
-                <span className="text-xs font-mono-num text-white/62 evening-muted">
-                  {approvedDepts.length}/{departments.length}
-                </span>
-              </div>
-
-              <p className="text-xs text-white/72 evening-muted leading-relaxed">
-                መቀላቀል የሚፈልጉትን ህብረት ወይም የትምህርት ክፍል ይምረጡ። የዘርፉ መሪ ሲያጸድቀው የግል መልዕክቶቹ ይከፈቱልዎታል።
-              </p>
-
-              {/* Segmented Filter Tabs */}
-              <div className="flex items-center gap-1 p-1 rounded-full bg-white/[0.08] border border-white/15">
-                <button
-                  type="button"
-                  onClick={() => setMinistryTab('fellowship')}
-                  className={`flex-1 min-h-[42px] py-1.5 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
-                    ministryTab === 'fellowship'
-                      ? 'bg-white text-[#0c2b27] shadow-sm'
-                      : 'text-white/75 hover:text-white'
-                  }`}
-                >
-                  የህብረት ({fellowships.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMinistryTab('education')}
-                  className={`flex-1 min-h-[42px] py-1.5 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
-                    ministryTab === 'education'
-                      ? 'bg-white text-[#0c2b27] shadow-sm'
-                      : 'text-white/75 hover:text-white'
-                  }`}
-                >
-                  የትምህርት ({educationDepts.length})
-                </button>
-              </div>
-
-              <div className="divide-y divide-white/12 evening-divider">
-                {visibleBrowseDepts.map((dept) => {
-                  const status = currentMember?.deptStatus?.[dept.id] || 'none';
-                  return (
-                    <div
-                      key={dept.id}
-                      className="py-3.5 flex items-center justify-between gap-3 first:pt-1 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-white evening-heading truncate">
-                          {dept.name}
-                        </p>
-                        <p className="text-[11px] text-white/62 evening-muted truncate mt-0.5">
-                          {dept.leader}
-                          {dept.schedule ? ` · ${dept.schedule}` : ''}
-                        </p>
-                      </div>
-
-                      {!currentMember ? (
-                        <span className="text-[11px] text-white/62 whitespace-nowrap">
-                          ለአባላት ብቻ
-                        </span>
-                      ) : status === 'approved' ? (
-                        <span className="text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1 whitespace-nowrap">
-                          <Check className="w-3.5 h-3.5" />
-                          ጸድቋል
-                        </span>
-                      ) : status === 'pending' ? (
-                        <span className="text-xs font-semibold text-[#fde68a] whitespace-nowrap">
-                          በመጠባበቅ ላይ
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onRequestJoinDept(dept.id)}
-                          className="min-h-[40px] px-3.5 py-1.5 rounded-xl spatial-mint-btn text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                        >
-                          ለመቀላቀል ጠይቅ
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Tithe & Offering Receipt Submission + Summary */}
-            <section
-              className={`glass-panel rounded-[28px] p-5 sm:p-6 space-y-4 ${
-                mobileTab === 'giving' ? 'block' : 'hidden md:block'
-              }`}
-            >
-              <div>
-                <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
-                  <HeartHandshake className="w-4 h-4 text-brand-rose" />
-                  አስራት እና መባ መላኪያ
-                </h3>
-                <p className="text-xs text-white/72 evening-muted mt-1 leading-relaxed">
-                  በባንክ ወይም በቴሌብር ከላኩ በኋላ ልዩ የትራንዛክሽን ቁጥሩን (FT / Ref) ያስገቡ።
-                </p>
-              </div>
-
-              {myReceipts.length > 0 && (
-                <div className="glass-subtile rounded-2xl p-3.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-white/72 evening-muted">
-                    ጠቅላላ የተረጋገጠ ስጦታዎ
-                  </span>
-                  <strong className="font-mono-num text-sm text-[#8ef0d6]">
-                    {verifiedGivingTotal.toLocaleString()} ብር
-                  </strong>
-                </div>
-              )}
-
-              <div className="space-y-2 text-xs">
-                <div className="glass-subtile flex items-center justify-between gap-2 p-3.5 rounded-2xl">
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-white/62 evening-muted">ንግድ ባንክ (CBE)</p>
-                    <p className="font-mono-num font-bold text-white evening-heading mt-0.5">
-                      1000245678912
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => copyAccount('1000245678912', 'የንግድ ባንክ ቁጥር ተቀድቷል!')}
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-white/80"
-                    aria-label="የባንክ ቁጥር ቅዳ"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="glass-subtile flex items-center justify-between gap-2 p-3.5 rounded-2xl">
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-white/62 evening-muted">ቴሌብር (Telebirr)</p>
-                    <p className="font-mono-num font-bold text-white evening-heading mt-0.5">
-                      0911-002233
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => copyAccount('0911002233', 'የቴሌብር ቁጥር ተቀድቷል!')}
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-white/80"
-                    aria-label="የቴሌብር ቁጥር ቅዳ"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {currentMember && (
-                <form onSubmit={handleTitheSubmit} className="space-y-3 pt-1">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <select
-                      value={titheType}
-                      onChange={(e) => setTitheType(e.target.value as TitheReceipt['type'])}
-                      className="ecms-input min-h-[46px] px-3 py-2.5 rounded-xl text-base sm:text-xs"
-                    >
-                      <option value="አስራት (Tithe)">አስራት በኩራት</option>
-                      <option value="መባ (Offering)">መባ (Offering)</option>
-                      <option value="የህንፃ ግንባታ">የህንፃ ግንባታ</option>
-                    </select>
-                    <input
-                      type="number"
-                      min={10}
-                      required
-                      value={titheAmount}
-                      onChange={(e) => setTitheAmount(e.target.value)}
-                      placeholder="መጠን (ብር)"
-                      className="ecms-input min-h-[46px] px-3 py-2.5 rounded-xl text-base sm:text-xs font-mono-num"
-                    />
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    value={titheRef}
-                    onChange={(e) => setTitheRef(e.target.value.toUpperCase())}
-                    placeholder="የትራንዛክሽን ቁጥር (ምሳሌ: FT241098XY)"
-                    className="ecms-input w-full min-h-[46px] px-3 py-2.5 rounded-xl text-base sm:text-xs font-mono-num uppercase"
-                  />
-                  <button
-                    type="submit"
-                    disabled={submittingTithe}
-                    className="w-full min-h-[48px] py-2.5 rounded-xl spatial-btn-rose disabled:opacity-60 text-white text-xs font-semibold transition-colors"
-                  >
-                    {submittingTithe ? 'በመላክ ላይ...' : 'ደረሰኝ ላክ'}
-                  </button>
-                </form>
-              )}
-
-              {myReceipts.length > 0 && (
-                <div className="pt-3 border-t border-white/12 evening-divider space-y-2">
-                  <p className="text-xs font-semibold text-white/72 evening-muted">
-                    የቅርብ ጊዜ የአስራት እና መባ ታሪክ ({myReceipts.length})
+                  <p className="text-[11px] font-medium text-white/62 evening-muted truncate">
+                    የጸደቁ ዘርፎች
                   </p>
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                    {myReceipts.slice(0, 6).map((r) => (
-                      <div
-                        key={r.id}
-                        className="flex items-center justify-between text-xs py-2 border-b border-white/10 last:border-0"
+                  <p className="text-xl sm:text-2xl font-bold text-[#8ef0d6] evening-blue mt-1 tabular-nums">
+                    <AnimatedCounter value={approvedDepts.length} duration={700} />
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('word')}
+                  className="p-4 sm:p-5 text-left hover:bg-white/5 transition-colors"
+                >
+                  <p className="text-[11px] font-medium text-white/62 evening-muted truncate">
+                    የንባብ ቀናት
+                  </p>
+                  <p className="text-xl sm:text-2xl font-bold text-[#fde68a] mt-1 inline-flex items-center gap-1.5 tabular-nums">
+                    <Flame className="w-4 h-4 text-[#fde68a] shrink-0" />
+                    <AnimatedCounter value={readingStreak} duration={750} />
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('messages')}
+                  className="p-4 sm:p-5 text-left hover:bg-white/5 transition-colors"
+                >
+                  <p className="text-[11px] font-medium text-white/62 evening-muted truncate">
+                    የግል መልዕክቶች
+                  </p>
+                  <p className="text-xl sm:text-2xl font-bold text-[#8ef0d6] mt-1 tabular-nums">
+                    <AnimatedCounter value={directMessages.length} duration={750} />
+                  </p>
+                </button>
+              </motion.div>
+
+              {/* Quick Scene & Worship Lighting Shortcuts */}
+              <div className="glass-panel rounded-[28px] p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-white inline-flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#7ee8d0]" />
+                    የመቅደስ ድባብ መቆጣጠሪያ
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {(
+                      [
+                        ['morning', 'ጠዋት'],
+                        ['evening', 'ምሽት'],
+                        ['crisp', 'ብርሃን'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          onChangeAmbiance(id);
+                          onChangeBrightness(id === 'evening' ? 30 : id === 'crisp' ? 100 : 88);
+                          if (!lightsOn) onToggleLights();
+                          onNotify(`${label} ድባብ ተመርጧል`);
+                        }}
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${
+                          ambiance === id
+                            ? 'bg-white text-[#0c2b27] shadow-sm'
+                            : 'bg-white/10 text-white/80 hover:bg-white/20'
+                        }`}
                       >
-                        <div className="min-w-0">
-                          <p className="font-mono-num font-semibold text-white evening-heading">
-                            {r.ref} · {Number(r.amount).toLocaleString()} ብር
-                          </p>
-                          <p className="text-[11px] text-white/62 evening-muted">{r.type}</p>
-                        </div>
-                        <span
-                          className={`text-xs font-semibold whitespace-nowrap ${
-                            r.status === 'verified'
-                              ? 'text-[#8ef0d6]'
-                              : r.status === 'flagged'
-                              ? 'text-[#fda4cf]'
-                              : 'text-[#fde68a]'
-                          }`}
-                        >
-                          {r.status === 'verified'
-                            ? 'ተረጋግጧል'
-                            : r.status === 'flagged'
-                            ? 'ተመልሷል'
-                            : 'በማጣራት ላይ'}
-                        </span>
-                      </div>
+                        {label}
+                      </button>
                     ))}
                   </div>
                 </div>
-              )}
-            </section>
+                <WorshipMusicPlayer
+                  songs={worshipSongs}
+                  playing={musicPlaying}
+                  onTogglePlay={onToggleMusic}
+                  onNotify={onNotify}
+                />
+              </div>
+            </div>
           </div>
 
-          {/* RIGHT MAIN SANCTUARY (8 COLS): STATS STRIP, DAILY WORD + READING STREAK, EVENTS RSVP, INBOX & WALL */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* Unified Architectural 3-Column Summary Strip */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: EASE_OUT }}
-              className={`glass-panel rounded-[28px] overflow-hidden grid-cols-3 divide-x divide-white/12 evening-divider ${
-                mobileTab === 'word' ? 'grid' : 'hidden md:grid'
-              }`}
-            >
-              <div className="p-4 sm:p-5">
-                <p className="text-[11px] font-medium text-white/62 evening-muted truncate">
-                  የጸደቁ ዘርፎች
-                </p>
-                <p className="text-xl sm:text-2xl font-bold text-[#8ef0d6] evening-blue mt-1 tabular-nums">
-                  <AnimatedCounter value={approvedDepts.length} duration={700} />
-                </p>
+          {/* Collapsible Sanctuary Live View & Dimmer Controls */}
+          <section className="glass rounded-[32px] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#7ee8d0] shadow-[0_0_12px_#7ee8d0]" />
+                <span className="text-xs sm:text-sm font-bold text-white">
+                  ቀጥታ እይታ እና ብርሃን
+                </span>
               </div>
-              <div className="p-4 sm:p-5">
-                <p className="text-[11px] font-medium text-white/62 evening-muted truncate">
-                  የንባብ ተከታታይ ቀናት
-                </p>
-                <p className="text-xl sm:text-2xl font-bold text-[#fde68a] mt-1 inline-flex items-center gap-1.5 tabular-nums">
-                  <Flame className="w-4 h-4 text-[#fde68a] shrink-0" />
-                  <AnimatedCounter value={readingStreak} duration={750} />
-                </p>
-              </div>
-              <div className="p-4 sm:p-5">
-                <p className="text-[11px] font-medium text-white/62 evening-muted truncate">
-                  የግል መልዕክቶች
-                </p>
-                <p className="text-xl sm:text-2xl font-bold text-[#8ef0d6] mt-1 tabular-nums">
-                  <AnimatedCounter value={directMessages.length} duration={750} />
-                </p>
-              </div>
-            </motion.div>
-
-            {/* Senior Pastor's Daily Word, Bible Reading Streak & Daily Prayer */}
-            <motion.article
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.05, ease: EASE_OUT }}
-              className={`glass-panel rounded-[28px] overflow-hidden ${
-                mobileTab === 'word' ? 'block' : 'hidden md:block'
-              }`}
-            >
-              <div className="px-6 sm:px-7 py-4 border-b border-white/12 evening-divider flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#8ef0d6] evening-blue">
-                  <BookOpen className="w-4 h-4" />
-                  <span>የዕለቱ ቃል እና መርሐ-ግብር</span>
+              <div className="flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-1 p-1 rounded-full bg-white/10 border border-white/15">
+                  {(
+                    [
+                      ['sanctuary', 'ዋና መቅደስ'],
+                      ['fellowship', 'ህብረት'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setCameraFeed(id)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                        cameraFeed === id
+                          ? 'bg-white text-[#0c2b27]'
+                          : 'text-white/80 hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
                 <button
                   type="button"
-                  onClick={handleShareDevotional}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-white/16 bg-white/10 hover:bg-white/18 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  onClick={() => setSpatialPanelOpen((v) => !v)}
+                  className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-white transition-colors"
                 >
-                  <Share2 className="w-3.5 h-3.5" />
-                  አጋራ
+                  {spatialPanelOpen ? 'አጥፋ' : 'ክፈት'}
                 </button>
               </div>
+            </div>
 
-              <div className="p-6 sm:p-7 space-y-5">
-                <div className="space-y-1.5">
-                  <h2 className="text-xl sm:text-2xl font-bold text-white evening-heading leading-snug">
-                    {pastorPost.title}
-                  </h2>
-                  <p className="text-xs sm:text-sm font-bold text-brand-rose evening-rose">
-                    {pastorPost.verse}
+            {spatialPanelOpen && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                <div className="lg:col-span-5 flex flex-col justify-between gap-3">
+                  <SanctuaryCameraTile
+                    title={
+                      cameraFeed === 'sanctuary'
+                        ? 'የቦሌ ዋና መቅደስ (Live Sanctuary)'
+                        : 'የቅዱሳን ህብረት እና አምልኮ'
+                    }
+                    subtitle={
+                      cameraFeed === 'sanctuary'
+                        ? 'የማለዳ ብርሃን · ቀጥታ የመቅደስ እይታ'
+                        : 'የአምልኮ ቡድን · ሳምንታዊ መርሐ-ግብር'
+                    }
+                    feedMode={cameraFeed}
+                    videoUrl={worshipVideoUrl}
+                    compact
+                    onNotify={onNotify}
+                  />
+                  <MorningScenePill
+                    title="ብራይትነስ መቆጣጠሪያ"
+                    subtitle={`ብርሃን፡ ${brightness}% · ጠቅ አድርገው ይቀይሩ`}
+                    onActivate={() => {
+                      const nextBrightness =
+                        brightness >= 95 ? 75 : brightness >= 70 ? 45 : brightness >= 40 ? 85 : 100;
+                      if (!lightsOn) onToggleLights();
+                      onChangeBrightness(nextBrightness);
+                      onNotify(`ብራይትነስ መቆጣጠሪያ · ${nextBrightness}%`);
+                    }}
+                  />
+                </div>
+
+                <div className="lg:col-span-7 flex flex-col gap-3.5 justify-between">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <SanctuaryLightsCard
+                      lightsOn={lightsOn}
+                      brightness={brightness}
+                      onToggle={onToggleLights}
+                    />
+                    <ReadingPlanToggleCard
+                      title={pastorPost.bibleReading || 'መዝሙረ ዳዊት 91'}
+                      streak={readingStreak}
+                      onComplete={() => {
+                        if (!bibleReadToday) {
+                          handleToggleBibleRead();
+                        }
+                      }}
+                    />
+                  </div>
+                  <BrightnessSliderPill
+                    brightness={brightness}
+                    lightsOn={lightsOn}
+                    onChange={onChangeBrightness}
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 2: WORD (የዕለቱ ቃል — Devotional, Bible Reading, Daily Prayer & Events RSVP) */}
+      {activeTab === 'word' && (
+        <div className="relative z-10 space-y-5">
+          <motion.article
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: EASE_OUT }}
+            className="glass-panel rounded-[28px] overflow-hidden"
+          >
+            <div className="px-5 sm:px-7 py-4 border-b border-white/12 evening-divider flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#8ef0d6] evening-blue">
+                <BookOpen className="w-4 h-4" />
+                <span>የዕለቱ ቃል እና መርሐ-ግብር</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleShareDevotional}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-white/16 bg-white/10 hover:bg-white/18 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                አጋራ
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-7 space-y-5">
+              <div className="space-y-1.5">
+                <h2 className="text-xl sm:text-2xl font-bold text-white evening-heading leading-snug">
+                  {pastorPost.title}
+                </h2>
+                <p className="text-xs sm:text-sm font-bold text-brand-rose evening-rose">
+                  {pastorPost.verse}
+                </p>
+              </div>
+
+              <p className="text-sm sm:text-[15px] text-white/85 evening-muted leading-relaxed whitespace-pre-line">
+                {pastorPost.body}
+              </p>
+
+              {/* DAILY BIBLE READING + STREAK & DAILY PRAYER */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-[#8ef0d6] evening-blue inline-flex items-center gap-1.5">
+                        <BookMarked className="w-3.5 h-3.5" />
+                        የዕለቱ የመጽሐፍ ቅዱስ ንባብ
+                      </p>
+                      {readingStreak > 0 && (
+                        <span className="text-[11px] font-mono-num font-bold text-[#fde68a] inline-flex items-center gap-1">
+                          <Sparkles className="w-3 h-3" />
+                          {readingStreak} ቀን
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed">
+                      {pastorPost.bibleReading || 'መዝሙረ ዳዊት 91፡1-16'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleBibleRead}
+                    className={`w-full min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                      bibleReadToday
+                        ? 'bg-[#3cc4b4]/30 border border-[#7ee8d0]/45 text-[#e3fbb0]'
+                        : 'spatial-mint-btn text-white'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    {bibleReadToday ? 'ዛሬ አንብቤያለሁ ✓' : 'ዛሬ አንብቤያለሁ'}
+                  </button>
+                </div>
+
+                <div className="glass-panel-rose rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-brand-rose evening-rose inline-flex items-center gap-1.5">
+                        <Heart className="w-3.5 h-3.5" />
+                        የዕለቱ የጸሎት ርዕስ
+                      </p>
+                      <span className="text-xs font-mono-num font-bold text-brand-rose evening-rose">
+                        <AnimatedCounter
+                          value={Number(pastorPost.dailyPrayerCount || 0)}
+                          duration={700}
+                        />{' '}
+                        ጸልየዋል
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed">
+                      {pastorPost.prayer}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={prayedToday || prayingDaily}
+                    onClick={handleDailyPrayClick}
+                    className={`w-full min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                      prayedToday
+                        ? 'bg-[#3cc4b4]/30 border border-[#7ee8d0]/45 text-[#e3fbb0]'
+                        : 'spatial-btn-rose text-white'
+                    }`}
+                  >
+                    <Heart className="w-4 h-4" />
+                    {prayedToday
+                      ? 'ዛሬ አብሬ ጸልያለሁ — አሜን ✓'
+                      : prayingDaily
+                      ? 'በመመዝገብ ላይ...'
+                      : 'አብሬ ጸልያለሁ'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Programs & General Announcement */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1 text-xs">
+                <div className="glass-subtile rounded-2xl p-4 space-y-1">
+                  <p className="font-bold text-white evening-heading flex items-center gap-1.5">
+                    <CalendarDays className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                    ሳምንታዊ መርሐ-ግብር
+                  </p>
+                  <p className="text-white/72 evening-muted leading-relaxed">
+                    {pastorPost.weeklyProgram}
                   </p>
                 </div>
 
-                <p className="text-sm sm:text-[15px] text-white/85 evening-muted leading-relaxed whitespace-pre-line">
-                  {pastorPost.body}
-                </p>
+                <div className="glass-subtile rounded-2xl p-4 space-y-1">
+                  <p className="font-bold text-white evening-heading flex items-center gap-1.5">
+                    <Megaphone className="w-3.5 h-3.5 text-brand-rose" />
+                    ልዩ ፕሮግራም እና ማስታወቂያ
+                  </p>
+                  <p className="text-white/72 evening-muted leading-relaxed">
+                    {pastorPost.specialProgram}
+                    {pastorPost.announcement ? ` · ${pastorPost.announcement}` : ''}
+                  </p>
+                </div>
+              </div>
 
-                {/* DAILY BIBLE READING + STREAK & DAILY PRAYER */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+              {/* Church Social Media Links */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/12 evening-divider text-xs">
+                <span className="font-medium text-white/62 evening-muted">
+                  ይፋዊ የቤተክርስቲያን ሚዲያዎች
+                </span>
+                <div className="flex flex-wrap items-center gap-3.5">
+                  {CHURCH_SOCIAL_CHANNELS.map((ch) => (
+                    <a
+                      key={ch.name}
+                      href={ch.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#8ef0d6] evening-blue hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                    >
+                      {ch.name}
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </motion.article>
+
+          {/* UPCOMING EVENTS & LIVE MEMBER RSVP */}
+          <section className="glass-panel rounded-[28px] p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/12 evening-divider">
+              <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
+                <CalendarCheck className="w-4 h-4 text-[#8ef0d6]" />
+                ቀጣይ ጉባኤዎች እና መርሐ-ግብራት
+              </h3>
+              <span className="text-xs font-mono-num text-white/62 evening-muted">
+                {events.length} መርሐ-ግብራት
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {events.slice(0, 4).map((evt) => {
+                const joined = Boolean(rsvpedIds[evt.id]);
+                return (
+                  <div
+                    key={evt.id}
+                    className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                  >
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold text-[#8ef0d6] evening-blue inline-flex items-center gap-1.5">
-                          <BookMarked className="w-3.5 h-3.5" />
-                          የዕለቱ የመጽሐፍ ቅዱስ ንባብ
-                        </p>
-                        {readingStreak > 0 && (
-                          <span className="text-[11px] font-mono-num font-bold text-[#fde68a] inline-flex items-center gap-1">
-                            <Sparkles className="w-3 h-3" />
-                            {readingStreak} ቀን
-                          </span>
-                        )}
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#8ef0d6] evening-blue">
+                          {evt.category}
+                        </span>
+                        <span className="font-mono-num font-semibold text-brand-rose evening-rose">
+                          {evt.rsvpCount} ተሳታፊ
+                        </span>
                       </div>
-                      <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed">
-                        {pastorPost.bibleReading || 'መዝሙረ ዳዊት 91፡1-16'}
+                      <p className="text-sm font-bold text-white evening-heading leading-snug">
+                        {evt.title}
+                      </p>
+                      <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        {evt.dateLabel}
+                      </p>
+                      <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        {evt.location}
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={handleToggleBibleRead}
-                      className={`w-full min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                        bibleReadToday
+                      disabled={joined}
+                      onClick={() => handleEventRsvp(evt)}
+                      className={`w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                        joined
                           ? 'bg-[#3cc4b4]/30 border border-[#7ee8d0]/45 text-[#e3fbb0]'
                           : 'spatial-mint-btn text-white'
                       }`}
                     >
-                      <CheckCircle2 className="w-4 h-4" />
-                      {bibleReadToday ? 'ዛሬ አንብቤያለሁ ✓' : 'ዛሬ አንብቤያለሁ'}
+                      <CalendarCheck className="w-4 h-4" />
+                      {joined ? 'እገኛለሁ ብለዋል ✓' : 'እገኛለሁ ብዬ ልመዝገብ'}
                     </button>
                   </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
 
-                  <div className="glass-panel-rose rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold text-brand-rose evening-rose inline-flex items-center gap-1.5">
-                          <Heart className="w-3.5 h-3.5" />
-                          የዕለቱ የጸሎት ርዕስ
-                        </p>
-                        <span className="text-xs font-mono-num font-bold text-brand-rose evening-rose">
-                          <AnimatedCounter
-                            value={Number(pastorPost.dailyPrayerCount || 24)}
-                            duration={700}
-                          />{' '}
-                          ጸልየዋል
-                        </span>
-                      </div>
-                      <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed">
-                        {pastorPost.prayer}
+      {/* TAB 3: MINISTRIES (ህብረቶች — 10 Segmented Ministries + Approved Private Feed) */}
+      {activeTab === 'ministries' && (
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <section className="lg:col-span-5 glass-panel rounded-[28px] p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
+                {ministryTab === 'fellowship' ? (
+                  <Users className="w-4 h-4 text-[#8ef0d6]" />
+                ) : (
+                  <GraduationCap className="w-4 h-4 text-brand-rose" />
+                )}
+                ህብረቶች እና ትምህርቶች
+              </h3>
+              <span className="text-xs font-mono-num text-white/62 evening-muted">
+                {approvedDepts.length}/{departments.length}
+              </span>
+            </div>
+
+            <p className="text-xs text-white/72 evening-muted leading-relaxed">
+              መቀላቀል የሚፈልጉትን ህብረት ወይም የትምህርት ክፍል ይምረጡ። የዘርፉ መሪ ሲያጸድቀው የግል መልዕክቶቹ ይከፈቱልዎታል።
+            </p>
+
+            {/* Segmented Filter Tabs */}
+            <div className="flex items-center gap-1 p-1 rounded-full bg-white/[0.08] border border-white/15">
+              <button
+                type="button"
+                onClick={() => setMinistryTab('fellowship')}
+                className={`flex-1 min-h-[42px] py-1.5 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                  ministryTab === 'fellowship'
+                    ? 'bg-white text-[#0c2b27] shadow-sm'
+                    : 'text-white/75 hover:text-white'
+                }`}
+              >
+                የህብረት ({fellowships.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setMinistryTab('education')}
+                className={`flex-1 min-h-[42px] py-1.5 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                  ministryTab === 'education'
+                    ? 'bg-white text-[#0c2b27] shadow-sm'
+                    : 'text-white/75 hover:text-white'
+                }`}
+              >
+                የትምህርት ({educationDepts.length})
+              </button>
+            </div>
+
+            <div className="divide-y divide-white/12 evening-divider">
+              {visibleBrowseDepts.map((dept) => {
+                const status = currentMember?.deptStatus?.[dept.id] || 'none';
+                return (
+                  <div
+                    key={dept.id}
+                    className="py-3.5 flex items-center justify-between gap-3 first:pt-1 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-white evening-heading truncate">
+                        {dept.name}
+                      </p>
+                      <p className="text-[11px] text-white/62 evening-muted truncate mt-0.5">
+                        {dept.leader}
+                        {dept.schedule ? ` · ${dept.schedule}` : ''}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={prayedToday || prayingDaily}
-                      onClick={handleDailyPrayClick}
-                      className={`w-full min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                        prayedToday
-                          ? 'bg-[#3cc4b4]/30 border border-[#7ee8d0]/45 text-[#e3fbb0]'
-                          : 'spatial-btn-rose text-white'
-                      }`}
-                    >
-                      <Heart className="w-4 h-4" />
-                      {prayedToday
-                        ? 'ዛሬ አብሬ ጸልያለሁ — አሜን ✓'
-                        : prayingDaily
-                        ? 'በመመዝገብ ላይ...'
-                        : 'አብሬ ጸልያለሁ'}
-                    </button>
-                  </div>
-                </div>
 
-                {/* Programs & General Announcement */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1 text-xs">
-                  <div className="glass-subtile rounded-2xl p-4 space-y-1">
-                    <p className="font-bold text-white evening-heading flex items-center gap-1.5">
-                      <CalendarDays className="w-3.5 h-3.5 text-[#8ef0d6]" />
-                      ሳምንታዊ መርሐ-ግብር
-                    </p>
-                    <p className="text-white/72 evening-muted leading-relaxed">
-                      {pastorPost.weeklyProgram}
-                    </p>
-                  </div>
-
-                  <div className="glass-subtile rounded-2xl p-4 space-y-1">
-                    <p className="font-bold text-white evening-heading flex items-center gap-1.5">
-                      <Megaphone className="w-3.5 h-3.5 text-brand-rose" />
-                      ልዩ ፕሮግራም እና ማስታወቂያ
-                    </p>
-                    <p className="text-white/72 evening-muted leading-relaxed">
-                      {pastorPost.specialProgram}
-                      {pastorPost.announcement ? ` · ${pastorPost.announcement}` : ''}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Church Social Media Links */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/12 evening-divider text-xs">
-                  <span className="font-medium text-white/62 evening-muted">
-                    ይፋዊ የቤተክርስቲያን ሚዲያዎች
-                  </span>
-                  <div className="flex flex-wrap items-center gap-3.5">
-                    {CHURCH_SOCIAL_CHANNELS.map((ch) => (
-                      <a
-                        key={ch.name}
-                        href={ch.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-[#8ef0d6] evening-blue hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                    {!currentMember ? (
+                      <span className="text-[11px] text-white/62 whitespace-nowrap">
+                        ለአባላት ብቻ
+                      </span>
+                    ) : status === 'approved' ? (
+                      <span className="text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1 whitespace-nowrap">
+                        <Check className="w-3.5 h-3.5" />
+                        ጸድቋል
+                      </span>
+                    ) : status === 'pending' ? (
+                      <span className="text-xs font-semibold text-[#fde68a] whitespace-nowrap">
+                        በመጠባበቅ ላይ
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onRequestJoinDept(dept.id)}
+                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl spatial-mint-btn text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
-                        {ch.name}
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    ))}
+                        ለመቀላቀል ጠይቅ
+                      </button>
+                    )}
                   </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: EASE_OUT }}
+            className="lg:col-span-7 glass-panel rounded-[28px] p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/12 evening-divider">
+              <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-[#8ef0d6]" />
+                የህብረቶችዎ ልዩ መልዕክቶች
+              </h3>
+              <span className="text-xs font-mono-num text-white/62 evening-muted">
+                {approvedFeed.length} መልዕክቶች
+              </span>
+            </div>
+
+            {approvedDepts.length === 0 ? (
+              <div className="glass-subtile rounded-2xl p-5 text-center space-y-1.5">
+                <p className="text-xs font-semibold text-white/95 evening-heading">
+                  ገና የጸደቀልዎ የህብረት ወይም የትምህርት ዘርፍ የለም
+                </p>
+                <p className="text-xs text-white/72 evening-muted leading-relaxed">
+                  ከሚፈልጉት ህብረት ወይም ትምህርት “ለመቀላቀል ጠይቅ” ሲጫኑና የዘርፉ መሪ ሲያጸድቀው የግል ፕሮግራሞች እና ማስታወቂያዎች እዚህ ይከፈቱልዎታል።
+                </p>
+              </div>
+            ) : approvedFeed.length === 0 ? (
+              <p className="text-xs text-white/72 evening-muted py-4 text-center">
+                በተቀላቀሉባቸው ዘርፎች ውስጥ እስካሁን አዲስ መልዕክት አልተላከም።
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {approvedFeed.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className="glass-subtile rounded-2xl p-4 space-y-1.5 hover:border-[#7ee8d0]/45 transition-colors"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/62 evening-muted">
+                      <span className="font-semibold text-[#8ef0d6] evening-blue">
+                        {msg.deptName} · {msg.authorName}
+                      </span>
+                      <span>{formatTimestamp(msg.createdAt)}</span>
+                    </div>
+                    <p className="text-sm font-bold text-white evening-heading">
+                      {msg.title}
+                    </p>
+                    {msg.eventTime && (
+                      <p className="text-xs font-semibold text-brand-rose evening-rose">
+                        ሰዓት / ቀን፡ {msg.eventTime}
+                      </p>
+                    )}
+                    <p className="text-xs sm:text-sm text-white/80 evening-muted leading-relaxed whitespace-pre-line">
+                      {msg.body}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </motion.section>
+        </div>
+      )}
+
+      {/* TAB 4: GIVING (አስራት/መባ — Bank Accounts, Receipt Submission & History) */}
+      {activeTab === 'giving' && (
+        <div className="relative z-10 max-w-2xl mx-auto">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: EASE_OUT }}
+            className="glass-panel rounded-[28px] p-5 sm:p-6 space-y-4"
+          >
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-white evening-heading flex items-center gap-2">
+                <HeartHandshake className="w-4 h-4 text-brand-rose" />
+                አስራት እና መባ መላኪያ
+              </h3>
+              <p className="text-xs text-white/72 evening-muted mt-1 leading-relaxed">
+                በባንክ ወይም በቴሌብር ከላኩ በኋላ ልዩ የትራንዛክሽን ቁጥሩን (FT / Ref) ያስገቡ።
+              </p>
+            </div>
+
+            {myReceipts.length > 0 && (
+              <div className="glass-subtile rounded-2xl p-3.5 flex items-center justify-between text-xs">
+                <span className="font-medium text-white/72 evening-muted">
+                  ጠቅላላ የተረጋገጠ ስጦታዎ
+                </span>
+                <strong className="font-mono-num text-sm text-[#8ef0d6]">
+                  {verifiedGivingTotal.toLocaleString()} ብር
+                </strong>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="glass-subtile flex items-center justify-between gap-2 p-3.5 rounded-2xl">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-white/62 evening-muted">ንግድ ባንክ (CBE)</p>
+                  <p className="font-mono-num font-bold text-white evening-heading mt-0.5">
+                    1000245678912
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyAccount('1000245678912', 'የንግድ ባንክ ቁጥር ተቀድቷል!')}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-white/80"
+                  aria-label="የባንክ ቁጥር ቅዳ"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="glass-subtile flex items-center justify-between gap-2 p-3.5 rounded-2xl">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-white/62 evening-muted">ቴሌብር (Telebirr)</p>
+                  <p className="font-mono-num font-bold text-white evening-heading mt-0.5">
+                    0911-002233
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyAccount('0911002233', 'የቴሌብር ቁጥር ተቀድቷል!')}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-white/15 text-white/80"
+                  aria-label="የቴሌብር ቁጥር ቅዳ"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {currentMember && (
+              <form onSubmit={handleTitheSubmit} className="space-y-3 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={titheType}
+                    onChange={(e) => setTitheType(e.target.value as TitheReceipt['type'])}
+                    className="ecms-input min-h-[46px] px-3 py-2.5 rounded-xl text-base sm:text-xs"
+                  >
+                    <option value="አስራት (Tithe)">አስራት በኩራት</option>
+                    <option value="መባ (Offering)">መባ (Offering)</option>
+                    <option value="የህንፃ ግንባታ">የህንፃ ግንባታ</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={10}
+                    required
+                    value={titheAmount}
+                    onChange={(e) => setTitheAmount(e.target.value)}
+                    placeholder="መጠን (ብር)"
+                    className="ecms-input min-h-[46px] px-3 py-2.5 rounded-xl text-base sm:text-xs font-mono-num"
+                  />
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={titheRef}
+                  onChange={(e) => setTitheRef(e.target.value.toUpperCase())}
+                  placeholder="የትራንዛክሽን ቁጥር (ምሳሌ: FT241098XY)"
+                  className="ecms-input w-full min-h-[46px] px-3 py-2.5 rounded-xl text-base sm:text-xs font-mono-num uppercase"
+                />
+                <button
+                  type="submit"
+                  disabled={submittingTithe}
+                  className="w-full min-h-[48px] py-2.5 rounded-xl spatial-btn-rose disabled:opacity-60 text-white text-xs font-semibold transition-colors"
+                >
+                  {submittingTithe ? 'በመላክ ላይ...' : 'ደረሰኝ ላክ'}
+                </button>
+              </form>
+            )}
+
+            {myReceipts.length > 0 && (
+              <div className="pt-3 border-t border-white/12 evening-divider space-y-2">
+                <p className="text-xs font-semibold text-white/72 evening-muted">
+                  የቅርብ ጊዜ የአስራት እና መባ ታሪክ ({myReceipts.length})
+                </p>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                  {myReceipts.map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between text-xs py-2 border-b border-white/10 last:border-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono-num font-semibold text-white evening-heading">
+                          {r.ref} · {Number(r.amount).toLocaleString()} ብር
+                        </p>
+                        <p className="text-[11px] text-white/62 evening-muted">{r.type}</p>
+                      </div>
+                      <span
+                        className={`text-xs font-semibold whitespace-nowrap ${
+                          r.status === 'verified'
+                            ? 'text-[#8ef0d6]'
+                            : r.status === 'flagged'
+                            ? 'text-[#fda4cf]'
+                            : 'text-[#fde68a]'
+                        }`}
+                      >
+                        {r.status === 'verified'
+                          ? 'ተረጋግጧል'
+                          : r.status === 'flagged'
+                          ? 'ተመልሷል'
+                          : 'በማጣራት ላይ'}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </motion.article>
+            )}
+          </motion.section>
+        </div>
+      )}
 
-            {/* UPCOMING EVENTS & LIVE MEMBER RSVP */}
-            <section
-              className={`glass-panel rounded-[28px] p-5 sm:p-6 space-y-4 ${
-                mobileTab === 'word' || mobileTab === 'ministries' ? 'block' : 'hidden md:block'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/12 evening-divider">
+      {/* TAB 5: PRAYER (ጸሎት — Spiritual Journey / Visit Request + Prayer Wall) */}
+      {activeTab === 'prayer' && (
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {currentMember && (
+            <section className="lg:col-span-4 glass-panel rounded-[28px] p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
-                  <CalendarCheck className="w-4 h-4 text-[#8ef0d6]" />
-                  ቀጣይ ጉባኤዎች እና መርሐ-ግብራት
+                  <Award className="w-4 h-4 text-[#8ef0d6]" />
+                  መንፈሳዊ ጉዞ
                 </h3>
-                <span className="text-xs font-mono-num text-white/62 evening-muted">
-                  {events.length} መርሐ-ግብራት
+                <span className="text-xs font-semibold text-brand-rose evening-rose">
+                  {currentMember.baptized ? 'የተጠመቁ ✓' : SPIRITUAL_STAGES[spiritualStageIndex]}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {events.slice(0, 4).map((evt) => {
-                  const joined = Boolean(rsvpedIds[evt.id]);
+              <div className="grid grid-cols-4 gap-1.5">
+                {SPIRITUAL_STAGES.map((stage, idx) => {
+                  const completed = idx <= spiritualStageIndex;
                   return (
-                    <div
-                      key={evt.id}
-                      className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-[#8ef0d6] evening-blue">
-                            {evt.category}
-                          </span>
-                          <span className="font-mono-num font-semibold text-brand-rose evening-rose">
-                            {evt.rsvpCount} ተሳታፊ
-                          </span>
-                        </div>
-                        <p className="text-sm font-bold text-white evening-heading leading-snug">
-                          {evt.title}
-                        </p>
-                        <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 shrink-0" />
-                          {evt.dateLabel}
-                        </p>
-                        <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 shrink-0" />
-                          {evt.location}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={joined}
-                        onClick={() => handleEventRsvp(evt)}
-                        className={`w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                          joined
-                            ? 'bg-[#3cc4b4]/30 border border-[#7ee8d0]/45 text-[#e3fbb0]'
-                            : 'spatial-mint-btn text-white'
+                    <div key={stage} className="space-y-1.5">
+                      <div
+                        className={`h-1.5 rounded-full transition-colors ${
+                          completed ? 'bg-[#7ee8d0]' : 'bg-white/14'
+                        }`}
+                      />
+                      <p
+                        className={`text-[10px] font-semibold truncate ${
+                          completed
+                            ? 'text-[#8ef0d6] evening-blue'
+                            : 'text-white/62'
                         }`}
                       >
-                        <CalendarCheck className="w-4 h-4" />
-                        {joined ? 'እገኛለሁ ብለዋል ✓' : 'እገኛለሁ ብዬ ልመዝገብ'}
-                      </button>
+                        {stage}
+                      </p>
                     </div>
                   );
                 })}
               </div>
-            </section>
 
-            {/* Personal Pastoral Direct Messages Inbox */}
-            {currentMember && (
-              <motion.section
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.08, ease: EASE_OUT }}
-                className={`glass-panel-rose rounded-[28px] p-5 sm:p-6 space-y-4 ${
-                  mobileTab === 'word' ? 'block' : 'hidden md:block'
-                }`}
-              >
+              <div className="glass-subtile rounded-2xl p-3.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-brand-rose" />
-                    ከዋና መጋቢው ለእርስዎ የተላኩ የግል መልዕክቶች
-                  </h3>
-                  <span className="text-xs font-mono-num text-brand-rose evening-rose font-semibold">
-                    {unreadDmCount > 0 ? `${unreadDmCount} አዲስ` : `${directMessages.length} መልዕክት`}
+                  <span className="text-white/62 evening-muted flex items-center gap-1.5">
+                    <Home className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                    ቀጠና / ቤተሰብ
+                  </span>
+                  <span className="font-semibold text-white evening-heading truncate">
+                    {currentMember.zone?.split('—')[0]?.trim() || currentMember.address}
                   </span>
                 </div>
-
-                {directMessages.length === 0 ? (
-                  <p className="text-xs text-white/72 evening-muted leading-relaxed">
-                    እስካሁን ከዋና መጋቢው የተላከ የግል የእረኝነት መልዕክት የለም። አዲስ መልዕክት ሲላክልዎ ወዲያውኑ እዚህ ይታያል።
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {directMessages.map((dm) => (
-                      <div
-                        key={dm.id}
-                        className="glass-subtile rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-2 text-xs text-white/62 evening-muted">
-                            <span className="font-semibold text-white evening-heading">
-                              {dm.senderName}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span>{formatTimestamp(dm.createdAt)}</span>
-                          </div>
-                          <p className="text-sm text-white/95 evening-muted leading-relaxed">
-                            {dm.text}
-                          </p>
-                        </div>
-                        {!dm.read && (
-                          <button
-                            type="button"
-                            onClick={() => onMarkDirectMessageRead(dm.id)}
-                            className="min-h-[42px] px-3.5 py-1.5 rounded-xl spatial-btn-rose text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
-                          >
-                            አንብቤያለሁ
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </motion.section>
-            )}
-
-            {/* Approved Ministry & Education Private Messages Feed */}
-            <motion.section
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.1, ease: EASE_OUT }}
-              className={`glass-panel rounded-[28px] p-5 sm:p-6 space-y-4 ${
-                mobileTab === 'ministries' ? 'block' : 'hidden md:block'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/12 evening-divider">
-                <h3 className="text-sm font-bold text-white evening-heading flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-[#8ef0d6]" />
-                  የህብረቶችዎ ልዩ መልዕክቶች
-                </h3>
-                <span className="text-xs font-mono-num text-white/62 evening-muted">
-                  {approvedFeed.length} መልዕክቶች
-                </span>
               </div>
 
-              {approvedDepts.length === 0 ? (
-                <div className="glass-subtile rounded-2xl p-5 text-center space-y-1.5">
-                  <p className="text-xs font-semibold text-white/95 evening-heading">
-                    ገና የጸደቀልዎ የህብረት ወይም የትምህርት ዘርፍ የለም
-                  </p>
-                  <p className="text-xs text-white/72 evening-muted leading-relaxed">
-                    ከሚፈልጉት ህብረት ወይም ትምህርት “ለመቀላቀል ጠይቅ” ሲጫኑና የዘርፉ መሪ ሲያጸድቀው የግል ፕሮግራሞች እና ማስታወቂያዎች እዚህ ይከፈቱልዎታል።
-                  </p>
+              <button
+                type="button"
+                onClick={() => setVisitOpen((v) => !v)}
+                className="w-full min-h-[44px] py-2.5 px-3 rounded-xl border border-[#fda4cf]/30 bg-rose-500/15 hover:bg-rose-500/25 text-brand-rose evening-rose text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <HeartHandshake className="w-4 h-4" />
+                {visitOpen ? 'ቅጹን ዝጋ' : 'የእረኝነት ጉብኝት / ምክር ጠይቅ'}
+              </button>
+
+              {visitOpen && (
+                <form onSubmit={handleVisitRequestSubmit} className="space-y-2.5 pt-1">
+                  <select
+                    value={visitReason}
+                    onChange={(e) => setVisitReason(e.target.value)}
+                    className="ecms-input w-full min-h-[46px] px-3 py-2 rounded-xl text-base sm:text-xs"
+                  >
+                    <option value="የቤት የጸሎት ጉብኝት">የቤት የጸሎት ጉብኝት</option>
+                    <option value="መንፈሳዊ ምክር እና ውይይት">መንፈሳዊ ምክር እና ውይይት</option>
+                    <option value="የሕመምተኛ ጸሎት እና ጠየቃ">የሕመምተኛ ጸሎት እና ጠየቃ</option>
+                    <option value="የቤተሰብ ወይም የጋብቻ ጉዳይ">የቤተሰብ ወይም የጋብቻ ጉዳይ</option>
+                  </select>
+                  <textarea
+                    rows={2}
+                    value={visitNote}
+                    onChange={(e) => setVisitNote(e.target.value)}
+                    placeholder="አጭር ማብራሪያ ወይም ምቹ ቀን..."
+                    className="ecms-input w-full px-3 py-2.5 rounded-xl text-base sm:text-xs resize-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingVisit}
+                    className="w-full min-h-[44px] py-2 rounded-xl spatial-btn-rose text-white text-xs font-semibold transition-colors"
+                  >
+                    {sendingVisit ? 'በመላክ ላይ...' : 'በሚስጥር ለመጋቢው ላክ'}
+                  </button>
+                </form>
+              )}
+            </section>
+          )}
+
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: EASE_OUT }}
+            className={`${currentMember ? 'lg:col-span-8' : 'lg:col-span-12'} glass-panel rounded-[28px] p-5 sm:p-6 space-y-5`}
+          >
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-white evening-heading flex items-center gap-2">
+                <Heart className="w-4 h-4 text-brand-rose" />
+                የጋራ ጸሎት እና ምስጋና
+              </h3>
+              <p className="text-xs text-white/72 evening-muted mt-1">
+                የጸሎት ርዕስዎን እና ምስጋናዎን ለሁሉም ምዕመናን ወይም በሚስጥር ለዋና መጋቢው ብቻ ያጋሩ።
+              </p>
+            </div>
+
+            <form onSubmit={handlePrayerSubmit} className="glass-subtile rounded-2xl p-4 sm:p-5 space-y-3.5">
+              <textarea
+                rows={3}
+                required
+                maxLength={VALIDATION_LIMITS.prayerTextMax}
+                value={prayerText}
+                onChange={(e) => setPrayerText(e.target.value)}
+                placeholder="የጸሎት ርዕስዎን ወይም ምስጋናዎን እዚህ ይጻፉ..."
+                className="ecms-input w-full px-4 py-3 rounded-xl text-base sm:text-sm focus:outline-none resize-none"
+              />
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1 p-1 bg-white/[0.08] border border-white/15 rounded-xl w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => setPrayerVisibility('public')}
+                      className={`flex-1 sm:flex-initial min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                        prayerVisibility === 'public'
+                          ? 'spatial-mint-btn'
+                          : 'text-white/72'
+                      }`}
+                    >
+                      ለሁሉም ምዕመናን
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPrayerVisibility('pastor')}
+                      className={`flex-1 sm:flex-initial min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                        prayerVisibility === 'pastor'
+                          ? 'spatial-btn-rose'
+                          : 'text-white/72 hover:text-white'
+                      }`}
+                    >
+                      ለመጋቢው ብቻ
+                    </button>
+                  </div>
+
+                  <label className="min-h-[40px] inline-flex items-center gap-2 text-xs text-white/85 evening-heading cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={prayerAnon}
+                      onChange={(e) => setPrayerAnon(e.target.checked)}
+                      className="w-4 h-4 rounded border-white/30 bg-white/10 text-[#8ef0d6] focus:ring-[#7ee8d0]"
+                    />
+                    ስሜ አይጠቀስ
+                  </label>
                 </div>
-              ) : approvedFeed.length === 0 ? (
-                <p className="text-xs text-white/72 evening-muted py-4 text-center">
-                  በተቀላቀሉባቸው ዘርፎች ውስጥ እስካሁን አዲስ መልዕክት አልተላከም።
+
+                <button
+                  type="submit"
+                  disabled={submittingPrayer}
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {submittingPrayer ? 'በመላክ ላይ...' : 'መልዕክት ላክ'}
+                </button>
+              </div>
+            </form>
+
+            <div className="pt-1 space-y-3">
+              <div className="flex items-center justify-between text-xs text-white/62 evening-muted">
+                <span className="font-semibold">የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ</span>
+                <span className="font-mono-num">{publicPrayers.length} ርዕሶች</span>
+              </div>
+
+              {publicPrayers.length === 0 ? (
+                <p className="text-xs text-white/72 evening-muted py-6 text-center">
+                  እስካሁን የተጋራ የጸሎት ርዕስ የለም — የመጀመሪያውን ይላኩ።
                 </p>
               ) : (
-                <div className="space-y-3">
-                  {approvedFeed.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className="glass-subtile rounded-2xl p-4 space-y-1.5 hover:border-[#7ee8d0]/45 transition-colors"
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {publicPrayers.map((p) => (
+                    <motion.div
+                      key={p.id}
+                      whileHover={{ y: -2 }}
+                      transition={{ duration: 0.18 }}
+                      className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/62 evening-muted">
-                        <span className="font-semibold text-[#8ef0d6] evening-blue">
-                          {msg.deptName} · {msg.authorName}
-                        </span>
-                        <span>{formatTimestamp(msg.createdAt)}</span>
-                      </div>
-                      <p className="text-sm font-bold text-white evening-heading">
-                        {msg.title}
-                      </p>
-                      {msg.eventTime && (
-                        <p className="text-xs font-semibold text-brand-rose evening-rose">
-                          ሰዓት / ቀን፡ {msg.eventTime}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs text-white/62 evening-muted">
+                          <span className="font-semibold text-white evening-heading truncate">
+                            {p.sender}
+                          </span>
+                          <span className="whitespace-nowrap">{formatTimestamp(p.createdAt)}</span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed whitespace-pre-line">
+                          {p.text}
                         </p>
-                      )}
-                      <p className="text-xs sm:text-sm text-white/80 evening-muted leading-relaxed whitespace-pre-line">
-                        {msg.body}
-                      </p>
-                    </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/12 evening-divider">
+                        <span className="text-xs font-medium text-[#8ef0d6]">
+                          {p.prayed ? 'መጋቢው ጸልየውበታል ✓' : 'በጋራ እንጸልይ'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onJoinPrayer(p)}
+                          className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-white/10 border border-white/18 hover:border-[#fda4cf]/60 hover:bg-white/16 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <Heart className="w-3.5 h-3.5 text-brand-rose" />
+                          አሜን (<AnimatedCounter value={p.amenCount || 1} duration={400} />)
+                        </button>
+                      </div>
+                    </motion.div>
                   ))}
                 </div>
               )}
-            </motion.section>
+            </div>
+          </motion.section>
+        </div>
+      )}
 
-            {/* Prayer Request Composer & Congregational Prayer Wall */}
-            <motion.section
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.14, ease: EASE_OUT }}
-              className={`glass-panel rounded-[28px] p-5 sm:p-6 space-y-6 ${
-                mobileTab === 'prayer' ? 'block' : 'hidden md:block'
-              }`}
-            >
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-white evening-heading flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-brand-rose" />
-                  የጋራ ጸሎት እና ምስጋና
-                </h3>
-                <p className="text-xs text-white/72 evening-muted mt-1">
-                  የጸሎት ርዕስዎን እና ምስጋናዎን ለሁሉም ምዕመናን ወይም በሚስጥር ለዋና መጋቢው ብቻ ያጋሩ።
-                </p>
-              </div>
+      {/* TAB 6: MESSAGES (መልዕክቶች — Personal Direct Messages from Senior Pastor) */}
+      {activeTab === 'messages' && (
+        <div className="relative z-10 max-w-2xl mx-auto">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: EASE_OUT }}
+            className="glass-panel-rose rounded-[28px] p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-white evening-heading flex items-center gap-2">
+                <Mail className="w-4 h-4 text-brand-rose" />
+                ከዋና መጋቢው ለእርስዎ የተላኩ የግል መልዕክቶች
+              </h3>
+              <span className="text-xs font-mono-num text-brand-rose evening-rose font-semibold">
+                {unreadDmCount > 0 ? `${unreadDmCount} አዲስ` : `${directMessages.length} መልዕክት`}
+              </span>
+            </div>
 
-              <form onSubmit={handlePrayerSubmit} className="glass-subtile rounded-2xl p-4 sm:p-5 space-y-3.5">
-                <textarea
-                  rows={3}
-                  required
-                  maxLength={VALIDATION_LIMITS.prayerTextMax}
-                  value={prayerText}
-                  onChange={(e) => setPrayerText(e.target.value)}
-                  placeholder="የጸሎት ርዕስዎን ወይም ምስጋናዎን እዚህ ይጻፉ..."
-                  className="ecms-input w-full px-4 py-3 rounded-xl text-base sm:text-sm focus:outline-none resize-none"
-                />
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-1 p-1 bg-white/[0.08] border border-white/15 rounded-xl w-full sm:w-auto">
-                      <button
-                        type="button"
-                        onClick={() => setPrayerVisibility('public')}
-                        className={`flex-1 sm:flex-initial min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                          prayerVisibility === 'public'
-                            ? 'spatial-mint-btn'
-                            : 'text-white/72'
-                        }`}
-                      >
-                        ለሁሉም ምዕመናን
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPrayerVisibility('pastor')}
-                        className={`flex-1 sm:flex-initial min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                          prayerVisibility === 'pastor'
-                            ? 'spatial-btn-rose'
-                            : 'text-white/72 hover:text-white'
-                        }`}
-                      >
-                        ለመጋቢው ብቻ
-                      </button>
-                    </div>
-
-                    <label className="min-h-[40px] inline-flex items-center gap-2 text-xs text-white/85 evening-heading cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={prayerAnon}
-                        onChange={(e) => setPrayerAnon(e.target.checked)}
-                        className="w-4 h-4 rounded border-white/30 bg-white/10 text-[#8ef0d6] focus:ring-[#7ee8d0]"
-                      />
-                      ስሜ አይጠቀስ
-                    </label>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submittingPrayer}
-                    className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            {!currentMember ? (
+              <p className="text-xs text-white/72 evening-muted leading-relaxed py-4 text-center">
+                የግል የእረኝነት መልዕክቶችን ለማየት እባክዎ በአባልነት መለያዎ ይግቡ ወይም ከ"መቅደስ" ትር አባል ይምረጡ።
+              </p>
+            ) : directMessages.length === 0 ? (
+              <p className="text-xs text-white/72 evening-muted leading-relaxed py-6 text-center">
+                እስካሁን ከዋና መጋቢው የተላከ የግል የእረኝነት መልዕክት የለም። አዲስ መልዕክት ሲላክልዎ ወዲያውኑ እዚህ ይታያል።
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {directMessages.map((dm) => (
+                  <div
+                    key={dm.id}
+                    className="glass-subtile rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    {submittingPrayer ? 'በመላክ ላይ...' : 'መልዕክት ላክ'}
-                  </button>
-                </div>
-              </form>
-
-              <div className="pt-2 space-y-3">
-                <div className="flex items-center justify-between text-xs text-white/62 evening-muted">
-                  <span className="font-semibold">የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ</span>
-                  <span className="font-mono-num">{publicPrayers.length} ርዕሶች</span>
-                </div>
-
-                {publicPrayers.length === 0 ? (
-                  <p className="text-xs text-white/72 evening-muted py-8 text-center">
-                    እስካሁን የተጋራ የጸሎት ርዕስ የለም — የመጀመሪያውን ይላኩ።
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {publicPrayers.map((p) => (
-                      <motion.div
-                        key={p.id}
-                        whileHover={{ y: -2 }}
-                        transition={{ duration: 0.18 }}
-                        className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 text-xs text-white/62 evening-muted">
+                        <span className="font-semibold text-white evening-heading">
+                          {dm.senderName}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{formatTimestamp(dm.createdAt)}</span>
+                      </div>
+                      <p className="text-sm text-white/95 evening-muted leading-relaxed">
+                        {dm.text}
+                      </p>
+                    </div>
+                    {!dm.read && (
+                      <button
+                        type="button"
+                        onClick={() => onMarkDirectMessageRead(dm.id)}
+                        className="min-h-[42px] px-3.5 py-1.5 rounded-xl spatial-btn-rose text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
                       >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2 text-xs text-white/62 evening-muted">
-                            <span className="font-semibold text-white evening-heading truncate">
-                              {p.sender}
-                            </span>
-                            <span className="whitespace-nowrap">{formatTimestamp(p.createdAt)}</span>
-                          </div>
-                          <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed whitespace-pre-line">
-                            {p.text}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/12 evening-divider">
-                          <span className="text-xs font-medium text-[#8ef0d6]">
-                            {p.prayed ? 'መጋቢው ጸልየውበታል ✓' : 'በጋራ እንጸልይ'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onJoinPrayer(p)}
-                            className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-white/10 border border-white/18 hover:border-[#fda4cf]/60 hover:bg-white/16 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                          >
-                            <Heart className="w-3.5 h-3.5 text-brand-rose" />
-                            አሜን (<AnimatedCounter value={p.amenCount || 1} duration={400} />)
-                          </button>
-                        </div>
-                      </motion.div>
-                    ))}
+                        አንብቤያለሁ
+                      </button>
+                    )}
                   </div>
-                )}
+                ))}
               </div>
-            </motion.section>
-          </div>
+            )}
+          </motion.section>
         </div>
-      </div>
-
-      {/* FLOATING FROSTED MOBILE PILL DOCK */}
-      <nav
-        aria-label="የሞባይል ምዕመናን ምናሌ"
-        className="md:hidden fixed bottom-3 left-3 right-3 z-40 pb-safe pointer-events-none"
-      >
-        <div className="glass-strong rounded-full p-1.5 grid grid-cols-4 gap-1 shadow-2xl pointer-events-auto border border-white/22">
-          {(
-            [
-              ['word', 'የዕለቱ ቃል', BookOpen],
-              ['ministries', 'ህብረቶች', Users],
-              ['giving', 'አስራት/መባ', Wallet],
-              ['prayer', 'ጸሎት', Heart],
-            ] as const
-          ).map(([id, label, Icon]) => {
-            const active = mobileTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setMobileTab(id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-all min-h-[48px] rounded-full ${
-                  active
-                    ? 'bg-white text-[#0c2b27] shadow-md'
-                    : 'text-white/75 hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span className="truncate max-w-full px-1">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      )}
     </div>
   );
 };

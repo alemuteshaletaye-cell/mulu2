@@ -77,18 +77,34 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
   }, [parallaxRef]);
 
   const effectiveBrightness = lightsOn ? brightness : 12;
-  const dimOpacity = lightsOn
-    ? Math.max(0.08, Math.min(0.68, ((100 - brightness) / 100) * 0.56 + (darkMode ? 0.22 : 0.08)))
-    : darkMode
-    ? 0.72
-    : 0.62;
+  const isEveningMode = ambiance === 'evening' || darkMode;
+  const isCrispMode = ambiance === 'crisp' && !darkMode;
 
-  const sunGlowOpacity =
-    lightsOn && ambiance !== 'evening' && !darkMode
-      ? Math.max(0.08, (effectiveBrightness / 100) * 0.85)
-      : lightsOn
-      ? Math.max(0.04, (effectiveBrightness / 100) * 0.35)
-      : 0.04;
+  const dimOpacity = !lightsOn
+    ? isEveningMode
+      ? 0.78
+      : 0.64
+    : isEveningMode
+    ? Math.max(0.42, Math.min(0.76, ((100 - brightness) / 100) * 0.42 + 0.38))
+    : isCrispMode
+    ? Math.max(0.02, Math.min(0.36, ((100 - brightness) / 100) * 0.34))
+    : Math.max(0.08, Math.min(0.56, ((100 - brightness) / 100) * 0.48 + 0.06));
+
+  const sunGlowOpacity = !lightsOn
+    ? 0.05
+    : isEveningMode
+    ? Math.max(0.28, (effectiveBrightness / 100) * 0.52)
+    : isCrispMode
+    ? Math.max(0.35, (effectiveBrightness / 100) * 0.92)
+    : Math.max(0.32, (effectiveBrightness / 100) * 0.95);
+
+  const imageFilter = !lightsOn
+    ? 'brightness(0.42) saturate(0.7) contrast(1.04)'
+    : isEveningMode
+    ? `brightness(${(0.52 + (brightness / 100) * 0.24).toFixed(2)}) saturate(0.84) contrast(1.08) hue-rotate(8deg)`
+    : isCrispMode
+    ? `brightness(${(0.92 + (brightness / 100) * 0.34).toFixed(2)}) saturate(1.16) contrast(1.04)`
+    : `brightness(${(0.78 + (brightness / 100) * 0.32).toFixed(2)}) saturate(1.12) sepia(0.14)`;
 
   const bgImage = sceneVariant === 'fellowship' ? worshipFellowshipImg : sanctuaryHeroImg;
 
@@ -103,9 +119,7 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
         className="w-full h-full will-change-transform transition-[filter] duration-700"
         style={{
           transform: 'scale(1.05)',
-          filter: lightsOn
-            ? `brightness(${(0.72 + (brightness / 100) * 0.38).toFixed(2)}) saturate(${darkMode ? '0.92' : '1.08'})`
-            : 'brightness(0.45) saturate(0.72)',
+          filter: imageFilter,
         }}
       >
         <img
@@ -126,25 +140,27 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
         )}
       </div>
 
-      {/* Morning Warm Sun Radial Glow (follows live brightness) */}
+      {/* Morning Warm Sun / Evening Moonlight / Crisp Daylight Radial Glow */}
       <div
-        className="absolute inset-0 mix-blend-soft-light transition-opacity duration-700"
+        className="absolute inset-0 mix-blend-soft-light transition-all duration-700"
         style={{
           opacity: sunGlowOpacity,
-          background:
-            ambiance === 'evening' || darkMode
-              ? 'radial-gradient(48% 55% at 18% 24%, rgba(126, 232, 208, 0.42), transparent 72%)'
-              : 'radial-gradient(46% 54% at 18% 26%, rgba(255, 236, 190, 0.65), transparent 72%)',
+          background: isEveningMode
+            ? 'radial-gradient(58% 60% at 78% 18%, rgba(94, 234, 212, 0.45), rgba(30, 58, 138, 0.28) 45%, transparent 78%)'
+            : isCrispMode
+            ? 'radial-gradient(64% 64% at 50% 18%, rgba(255, 255, 255, 0.78), rgba(209, 250, 229, 0.32) 48%, transparent 76%)'
+            : 'radial-gradient(56% 62% at 18% 24%, rgba(255, 224, 150, 0.85), rgba(253, 186, 116, 0.28) 46%, transparent 76%)',
         }}
       />
 
       {/* Mint-teal subtle sanctuary rim atmospheric bloom */}
       <div
-        className="absolute inset-0 transition-opacity duration-700"
+        className="absolute inset-0 transition-all duration-700"
         style={{
-          opacity: lightsOn ? 0.32 : 0.14,
-          background:
-            'radial-gradient(42% 45% at 82% 18%, rgba(126, 232, 208, 0.24), transparent 70%)',
+          opacity: !lightsOn ? 0.14 : isEveningMode ? 0.42 : 0.3,
+          background: isEveningMode
+            ? 'radial-gradient(50% 52% at 18% 82%, rgba(45, 212, 191, 0.24), transparent 72%)'
+            : 'radial-gradient(42% 45% at 82% 18%, rgba(126, 232, 208, 0.24), transparent 70%)',
         }}
       />
 
@@ -157,10 +173,13 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
         }}
       />
 
-      {/* REAL ROOM DIM LAYER controlled by brightness slider & lights toggle */}
+      {/* REAL ROOM DIM LAYER controlled by brightness slider, lights toggle & ambiance */}
       <div
-        className="spatial-dim-overlay absolute inset-0 bg-[#1b1a14]"
-        style={{ opacity: dimOpacity }}
+        className="spatial-dim-overlay absolute inset-0"
+        style={{
+          opacity: dimOpacity,
+          backgroundColor: isEveningMode ? '#0b1220' : '#1b1a14',
+        }}
       />
     </div>
   );

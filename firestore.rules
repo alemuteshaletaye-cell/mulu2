@@ -610,7 +610,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         ((existing().status != 'verified' && isAdmin()) || isBootstrappedAdmin()) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
-      allow delete: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(receiptId);
     }
 
     // 12. Attendance Records (Ministry event attendance logs)

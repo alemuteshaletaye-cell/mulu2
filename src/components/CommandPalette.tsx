@@ -103,7 +103,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
-    // STRICT RULE: Portal navigation links appear ONLY on the Senior Pastor's page
+    // STRICT RULE: Portal navigation links appear ONLY on the Control (all-admin) page
     if (showPortalLinks) {
       base.unshift(
         {
