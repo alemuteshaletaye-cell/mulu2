@@ -6,7 +6,9 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   increment,
   limit,
   onSnapshot,
@@ -1645,6 +1647,7 @@ function AppContent() {
 
     let failedStep = `members/${memberId}`;
     let memberDoc: Record<string, unknown> | null = null;
+    let strippedNote = '';
     try {
       memberDoc = {
         id: memberId,
@@ -1697,8 +1700,11 @@ function AppContent() {
           loginKey = await deriveMemberLoginKey(payload.username, payload.password);
         }
 
-        // Step 1: Create member document (retry once on stale token permission-denied)
+        // Step 1: Create member document
+        // Retry once with refreshed ID token, then retry once omitting optional
+        // baptized/spiritualStage fields in case live deployed rules omit them from hasOnly.
         failedStep = `members/${memberId}`;
+        let strippedOptionalFields = false;
         try {
           await setDoc(memberRef, memberDoc);
         } catch (firstErr) {
@@ -1708,7 +1714,33 @@ function AppContent() {
               : '';
           if (firstCode === 'permission-denied') {
             await user.getIdTokenResult(true);
-            await setDoc(memberRef, memberDoc);
+            try {
+              await setDoc(memberRef, memberDoc);
+            } catch (secondErr) {
+              const secondCode =
+                typeof secondErr === 'object' && secondErr !== null && 'code' in secondErr
+                  ? String((secondErr as { code?: unknown }).code || '')
+                  : '';
+              if (secondCode === 'permission-denied') {
+                const legacyDoc = { ...memberDoc };
+                delete legacyDoc.baptized;
+                delete legacyDoc.spiritualStage;
+                try {
+                  await setDoc(memberRef, legacyDoc);
+                  strippedOptionalFields = true;
+                  strippedNote = 'fallback=no-baptized-stage';
+                } catch (thirdErr) {
+                  strippedNote = `fallback=FAIL(${
+                    typeof thirdErr === 'object' && thirdErr !== null && 'code' in thirdErr
+                      ? String((thirdErr as { code?: unknown }).code || 'err')
+                      : 'err'
+                  })`;
+                  throw thirdErr;
+                }
+              } else {
+                throw secondErr;
+              }
+            }
           } else {
             throw firstErr;
           }
@@ -1739,7 +1771,11 @@ function AppContent() {
             updatedAt: serverTimestamp(),
           });
 
-          showToast(`${payload.fullName} (@${payload.username}) ተመዝግበዋል!`);
+          showToast(
+            strippedOptionalFields
+              ? `${payload.fullName} (@${payload.username}) ተመዝግበዋል! (${strippedNote})`
+              : `${payload.fullName} (@${payload.username}) ተመዝግበዋል!`
+          );
           return {
             fullName: payload.fullName,
             badgeCode,
@@ -1748,7 +1784,11 @@ function AppContent() {
           };
         }
 
-        showToast(`${payload.fullName} ለቀጠና እና የእረኝነት ክትትል ተመዝግበዋል!`);
+        showToast(
+          strippedOptionalFields
+            ? `${payload.fullName} ተመዝግበዋል! (${strippedNote})`
+            : `${payload.fullName} ለቀጠና እና የእረኝነት ክትትል ተመዝግበዋል!`
+        );
         return {
           fullName: payload.fullName,
           badgeCode,
@@ -1780,17 +1820,40 @@ function AppContent() {
           const tok = await user.getIdTokenResult(true);
           const tokEmail = String(tok.claims.email || 'none');
           const tokVer = String(tok.claims.email_verified ?? 'none');
+          const errTag = (e: unknown) =>
+            typeof e === 'object' && e !== null && 'code' in e
+              ? String((e as { code?: unknown }).code || 'err')
+              : 'err';
+
           let cfgStatus = 'unknown';
           try {
-            const cfgSnap = await getDoc(doc(db, 'church_config', 'main'));
-            cfgStatus = cfgSnap.exists() ? 'admin-read-OK' : 'admin-read-OK(missing)';
+            const cfgSnap = await getDocFromServer(doc(db, 'church_config', 'main'));
+            cfgStatus = cfgSnap.exists() ? 'srvCfg=OK' : 'srvCfg=OK(missing)';
           } catch (cfgErr) {
-            const cfgCode =
-              typeof cfgErr === 'object' && cfgErr !== null && 'code' in cfgErr
-                ? String((cfgErr as { code?: unknown }).code || 'err')
-                : 'err';
-            cfgStatus = `admin-read-FAIL(${cfgCode})`;
+            cfgStatus = `srvCfg=FAIL(${errTag(cfgErr)})`;
           }
+
+          let listStatus = 'unknown';
+          try {
+            const listSnap = await getDocsFromServer(query(collection(db, 'members'), limit(1)));
+            listStatus = `srvList=OK(${listSnap.size})`;
+          } catch (listErr) {
+            listStatus = `srvList=FAIL(${errTag(listErr)})`;
+          }
+
+          let idxStatus = 'unknown';
+          try {
+            await getDocFromServer(doc(db, 'member_auth_index', memberId));
+            idxStatus = 'srvIdx=OK';
+          } catch (idxErr) {
+            idxStatus = `srvIdx=FAIL(${errTag(idxErr)})`;
+          }
+
+          const types = memberDoc
+            ? Object.entries(memberDoc)
+                .map(([k, v]) => `${k}:${v === null ? 'null' : typeof v}`)
+                .join(',')
+            : 'none';
           const shape = [
             `badge=${badgeCode}`,
             `nameLen=${String(memberDoc?.fullName ?? '').length}`,
@@ -1808,7 +1871,7 @@ function AppContent() {
             `user=${payload.username || '-'}`,
             `dept=${payload.deptId || '-'}`,
           ].join(' ');
-          diag = ` | token=${tokEmail} verified=${tokVer} ${cfgStatus} | ${shape}`;
+          diag = ` | token=${tokEmail} verified=${tokVer} ${cfgStatus} ${listStatus} ${idxStatus} ${strippedNote} | ${shape} | types=${types}`;
         } catch {
           diag = ` | photoLen=${payload.photoUrl ? payload.photoUrl.length : 0}`;
         }
