@@ -3136,6 +3136,13 @@ function AppContent() {
           onGoogleStaffSignIn={handleGoogleStaffSignIn}
           onRsvpEvent={handleRsvpEvent}
           onNotify={showToast}
+          loginMode={
+            parseHashRoute() === 'member'
+              ? 'member-only'
+              : parseHashRoute()
+              ? 'staff-only'
+              : 'both'
+          }
         />
       ) : (
         <div className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-4 pb-8 flex gap-5">

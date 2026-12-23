@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import { ChurchConfig, Department, DepartmentSecret, DeptId, Member, PortalRoute } from '../types';
@@ -25,7 +24,7 @@ interface AllAdminPortalProps {
   userEmail: string;
   onSaveConfig: (config: Omit<ChurchConfig, 'updatedAt'>) => Promise<void>;
   onNavigate: (route: PortalRoute) => void;
-  onCreateDemoMember: () => Promise<(IssuedCredentialSlip & { memberId: string }) | null>;
+  onCreateDemoMember?: () => Promise<(IssuedCredentialSlip & { memberId: string }) | null>;
   onSeedStarterData?: () => Promise<void>;
   onResetAllData?: () => Promise<void>;
   onPreviewAsMember: (memberId: string) => void;
@@ -40,7 +39,6 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
   userEmail,
   onSaveConfig,
   onNavigate,
-  onCreateDemoMember,
   onSeedStarterData,
   onResetAllData,
   onPreviewAsMember,
@@ -50,13 +48,9 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
   const [financeEmails, setFinanceEmails] = useState('');
   const [membershipEmails, setMembershipEmails] = useState('');
   const [saving, setSaving] = useState(false);
-  const [creatingDemo, setCreatingDemo] = useState(false);
   const [seedingStarter, setSeedingStarter] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [resettingAll, setResettingAll] = useState(false);
-  const [latestDemoCreds, setLatestDemoCreds] = useState<
-    (IssuedCredentialSlip & { memberId: string }) | null
-  >(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -97,16 +91,6 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
     const baseUrl = window.location.href.split('#')[0];
     const full = `${baseUrl}#/${route}`;
     handleCopyText(`link-${route}`, full, `${label} (${full}) ተቀድቷል!`);
-  };
-
-  const handleCreateDemo = async () => {
-    setCreatingDemo(true);
-    try {
-      const slip = await onCreateDemoMember();
-      if (slip) setLatestDemoCreds(slip);
-    } finally {
-      setCreatingDemo(false);
-    }
   };
 
   const handleSeedStarter = async () => {
@@ -161,7 +145,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
                 <span>System Owner · All-Access Control Center</span>
               </div>
               <h2 className="text-xl font-bold">
-                የሁሉም ፖርታሎች መግቢያ፣ የሙከራ አባል ፈጣሪ እና የተፈቀዱ ኢሜይሎች
+                የሁሉም ፖርታሎች መግቢያ፣ የምዕመናን ሊንክ እና የተፈቀዱ ኢሜይሎች
               </h2>
               <p className="text-xs text-white/80 mt-1">
                 አሁን በገቡበት <strong>{userEmail}</strong> ኢሜይል ሁሉንም 6 ፖርታሎች ያለ ገደብ መክፈትና መፈተሽ ይችላሉ።
@@ -177,122 +161,46 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
           </div>
         </div>
 
-        {/* 1-CLICK TEST MEMBER GENERATOR & MEMBER PORTAL PREVIEW */}
+        {/* MEMBER SHAREABLE LINK & EXISTING MEMBER PREVIEW */}
         <div className="p-6 border-b border-white/12 bg-white/[0.04] space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1 max-w-2xl">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-[#8ef0d6]" />
-                የምዕመናን ገጽ መግቢያ እና የሙከራ አባል ፈጣሪ (1-Click Member Login)
+                ለምዕመናን የሚሰጥ የመግቢያ ሊንክ (#/member)
               </h3>
               <p className="text-xs text-white/72 leading-relaxed">
-                በመግቢያ ገጹ ላይ የአባላትን Username እና Password በመሞከር ለመግባት ወይም ሳይወጡ የምዕመናን ገጽን በሙሉ አገልግሎቶቹ ለማየት ከታች በ1-ጠቅታ የሙከራ አባል ይፍጠሩ።
+                ምዕመናን ይህን ሊንክ ሲከፍቱ የአመራር/አድሚን መግቢያ ሳያዩ በቀጥታ <strong>ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ</strong> ገጽ ላይ ጽህፈት ቤቱ በሰጣቸው Username እና Password ብቻ ይገባሉ።
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => copyLink('member', 'የምዕመናን መግቢያ ሊንክ')}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shadow-sm cursor-pointer"
+              >
+                {copiedKey === 'link-member' ? (
+                  <Check className="w-4 h-4" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+                የምዕመናን ሊንክ ኮፒ
+              </button>
+
               {onSeedStarterData && (
                 <button
                   type="button"
                   disabled={seedingStarter}
                   onClick={handleSeedStarter}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shadow-sm"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-white/20 hover:bg-white/12 disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  {seedingStarter ? 'በማስገባት ላይ...' : 'ጅማሬ ናሙና መረጃ አስገባ'}
+                  <Sparkles className="w-4 h-4 text-[#8ef0d6]" />
+                  {seedingStarter ? 'በማስገባት ላይ...' : 'ናሙና መረጃ አስገባ'}
                 </button>
               )}
-
-              <button
-                type="button"
-                disabled={creatingDemo}
-                onClick={handleCreateDemo}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shadow-sm"
-              >
-                <UserPlus className="w-4 h-4" />
-                {creatingDemo ? 'በመፍጠር ላይ...' : 'የሙከራ አባል መግቢያ ፍጠር'}
-              </button>
             </div>
           </div>
-
-          {latestDemoCreds && (
-            <div className="rounded-xl border border-[#7ee8d0]/35 bg-[#3cc4b4]/16 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-[#e3fbb0]">
-                  አዲስ የሙከራ አባል መግቢያ ተዘጋጅቷል! ({latestDemoCreds.fullName})
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onPreviewAsMember(latestDemoCreds.memberId)}
-                  className="px-3.5 py-1.5 rounded-lg spatial-mint-btn text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  በዚህ አባል ገጽ ክፈት (Preview)
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="glass-panel border border-[#7ee8d0]/30 rounded-lg p-2.5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-white/62">Username</p>
-                    <p className="font-mono-num font-bold text-white truncate">
-                      {latestDemoCreds.username}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopyText(
-                        'demo-user',
-                        latestDemoCreds.username,
-                        'የሙከራ Username ተቀድቷል!'
-                      )
-                    }
-                    className="p-1.5 rounded-md hover:bg-white/12 text-white/72"
-                  >
-                    {copiedKey === 'demo-user' ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-
-                <div className="glass-panel border border-[#7ee8d0]/30 rounded-lg p-2.5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-white/62">Password</p>
-                    <p className="font-mono-num font-bold text-white truncate">
-                      {latestDemoCreds.password}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopyText(
-                        'demo-pass',
-                        latestDemoCreds.password,
-                        'የሙከራ Password ተቀድቷል!'
-                      )
-                    }
-                    className="p-1.5 rounded-md hover:bg-white/12 text-white/72"
-                  >
-                    {copiedKey === 'demo-pass' ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-
-                <div className="glass-panel border border-[#7ee8d0]/30 rounded-lg p-2.5">
-                  <p className="text-[11px] text-white/62">Badge Code</p>
-                  <p className="font-mono-num font-bold text-[#8ef0d6]">
-                    {latestDemoCreds.badgeCode}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
 
           {digitalMembers.length > 0 && (
             <div className="space-y-2">

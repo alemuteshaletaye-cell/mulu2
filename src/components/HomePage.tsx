@@ -84,6 +84,7 @@ interface HomePageProps {
   onGoogleStaffSignIn: () => Promise<void>;
   onRsvpEvent?: (event: ChurchEvent) => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
+  loginMode?: 'member-only' | 'staff-only' | 'both';
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -111,9 +112,20 @@ export const HomePage: React.FC<HomePageProps> = ({
   onGoogleStaffSignIn,
   onRsvpEvent,
   onNotify,
+  loginMode = 'both',
 }) => {
-  const [activeTab, setActiveTab] = useState<HomeSpatialTab>('sanctuary');
-  const [authTab, setAuthTab] = useState<'member' | 'staff'>('member');
+  const [activeTab, setActiveTab] = useState<HomeSpatialTab>(() =>
+    loginMode === 'member-only' || loginMode === 'staff-only' ? 'signin' : 'sanctuary'
+  );
+  const [authTab, setAuthTab] = useState<'member' | 'staff'>(() =>
+    loginMode === 'staff-only' ? 'staff' : 'member'
+  );
+  const effectiveAuthTab: 'member' | 'staff' =
+    loginMode === 'member-only'
+      ? 'member'
+      : loginMode === 'staff-only'
+      ? 'staff'
+      : authTab;
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -828,33 +840,35 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               <div className="lg:col-span-6 spatial-card p-6 sm:p-7 flex flex-col justify-between gap-5">
                 <div className="space-y-5">
-                  {/* Sliding pill auth switcher */}
-                  <div className="flex items-center gap-1 p-1 rounded-full bg-white/10 border border-white/14">
-                    <button
-                      type="button"
-                      onClick={() => setAuthTab('member')}
-                      className={`flex-1 min-h-[42px] py-2 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
-                        authTab === 'member'
-                          ? 'bg-white text-[#181c18]'
-                          : 'text-white/80 hover:text-white'
-                      }`}
-                    >
-                      የአባላት መግቢያ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAuthTab('staff')}
-                      className={`flex-1 min-h-[42px] py-2 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
-                        authTab === 'staff'
-                          ? 'bg-white text-[#181c18]'
-                          : 'text-white/80 hover:text-white'
-                      }`}
-                    >
-                      የአመራር / ጽህፈት ቤት
-                    </button>
-                  </div>
+                  {/* Sliding pill auth switcher (hidden on dedicated member-only / staff-only links) */}
+                  {loginMode === 'both' && (
+                    <div className="flex items-center gap-1 p-1 rounded-full bg-white/10 border border-white/14">
+                      <button
+                        type="button"
+                        onClick={() => setAuthTab('member')}
+                        className={`flex-1 min-h-[42px] py-2 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                          authTab === 'member'
+                            ? 'bg-white text-[#181c18]'
+                            : 'text-white/80 hover:text-white'
+                        }`}
+                      >
+                        የአባላት መግቢያ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAuthTab('staff')}
+                        className={`flex-1 min-h-[42px] py-2 px-3 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                          authTab === 'staff'
+                            ? 'bg-white text-[#181c18]'
+                            : 'text-white/80 hover:text-white'
+                        }`}
+                      >
+                        የአመራር / ጽህፈት ቤት
+                      </button>
+                    </div>
+                  )}
 
-                  {authTab === 'member' ? (
+                  {effectiveAuthTab === 'member' ? (
                     <form onSubmit={handleMemberSubmit} className="space-y-4">
                       <div>
                         <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -961,36 +975,41 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </div>
                   )}
 
-                  {/* Access Guide */}
-                  <div className="pt-3 border-t border-white/12">
-                    <button
-                      type="button"
-                      onClick={() => setAccessHelpOpen((v) => !v)}
-                      className="w-full min-h-[40px] flex items-center justify-between gap-2 text-xs font-semibold text-[#8ef0d6] hover:underline"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <HelpCircle className="w-4 h-4" />
-                        የአጠቃቀም እና ጅማሬ መረጃ መመሪያ
-                      </span>
-                      {accessHelpOpen ? (
-                        <ChevronUp className="w-4 h-4" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4" />
-                      )}
-                    </button>
+                  {/* Access Guide (shown cleanly per loginMode; no admin/demo hints on member-only link) */}
+                  {loginMode !== 'member-only' ? (
+                    <div className="pt-3 border-t border-white/12">
+                      <button
+                        type="button"
+                        onClick={() => setAccessHelpOpen((v) => !v)}
+                        className="w-full min-h-[40px] flex items-center justify-between gap-2 text-xs font-semibold text-[#8ef0d6] hover:underline"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <HelpCircle className="w-4 h-4" />
+                          የአጠቃቀም መመሪያ
+                        </span>
+                        {accessHelpOpen ? (
+                          <ChevronUp className="w-4 h-4" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" />
+                        )}
+                      </button>
 
-                    {accessHelpOpen && (
-                      <div className="mt-2 rounded-2xl bg-white/8 border border-white/12 p-3.5 text-xs text-white/85 space-y-1.5 leading-relaxed">
-                        <p>
-                          <strong>1. አመራር:</strong> «የአመራር / ጽህፈት ቤት» ትር ላይ በተፈቀደው Google ኢሜይል ይግቡ።
-                        </p>
-                        <p>
-                          <strong>2. ሙከራ አባል:</strong> በአመራር ገጹ «የጅማሬ ናሙና መረጃ አስገባ» ሲጫኑ{' '}
-                          <span className="font-mono-num text-[#e3fbb0]">bole.member</span> ይዘጋጃል።
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                      {accessHelpOpen && (
+                        <div className="mt-2 rounded-2xl bg-white/8 border border-white/12 p-3.5 text-xs text-white/85 space-y-1.5 leading-relaxed">
+                          <p>
+                            <strong>1. አመራር:</strong> በተፈቀደው Google ኢሜይል ይግቡ።
+                          </p>
+                          <p>
+                            <strong>2. ምዕመናን:</strong> ጽህፈት ቤቱ በሰጣቸው የተጠቃሚ ስምና የይለፍ ቃል ብቻ ይግቡ።
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="pt-3 border-t border-white/12 text-[11px] text-white/65 text-center leading-relaxed">
+                      መግቢያ መረጃ ከሌለዎት እባክዎ የቦሌ አጥቢያ ጽህፈት ቤትን ያነጋግሩ።
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
