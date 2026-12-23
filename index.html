@@ -1,1 +1,90 @@
-
+<!doctype html>
+<html lang="am">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ | ዲጂታል ሲስተም (ECMS)</title>
+    <meta
+      name="description"
+      content="ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ ዘመናዊ ዲጂታል አስተዳደር ሲስተም — የምዕመናን መዝገብ፣ QR ዲጂታል ባጅ፣ የመጋቢው ዕለታዊ ቃል፣ የአምልኮ መዝሙሮች፣ 10 የህብረትና የትምህርት ዘርፎች፣ የመገኘት ክትትል፣ የጸሎት ገጽ፣ ንብረት እና የፋይናንስ ቁጥጥር።"
+    />
+    <meta property="og:title" content="ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ | Bole ECMS" />
+    <meta
+      property="og:description"
+      content="ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ ዘመናዊ ዲጂታል አስተዳደር እና የምዕመናን ሞባይል ሲስተም።"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#3cc4b4" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ቦሌ አጥቢያ" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>html,body{color:#fff;background-color:#1b1a14;min-height:100vh;margin:0;padding:0}</style>
+  </head>
+  <body class="bg-[#1b1a14] text-white antialiased selection:bg-[#7ee8d0]/30 selection:text-white">
+    <div id="root">
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:Manrope,'Noto Sans Ethiopic',system-ui,sans-serif;color:#fff;background:#1b1a14;">
+        <div style="max-width:440px;">
+          <p style="font-size:16px;font-weight:700;margin:0 0 8px;">ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ</p>
+          <p id="ecms-boot-msg" style="font-size:13px;opacity:.78;margin:0;line-height:1.6;">ሲስተሙ በመከፈት ላይ ነው...</p>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function showBootError(title, detail) {
+          if (window.__ECMS_MOUNTED__) return;
+          var root = document.getElementById('root');
+          if (!root) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#1b1a14;color:#fff;font-family:Manrope,system-ui,sans-serif;text-align:center;">' +
+            '<div style="max-width:460px;padding:24px;border-radius:24px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);">' +
+            '<p style="font-size:16px;font-weight:700;margin:0 0 8px;color:#8ef0d6;">' + title + '</p>' +
+            '<p style="font-size:12px;margin:0;line-height:1.6;color:rgba(255,255,255,0.85);word-break:break-word;">' + detail + '</p>' +
+            '</div></div>';
+        }
+        window.addEventListener('error', function (ev) {
+          if (ev && ev.message) {
+            showBootError('ሲስተሙን በመጫን ላይ ስህተት ተፈጥሯል', String(ev.message));
+          }
+        });
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (ev && ev.reason && !window.__ECMS_MOUNTED__) {
+            var msg = ev.reason.message || String(ev.reason);
+            showBootError('ያልተጠበቀ ስህተት ተፈጥሯል', msg);
+          }
+        });
+        setTimeout(function () {
+          if (window.__ECMS_MOUNTED__) return;
+          var hasRawSourceEntry = !!document.querySelector('script[src*="/src/main.tsx"]');
+          if (hasRawSourceEntry) {
+            showBootError(
+              'ገጹ በትክክል አልተገነባም (Build ያስፈልጋል)',
+              'ይህ ፋይል raw source index.html ነው። በGitHub Pages ላይ ለማስኬድ Settings → Pages → Source ውስጥ "GitHub Actions" ይምረጡ (AI Studio ውስጥ index.html አይቀይሩ)።'
+            );
+          } else {
+            showBootError(
+              'መተግበሪያው ገና በመጫን ላይ ነው',
+              'ኢንተርኔቱ ዝግተኛ ሊሆን ይችላል። እባክዎ ትንሽ ይጠብቁ ወይም ገጹን ያድሱ (Refresh)።'
+            );
+          }
+        }, 12000);
+      })();
+    </script>
+    <noscript>
+      <div style="padding:20px;text-align:center;color:#fff;background:#1b1a14;font-family:system-ui,sans-serif;">
+        ይህንን ሲስተም ለመጠቀም እባክዎ በአሳሽዎ (Browser) JavaScript ያብሩ።
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
