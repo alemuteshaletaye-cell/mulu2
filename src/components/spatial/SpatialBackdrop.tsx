@@ -34,9 +34,13 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isDesktop = () => window.innerWidth > 900;
 
-    if (prefersReduced) return;
+    if (prefersReduced || typeof window === 'undefined' || window.innerWidth <= 900) {
+      if (layerRef.current) {
+        layerRef.current.style.transform = 'scale(1.03)';
+      }
+      return;
+    }
 
     let rafId = 0;
     let targetX = 0;
@@ -44,35 +48,38 @@ export const SpatialBackdrop: React.FC<SpatialBackdropProps> = ({
     let curX = 0;
     let curY = 0;
 
-    const handleMove = (e: MouseEvent) => {
-      if (!isDesktop()) return;
-      targetX = (e.clientX / window.innerWidth) * 2 - 1;
-      targetY = (e.clientY / window.innerHeight) * 2 - 1;
+    const tick = () => {
+      const dx = targetX - curX;
+      const dy = targetY - curY;
+      curX += dx * 0.08;
+      curY += dy * 0.08;
+      if (parallaxRef) {
+        parallaxRef.current.x = curX;
+        parallaxRef.current.y = curY;
+      }
+      if (layerRef.current) {
+        layerRef.current.style.transform = `scale(1.06) translate3d(${(curX * 16).toFixed(2)}px, ${(curY * 10).toFixed(2)}px, 0)`;
+      }
+      if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
     };
 
-    const tick = () => {
-      if (isDesktop()) {
-        curX += (targetX - curX) * 0.05;
-        curY += (targetY - curY) * 0.05;
-        if (parallaxRef) {
-          parallaxRef.current.x = curX;
-          parallaxRef.current.y = curY;
-        }
-        if (layerRef.current) {
-          layerRef.current.style.transform = `scale(1.06) translate3d(${(curX * 16).toFixed(2)}px, ${(curY * 10).toFixed(2)}px, 0)`;
-        }
-      } else if (layerRef.current) {
-        layerRef.current.style.transform = 'scale(1.03)';
+    const handleMove = (e: MouseEvent) => {
+      if (window.innerWidth <= 900) return;
+      targetX = (e.clientX / window.innerWidth) * 2 - 1;
+      targetY = (e.clientY / window.innerHeight) * 2 - 1;
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
       }
-      rafId = requestAnimationFrame(tick);
     };
 
     window.addEventListener('mousemove', handleMove, { passive: true });
-    rafId = requestAnimationFrame(tick);
-
     return () => {
       window.removeEventListener('mousemove', handleMove);
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, [parallaxRef]);
 

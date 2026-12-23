@@ -105,6 +105,7 @@ import { AllAdminPortal } from './components/AllAdminPortal';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { SpatialBackdrop } from './components/spatial/SpatialBackdrop';
 import { SpatialToast } from './components/spatial/SpatialWidgets';
+import { StandaloneBadgeView } from './components/StandaloneBadgeView';
 
 const VALID_ROUTES: PortalRoute[] = [
   'member',
@@ -2007,6 +2008,119 @@ function AppContent() {
     }
   };
 
+  // Office updates an existing member profile (with automatic core-schema fallback for legacy rules)
+  const handleUpdateMember = async (
+    member: Member,
+    payload: {
+      fullName: string;
+      phone: string;
+      address: string;
+      zone: string;
+      householdName: string;
+      hasSmartphone: boolean;
+      baptized: boolean;
+      spiritualStage: SpiritualStage;
+      active: boolean;
+      photoUrl?: string;
+    }
+  ): Promise<boolean> => {
+    if (!user) return false;
+    const memberRef = doc(db, 'members', member.id);
+    const fullUpdate: Record<string, unknown> = {
+      fullName: payload.fullName.trim(),
+      phone: payload.phone.trim(),
+      address: payload.address.trim(),
+      zone: payload.zone,
+      householdName: payload.householdName.trim(),
+      hasSmartphone: payload.hasSmartphone,
+      baptized: payload.baptized,
+      spiritualStage: payload.spiritualStage,
+      active: payload.active,
+      updatedAt: serverTimestamp(),
+    };
+    if (payload.photoUrl !== undefined) {
+      fullUpdate.photoUrl = payload.photoUrl;
+    }
+
+    try {
+      try {
+        await updateDoc(memberRef, fullUpdate);
+      } catch (err) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code || '')
+            : '';
+        if (code === 'permission-denied') {
+          const coreUpdate: Record<string, unknown> = {
+            fullName: payload.fullName.trim(),
+            phone: payload.phone.trim(),
+            address: payload.address.trim(),
+            active: payload.active,
+            updatedAt: serverTimestamp(),
+          };
+          if (payload.photoUrl) {
+            coreUpdate.photoUrl = payload.photoUrl;
+          }
+          try {
+            await updateDoc(memberRef, coreUpdate);
+          } catch (coreErr) {
+            delete coreUpdate.photoUrl;
+            await updateDoc(memberRef, coreUpdate);
+          }
+        } else {
+          throw err;
+        }
+      }
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === member.id
+            ? {
+                ...m,
+                ...payload,
+                photoUrl: payload.photoUrl !== undefined ? payload.photoUrl : m.photoUrl,
+              }
+            : m
+        )
+      );
+      showToast(`የ${payload.fullName} መረጃ ተስተካክሏል!`);
+      return true;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `members/${member.id}`);
+      showToast('የአባሉን መረጃ ማስተካከል አልተቻለም።', true);
+      return false;
+    }
+  };
+
+  // Office permanently deletes a member and revokes any linked login credentials
+  const handleDeleteMember = async (member: Member): Promise<boolean> => {
+    if (!user) return false;
+    try {
+      const idxRef = doc(db, 'member_auth_index', member.id);
+      const idxSnap = await getDoc(idxRef).catch(() => null);
+      if (idxSnap && idxSnap.exists()) {
+        const oldKey = (idxSnap.data() as { loginKey?: string }).loginKey;
+        if (oldKey) {
+          await deleteDoc(doc(db, 'member_logins', oldKey)).catch(() => {});
+        }
+        await deleteDoc(idxRef).catch(() => {});
+      }
+      await deleteDoc(doc(db, 'members', member.id));
+      setMembers((prev) => prev.filter((m) => m.id !== member.id));
+      if (badgeMember?.id === member.id) {
+        setBadgeMember(null);
+      }
+      if (previewMemberId === member.id) {
+        setPreviewMemberId(null);
+      }
+      showToast(`${member.fullName} ከመዝገብ ተሰርዟል።`);
+      return true;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `members/${member.id}`);
+      showToast('አባሉን ማጥፋት አልተቻለም።', true);
+      return false;
+    }
+  };
+
   const handleCreateDemoMember = async (): Promise<
     (IssuedCredentialSlip & { memberId: string }) | null
   > => {
@@ -3018,6 +3132,8 @@ function AppContent() {
                   registrationError={registrationError}
                   onClearRegistrationError={() => setRegistrationError(null)}
                   onResetMemberCredentials={handleResetMemberCredentials}
+                  onUpdateMember={handleUpdateMember}
+                  onDeleteMember={handleDeleteMember}
                   onAddChurchAsset={handleAddChurchAsset}
                   onDeleteChurchAsset={handleDeleteChurchAsset}
                   onOpenBadge={(m) => setBadgeMember(m)}
@@ -3126,6 +3242,26 @@ function AccessDeniedPanel({ onSignOut }: { onSignOut: () => void }) {
 }
 
 export default function App() {
+  const [standaloneBadgeId, setStandaloneBadgeId] = useState<string | null>(() =>
+    parseBadgeHashId()
+  );
+
+  useEffect(() => {
+    const syncBadgeRoute = () => {
+      setStandaloneBadgeId(parseBadgeHashId());
+    };
+    window.addEventListener('hashchange', syncBadgeRoute);
+    return () => window.removeEventListener('hashchange', syncBadgeRoute);
+  }, []);
+
+  if (standaloneBadgeId) {
+    return (
+      <ErrorBoundary>
+        <StandaloneBadgeView memberId={standaloneBadgeId} />
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <AppContent />

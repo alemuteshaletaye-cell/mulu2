@@ -17,6 +17,7 @@ import {
   Home,
   KeyRound,
   Package,
+  Pencil,
   PhoneOff,
   Printer,
   QrCode,
@@ -88,6 +89,22 @@ interface MembershipAdminPortalProps {
     username: string,
     password: string
   ) => Promise<IssuedCredentialSlip | null>;
+  onUpdateMember: (
+    member: Member,
+    payload: {
+      fullName: string;
+      phone: string;
+      address: string;
+      zone: string;
+      householdName: string;
+      hasSmartphone: boolean;
+      baptized: boolean;
+      spiritualStage: SpiritualStage;
+      active: boolean;
+      photoUrl?: string;
+    }
+  ) => Promise<boolean>;
+  onDeleteMember: (member: Member) => Promise<boolean>;
   onAddChurchAsset: (payload: {
     name: string;
     category: string;
@@ -144,6 +161,8 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   registrationError,
   onClearRegistrationError,
   onResetMemberCredentials,
+  onUpdateMember,
+  onDeleteMember,
   onAddChurchAsset,
   onDeleteChurchAsset,
   onOpenBadge,
@@ -178,6 +197,25 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   const [resetUsername, setResetUsername] = useState('');
   const [resetPassword, setResetPassword] = useState('');
   const [resetting, setResetting] = useState(false);
+
+  // Edit member modal
+  const [editTarget, setEditTarget] = useState<Member | null>(null);
+  const [editFullName, setEditFullName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editZone, setEditZone] = useState(BOLE_ZONES[0]);
+  const [editHousehold, setEditHousehold] = useState('');
+  const [editStage, setEditStage] = useState<SpiritualStage>('አዲስ አማኝ');
+  const [editBaptized, setEditBaptized] = useState(false);
+  const [editSmartphone, setEditSmartphone] = useState(true);
+  const [editActive, setEditActive] = useState(true);
+  const [editPhotoUrl, setEditPhotoUrl] = useState('');
+  const [editProcessingPhoto, setEditProcessingPhoto] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Delete member confirmation modal
+  const [deleteTarget, setDeleteTarget] = useState<Member | null>(null);
+  const [deletingMember, setDeletingMember] = useState(false);
 
   // Directory filters
   const [search, setSearch] = useState('');
@@ -974,11 +1012,11 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                           <button
                             type="button"
                             onClick={() => openResetModal(m)}
-                            className="px-2.5 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-[11px] font-semibold inline-flex items-center gap-1"
+                            className="px-2.5 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <KeyRound className="w-3 h-3 text-[#8ef0d6]" />
                             {m.username ? 'መግቢያ አድስ' : 'መግቢያ ስጥ'}
@@ -986,10 +1024,41 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenBadge(m)}
-                            className="p-1.5 rounded-lg border border-white/20 hover:bg-white/12"
+                            className="p-1.5 rounded-lg border border-white/20 hover:bg-white/12 cursor-pointer"
                             aria-label="ባጅ ክፈት"
+                            title="ባጅ ክፈት"
                           >
                             <QrCode className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditTarget(m);
+                              setEditFullName(m.fullName || '');
+                              setEditPhone(m.phone || '');
+                              setEditAddress(m.address || '');
+                              setEditZone(m.zone || BOLE_ZONES[0]);
+                              setEditHousehold(m.householdName || '');
+                              setEditStage(m.spiritualStage || 'አዲስ አማኝ');
+                              setEditBaptized(Boolean(m.baptized));
+                              setEditSmartphone(m.hasSmartphone !== false);
+                              setEditActive(m.active !== false);
+                              setEditPhotoUrl(m.photoUrl || '');
+                            }}
+                            className="p-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-[#8ef0d6] cursor-pointer"
+                            aria-label="አባሉን አስተካክል"
+                            title="አስተካክል"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(m)}
+                            className="p-1.5 rounded-lg border border-rose-300/30 hover:bg-rose-500/20 text-rose-300 cursor-pointer"
+                            aria-label="አባሉን አጥፋ"
+                            title="አጥፋ"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -1460,6 +1529,309 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* EDIT MEMBER MODAL */}
+      {editTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingEdit) setEditTarget(null);
+          }}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editTarget || savingEdit) return;
+              const cleanName = editFullName.trim();
+              if (cleanName.length < 2) {
+                onNotify('እባክዎ ትክክለኛ ሙሉ ስም ያስገቡ።', true);
+                return;
+              }
+              setSavingEdit(true);
+              try {
+                const ok = await onUpdateMember(editTarget, {
+                  fullName: cleanName,
+                  phone: editPhone.trim(),
+                  address: editAddress.trim(),
+                  zone: editZone,
+                  householdName: editHousehold.trim(),
+                  hasSmartphone: editSmartphone,
+                  baptized: editBaptized,
+                  spiritualStage: editStage,
+                  active: editActive,
+                  photoUrl: editPhotoUrl || undefined,
+                });
+                if (ok) setEditTarget(null);
+              } finally {
+                setSavingEdit(false);
+              }
+            }}
+            className="glass-panel rounded-[24px] max-w-lg w-full p-6 space-y-4 shadow-2xl my-6"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  የአባል መረጃ አስተካክል
+                </h3>
+                <p className="text-[11px] font-mono-num text-[#8ef0d6]">
+                  {editTarget.badgeCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="p-1.5 rounded-full text-white/65 hover:text-white hover:bg-white/10 cursor-pointer"
+                aria-label="ዝጋ"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 overflow-hidden flex items-center justify-center shrink-0">
+                {editPhotoUrl ? (
+                  <img
+                    src={editPhotoUrl}
+                    alt={editFullName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <User className="w-6 h-6 text-[#8ef0d6]" />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="px-3 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  <Camera className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                  {editProcessingPhoto ? 'በማዘጋጀት ላይ...' : 'ፎቶ ቀይር'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file || !file.type.startsWith('image/')) return;
+                      setEditProcessingPhoto(true);
+                      try {
+                        const dataUrl = await new Promise<string>((resolve, reject) => {
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const img = new Image();
+                            img.onload = () => {
+                              const targetSize = 320;
+                              const canvas = document.createElement('canvas');
+                              canvas.width = targetSize;
+                              canvas.height = targetSize;
+                              const ctx = canvas.getContext('2d');
+                              if (!ctx) {
+                                reject(new Error('ምስሉን ማዘጋጀት አልተቻለም።'));
+                                return;
+                              }
+                              const minSide = Math.min(img.width, img.height);
+                              const sx = Math.floor((img.width - minSide) / 2);
+                              const sy = Math.floor((img.height - minSide) / 2);
+                              ctx.fillStyle = '#ffffff';
+                              ctx.fillRect(0, 0, targetSize, targetSize);
+                              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+                              let compressed = canvas.toDataURL('image/jpeg', 0.78);
+                              if (compressed.length > VALIDATION_LIMITS.photoUrlMax) {
+                                compressed = canvas.toDataURL('image/jpeg', 0.55);
+                              }
+                              resolve(compressed);
+                            };
+                            img.onerror = () => reject(new Error('ፎቶውን ማንበብ አልተቻለም።'));
+                            img.src = String(reader.result || '');
+                          };
+                          reader.onerror = () => reject(new Error('ፋይሉን መክፈት አልተቻለም።'));
+                          reader.readAsDataURL(file);
+                        });
+                        setEditPhotoUrl(dataUrl);
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'ፎቶ መቀየር አልተቻለም።', true);
+                      } finally {
+                        setEditProcessingPhoto(false);
+                      }
+                    }}
+                  />
+                </label>
+                {editPhotoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setEditPhotoUrl('')}
+                    className="px-2.5 py-1.5 rounded-lg border border-rose-300/30 text-xs text-rose-200 hover:bg-rose-500/20 cursor-pointer"
+                  >
+                    ፎቶ አስወግድ
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] text-white/75 mb-1">ሙሉ ስም</label>
+                <input
+                  type="text"
+                  required
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-white/75 mb-1">ስልክ ቁጥር</label>
+                <input
+                  type="text"
+                  required
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-white/75 mb-1">ሰፈር / አድራሻ</label>
+                <input
+                  type="text"
+                  required
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-white/75 mb-1">ዞን / ቀጠና</label>
+                <select
+                  value={editZone}
+                  onChange={(e) => setEditZone(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                >
+                  {BOLE_ZONES.map((z) => (
+                    <option key={z} value={z}>
+                      {z}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] text-white/75 mb-1">የቤተሰብ ስም</label>
+                <input
+                  type="text"
+                  value={editHousehold}
+                  onChange={(e) => setEditHousehold(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] text-white/75 mb-1">መንፈሳዊ ደረጃ</label>
+                <select
+                  value={editStage}
+                  onChange={(e) => setEditStage(e.target.value as SpiritualStage)}
+                  className="w-full px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                >
+                  {SPIRITUAL_STAGES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 text-xs text-white/90 pt-1">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editSmartphone}
+                  onChange={(e) => setEditSmartphone(e.target.checked)}
+                />
+                ስማርት ስልክ አለው
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editBaptized}
+                  onChange={(e) => setEditBaptized(e.target.checked)}
+                />
+                የተጠመቀ/ች
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editActive}
+                  onChange={(e) => setEditActive(e.target.checked)}
+                />
+                ንቁ አባል
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                disabled={savingEdit}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/90 cursor-pointer"
+              >
+                ሰርዝ
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit || editProcessingPhoto}
+                className="min-h-[42px] px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold disabled:opacity-60 cursor-pointer"
+              >
+                {savingEdit ? 'በማስቀመጥ ላይ...' : 'ለውጦችን አስቀምጥ'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* DELETE MEMBER CONFIRMATION MODAL */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingMember) setDeleteTarget(null);
+          }}
+        >
+          <div className="glass-panel rounded-[24px] max-w-sm w-full p-6 space-y-4 shadow-2xl border border-rose-300/25">
+            <div className="space-y-1.5">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Trash2 className="w-4 h-4 text-rose-300" />
+                አባሉን ከመዝገብ ማጥፋት
+              </h3>
+              <p className="text-xs text-white/80 leading-relaxed">
+                <strong>{deleteTarget.fullName}</strong> ({deleteTarget.badgeCode}) እና የመግቢያ መለያውን በቋሚነት ማጥፋት ይፈልጋሉ? ይህ እርምጃ አይመለስም።
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deletingMember}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/90 cursor-pointer"
+              >
+                ተመለስ
+              </button>
+              <button
+                type="button"
+                disabled={deletingMember}
+                onClick={async () => {
+                  if (!deleteTarget || deletingMember) return;
+                  setDeletingMember(true);
+                  try {
+                    const ok = await onDeleteMember(deleteTarget);
+                    if (ok) setDeleteTarget(null);
+                  } finally {
+                    setDeletingMember(false);
+                  }
+                }}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+              >
+                {deletingMember ? 'በማጥፋት ላይ...' : 'አዎ፣ አጥፋ'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

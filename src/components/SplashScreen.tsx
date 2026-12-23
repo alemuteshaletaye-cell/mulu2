@@ -11,8 +11,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ visible, onFinish })
 
   useEffect(() => {
     if (!visible) return;
-    const t1 = window.setTimeout(() => setFading(true), 1200);
-    const t2 = window.setTimeout(() => onFinish(), 1650);
+    const t1 = window.setTimeout(() => setFading(true), 320);
+    const t2 = window.setTimeout(() => onFinish(), 560);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
