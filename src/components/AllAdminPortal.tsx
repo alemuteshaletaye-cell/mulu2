@@ -556,14 +556,28 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
             </div>
 
             {!confirmResetOpen && (
-              <button
-                type="button"
-                onClick={() => setConfirmResetOpen(true)}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
-              >
-                <Trash2 className="w-4 h-4" />
-                ሁሉንም መረጃ 0 አድርግ
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onSeedStarterData && (
+                  <button
+                    type="button"
+                    disabled={seedingStarter || resettingAll}
+                    onClick={handleSeedStarter}
+                    className="min-h-[44px] px-4 py-2 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    {seedingStarter ? 'በማስገባት ላይ...' : 'ናሙና መረጃ አስገባ (Sample)'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={seedingStarter || resettingAll}
+                  onClick={() => setConfirmResetOpen(true)}
+                  className="min-h-[44px] px-4 py-2 rounded-xl border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  ሁሉንም መረጃ 0 አድርግ
+                </button>
+              </div>
             )}
           </div>
 

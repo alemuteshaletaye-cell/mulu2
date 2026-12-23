@@ -2224,26 +2224,88 @@ function AppContent() {
     }
   };
 
-  // 1-Click Starter Data Seeder (idempotent, deterministic IDs, creates bole.member / Bole@2026)
+  // 1-Click Starter Data Seeder (idempotent, deterministic IDs, restores sample data across tabs)
   const handleSeedStarterData = async () => {
     if (!user || !isAnyAdmin) return;
-    try {
-      // 1. Seed church_content/pastor_post if missing
+    const skipped: string[] = [];
+    const safeSeed = async (label: string, fn: () => Promise<void>) => {
+      try {
+        await fn();
+      } catch (err) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code || 'err')
+            : 'err';
+        console.warn(`Seed step skipped (${label}):`, err);
+        skipped.push(`${label}:${code}`);
+      }
+    };
+
+    const seedMemberSafe = async (
+      memberId: string,
+      fullDoc: Record<string, unknown>,
+      legacyDept: Record<string, string>,
+      legacyAbs: Record<string, number>
+    ) => {
+      const ref = doc(db, 'members', memberId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) return;
+      try {
+        await setDoc(ref, fullDoc);
+      } catch (err) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code || '')
+            : '';
+        if (code === 'permission-denied') {
+          const coreDoc: Record<string, unknown> = { ...fullDoc };
+          delete coreDoc.zone;
+          delete coreDoc.householdName;
+          delete coreDoc.hasSmartphone;
+          delete coreDoc.baptized;
+          delete coreDoc.spiritualStage;
+          delete coreDoc.careStatus;
+          delete coreDoc.pastoralNotes;
+          coreDoc.deptStatus = legacyDept;
+          coreDoc.absences = legacyAbs;
+          await setDoc(ref, coreDoc);
+        } else {
+          throw err;
+        }
+      }
+    };
+
+    await user.getIdToken(true).catch(() => {});
+
+    // 1. Pastor daily post (with core-field fallback)
+    await safeSeed('pastor_post', async () => {
       const postRef = doc(db, 'church_content', 'pastor_post');
-      const postSnap = await getDoc(postRef);
-      if (!postSnap.exists()) {
+      try {
         await setDoc(postRef, {
           ...DEFAULT_PASTOR_POST,
           updatedBy: user.uid,
           updatedAt: serverTimestamp(),
         });
+      } catch {
+        await setDoc(postRef, {
+          title: DEFAULT_PASTOR_POST.title,
+          verse: DEFAULT_PASTOR_POST.verse,
+          body: DEFAULT_PASTOR_POST.body,
+          weeklyProgram: DEFAULT_PASTOR_POST.weeklyProgram,
+          specialProgram: DEFAULT_PASTOR_POST.specialProgram,
+          announcement: DEFAULT_PASTOR_POST.announcement,
+          prayer: DEFAULT_PASTOR_POST.prayer,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
       }
+    });
 
-      // 2. Seed upcoming church events
+    // 2. Upcoming church events
+    await safeSeed('church_events', async () => {
       for (const ev of DEFAULT_CHURCH_EVENTS) {
         const evRef = doc(db, 'church_events', ev.id);
-        const evSnap = await getDoc(evRef);
-        if (!evSnap.exists()) {
+        if (!(await getDoc(evRef)).exists()) {
           await setDoc(evRef, {
             title: ev.title,
             category: ev.category,
@@ -2257,13 +2319,18 @@ function AppContent() {
           });
         }
       }
+    });
 
-      // 3. Seed 3 representative members (Smartphone, Servant, and Non-Smartphone Care member)
-      const m1Id = 'm_00000000000000000000000000000001';
-      const m1Ref = doc(db, 'members', m1Id);
-      if (!(await getDoc(m1Ref)).exists()) {
-        const loginKey = await deriveMemberLoginKey('bole.member', 'Bole@2026');
-        await setDoc(m1Ref, {
+    // 3. 3 representative sample members (with login bole.member / Bole@2026)
+    const m1Id = 'm_00000000000000000000000000000001';
+    const m2Id = 'm_00000000000000000000000000000002';
+    const m3Id = 'm_00000000000000000000000000000003';
+
+    await safeSeed('members', async () => {
+      const loginKey = await deriveMemberLoginKey('bole.member', 'Bole@2026');
+      await seedMemberSafe(
+        m1Id,
+        {
           id: m1Id,
           badgeCode: 'FGBC-OFF-2026',
           ownerUid: user.uid,
@@ -2285,28 +2352,29 @@ function AppContent() {
           absences: { ...ZERO_ABSENCES },
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
-        });
-        await setDoc(doc(db, 'member_logins', loginKey), {
-          memberId: m1Id,
-          username: 'bole.member',
-          badgeCode: 'FGBC-OFF-2026',
-          active: true,
-          issuedByUid: user.uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        await setDoc(doc(db, 'member_auth_index', m1Id), {
-          memberId: m1Id,
-          username: 'bole.member',
-          loginKey,
-          updatedAt: serverTimestamp(),
-        });
-      }
+        },
+        { choir: 'none', youth: 'approved', deacons: 'none', children: 'none' },
+        { choir: 0, youth: 0, deacons: 0, children: 0 }
+      );
+      await setDoc(doc(db, 'member_logins', loginKey), {
+        memberId: m1Id,
+        username: 'bole.member',
+        badgeCode: 'FGBC-OFF-2026',
+        active: true,
+        issuedByUid: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'member_auth_index', m1Id), {
+        memberId: m1Id,
+        username: 'bole.member',
+        loginKey,
+        updatedAt: serverTimestamp(),
+      });
 
-      const m2Id = 'm_00000000000000000000000000000002';
-      const m2Ref = doc(db, 'members', m2Id);
-      if (!(await getDoc(m2Ref)).exists()) {
-        await setDoc(m2Ref, {
+      await seedMemberSafe(
+        m2Id,
+        {
           id: m2Id,
           badgeCode: 'FGBC-OFF-2027',
           ownerUid: user.uid,
@@ -2327,13 +2395,14 @@ function AppContent() {
           absences: { ...ZERO_ABSENCES },
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
-        });
-      }
+        },
+        { choir: 'approved', youth: 'none', deacons: 'none', children: 'none' },
+        { choir: 0, youth: 0, deacons: 0, children: 0 }
+      );
 
-      const m3Id = 'm_00000000000000000000000000000003';
-      const m3Ref = doc(db, 'members', m3Id);
-      if (!(await getDoc(m3Ref)).exists()) {
-        await setDoc(m3Ref, {
+      await seedMemberSafe(
+        m3Id,
+        {
           id: m3Id,
           badgeCode: 'FGBC-OFF-2028',
           ownerUid: user.uid,
@@ -2354,10 +2423,14 @@ function AppContent() {
           absences: { ...ZERO_ABSENCES },
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
-        });
-      }
+        },
+        { choir: 'none', youth: 'none', deacons: 'approved', children: 'none' },
+        { choir: 0, youth: 0, deacons: 0, children: 0 }
+      );
+    });
 
-      // 4. Seed 2 starter prayers
+    // 4. Sample prayers
+    await safeSeed('prayers', async () => {
       const p1Ref = doc(db, 'prayers', 'seed_prayer_1');
       if (!(await getDoc(p1Ref)).exists()) {
         await setDoc(p1Ref, {
@@ -2373,14 +2446,13 @@ function AppContent() {
           updatedAt: serverTimestamp(),
         });
       }
-
       const p2Ref = doc(db, 'prayers', 'seed_prayer_2');
       if (!(await getDoc(p2Ref)).exists()) {
         await setDoc(p2Ref, {
           authorUid: user.uid,
           sender: 'ሳራ መኮንን',
           isAnonymous: false,
-          memberDepts: ['worship_choir'],
+          memberDepts: ['choir'],
           text: 'ለቤተክርስቲያናችን የታመሙ ቅዱሳን ፈውስ እና ለቤተሰቦቻችን ሰላም ከልብ እንጸልይ።',
           visibility: 'public',
           amenCount: 1,
@@ -2389,8 +2461,10 @@ function AppContent() {
           updatedAt: serverTimestamp(),
         });
       }
+    });
 
-      // 5. Seed 2 starter tithe receipts (create pending first, then verify first one per rules)
+    // 5. Sample tithe receipts
+    await safeSeed('receipts', async () => {
       const r1Ref = doc(db, 'receipts', 'FT260410BL01');
       if (!(await getDoc(r1Ref)).exists()) {
         await setDoc(r1Ref, {
@@ -2411,7 +2485,6 @@ function AppContent() {
           updatedAt: serverTimestamp(),
         });
       }
-
       const r2Ref = doc(db, 'receipts', 'TB260412BL02');
       if (!(await getDoc(r2Ref)).exists()) {
         await setDoc(r2Ref, {
@@ -2428,8 +2501,10 @@ function AppContent() {
           updatedAt: serverTimestamp(),
         });
       }
+    });
 
-      // 6. Seed 2 church assets
+    // 6. Sample church assets
+    await safeSeed('church_assets', async () => {
       const a1Ref = doc(db, 'church_assets', 'seed_asset_1');
       if (!(await getDoc(a1Ref)).exists()) {
         await setDoc(a1Ref, {
@@ -2444,7 +2519,6 @@ function AppContent() {
           updatedAt: serverTimestamp(),
         });
       }
-
       const a2Ref = doc(db, 'church_assets', 'seed_asset_2');
       if (!(await getDoc(a2Ref)).exists()) {
         await setDoc(a2Ref, {
@@ -2459,8 +2533,10 @@ function AppContent() {
           updatedAt: serverTimestamp(),
         });
       }
+    });
 
-      // 7. Seed 1 attendance log & 1 ministry report
+    // 7. Sample attendance & ministry report
+    await safeSeed('attendance', async () => {
       const attRef = doc(db, 'attendance', 'seed_attendance_1');
       if (!(await getDoc(attRef)).exists()) {
         await setDoc(attRef, {
@@ -2473,7 +2549,9 @@ function AppContent() {
           createdAt: serverTimestamp(),
         });
       }
+    });
 
+    await safeSeed('ministry_reports', async () => {
       const repRef = doc(db, 'ministry_reports', 'seed_report_1');
       if (!(await getDoc(repRef)).exists()) {
         await setDoc(repRef, {
@@ -2492,10 +2570,100 @@ function AppContent() {
           updatedAt: serverTimestamp(),
         });
       }
+    });
 
-      showToast(`የ${CHURCH_OFFICIAL_NAME} ናሙና መረጃዎች ተፈጥረዋል! የአባል መግቢያ፡ bole.member / Bole@2026`);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'starter_seed');
+    // 8. Sample finance expense & welcome chat message
+    await safeSeed('church_expenses', async () => {
+      const expRef = doc(db, 'church_expenses', 'seed_expense_1');
+      if (!(await getDoc(expRef)).exists()) {
+        await setDoc(expRef, {
+          title: 'የድምጽ መሳሪያ ጥገናና ማስተካከያ',
+          category: 'የአዳራሽ ጥገና',
+          amount: 2500,
+          beneficiary: 'የቦሌ ሚዲያ ቡድን',
+          note: 'ለእሁድ አምልኮ አገልግሎት የተዘጋጀ',
+          status: 'pending_pastor',
+          requestedByUid: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+
+    await safeSeed('chat_welcome', async () => {
+      const profRef = doc(db, 'chat_profiles', user.uid);
+      if (!(await getDoc(profRef)).exists()) {
+        await setDoc(profRef, {
+          chatId: user.uid,
+          displayName: user.displayName || 'የቦሌ አጥቢያ መቆጣጠሪያ',
+          roleLabel: 'መቆጣጠሪያ',
+          bio: 'የቦሌ አጥቢያ የህብረት ቻት እንኳን በደህና መጡ',
+          joined: true,
+          allowDm: true,
+          lastSeenAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const msgRef = doc(db, 'chat_group_messages', 'seed_welcome_1');
+      if (!(await getDoc(msgRef)).exists()) {
+        await setDoc(msgRef, {
+          roomId: 'main',
+          senderId: user.uid,
+          senderName: user.displayName || 'የቦሌ አጥቢያ መቆጣጠሪያ',
+          roleLabel: 'መቆጣጠሪያ',
+          text: 'እንኳን ወደ ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ የጋራ ህብረት ቻት በደህና መጡ! እርስ በርሳችን በፍቅርና በጸሎት እንበረታ።',
+          createdAt: serverTimestamp(),
+        });
+      }
+    });
+
+    // 9. Update church_stats/public immediately so home counters flip from 0 to populated
+    const seededStats: ChurchStats = {
+      memberCount: Math.max(members.length, 3),
+      departmentCount: departments.length,
+      prayerCount: Math.max(prayers.length, 2),
+      attendanceCount: Math.max(attendanceRecords.length, 1),
+      verifiedReceiptsCount: Math.max(
+        receipts.filter((r) => r.status === 'verified').length,
+        1
+      ),
+      smartphoneCount: Math.max(
+        members.filter((m) => m.hasSmartphone !== false).length,
+        2
+      ),
+      nonSmartphoneCount: Math.max(
+        members.filter((m) => m.hasSmartphone === false).length,
+        1
+      ),
+    };
+    lastSyncedStatsRef.current = JSON.stringify(seededStats);
+    setPublicStats(seededStats);
+    await safeSeed('church_stats', async () => {
+      try {
+        await setDoc(doc(db, 'church_stats', 'public'), {
+          ...seededStats,
+          updatedAt: serverTimestamp(),
+        });
+      } catch {
+        await setDoc(doc(db, 'church_stats', 'public'), {
+          memberCount: seededStats.memberCount,
+          departmentCount: seededStats.departmentCount,
+          prayerCount: seededStats.prayerCount,
+          attendanceCount: seededStats.attendanceCount,
+          verifiedReceiptsCount: seededStats.verifiedReceiptsCount,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+
+    if (skipped.length === 0) {
+      showToast('የናሙና መረጃዎች በሙሉ ተሞልተዋል! የአባል መግቢያ፡ bole.member / Bole@2026');
+    } else {
+      showToast(
+        `አብዛኛው ናሙና ተሞልቷል፤ የታለፉ (${skipped.length})፡ ${skipped.slice(0, 4).join(', ')}`,
+        true
+      );
     }
   };
 
@@ -2528,8 +2696,12 @@ function AppContent() {
       try {
         await fn();
       } catch (err) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code || 'err')
+            : 'err';
         console.warn(`Reset step skipped (${label}):`, err);
-        skipped.push(label);
+        skipped.push(`${label}:${code}`);
       }
     };
 
