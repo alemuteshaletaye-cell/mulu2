@@ -51,7 +51,9 @@ html = html.replace(
   }
 );
 
-// Inline module script tags from dist/assets and inline bundled image references inside JS
+// Inline module script tags from dist/assets, inline bundled image references inside JS,
+// and place the script at the end of <body> so the loading screen and error handler run first.
+const inlinedModuleScripts = [];
 html = html.replace(
   /<script\s+[^>]*type="module"[^>]*src="([^"]+)"[^>]*><\/script>/gi,
   (match, src) => {
@@ -90,9 +92,15 @@ html = html.replace(
     console.log(
       `Inlined JS assets: ${inlinedUrls} import.meta.url expression(s), ${inlinedPaths} ./assets/ path(s)`
     );
-    return `<script type="module">\n${js}\n</script>`;
+    inlinedModuleScripts.push(`<script type="module">\n${js}\n</script>`);
+    return '';
   }
 );
+
+if (inlinedModuleScripts.length > 0) {
+  const block = `${inlinedModuleScripts.join('\n')}\n</body>`;
+  html = html.replace(/<\/body>/i, () => block);
+}
 
 fs.writeFileSync(outHtmlPath, html, 'utf8');
 const sizeKb = Math.round(fs.statSync(outHtmlPath).size / 1024);
