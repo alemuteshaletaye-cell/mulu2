@@ -413,6 +413,69 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidChatProfile(data) {
+      return data.keys().hasAll(['chatId', 'displayName', 'roleLabel', 'joined', 'allowDm', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['chatId', 'displayName', 'roleLabel', 'bio', 'avatarUrl', 'joined', 'allowDm', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.chatId) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.roleLabel is string && data.roleLabel.size() >= 1 && data.roleLabel.size() <= 40 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 160)) &&
+        (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 200000)) &&
+        data.joined is bool &&
+        data.allowDm is bool &&
+        data.lastSeenAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatGroupMessage(data) {
+      return data.keys().hasAll(['roomId', 'senderId', 'senderName', 'roleLabel', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['roomId', 'senderId', 'senderName', 'roleLabel', 'text', 'createdAt']) &&
+        data.roomId == 'main' &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.roleLabel is string && data.roleLabel.size() >= 1 && data.roleLabel.size() <= 40 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChatThreadId(id) {
+      return id is string && id.size() >= 5 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_-]+__[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidChatThread(data) {
+      return data.keys().hasAll(['id', 'participantIds', 'idA', 'idB', 'nameA', 'nameB', 'lastMessage', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'participantIds', 'idA', 'idB', 'nameA', 'nameB', 'lastMessage', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+        isValidChatThreadId(data.id) &&
+        data.participantIds is list && data.participantIds.size() == 2 &&
+        data.participantIds[0] is string && data.participantIds[1] is string &&
+        isValidId(data.idA) && isValidId(data.idB) && data.idA != data.idB &&
+        data.participantIds[0] == data.idA && data.participantIds[1] == data.idB &&
+        data.nameA is string && data.nameA.size() >= 1 && data.nameA.size() <= 80 &&
+        data.nameB is string && data.nameB.size() >= 1 && data.nameB.size() <= 80 &&
+        data.lastMessage is string && data.lastMessage.size() <= 240 &&
+        data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatDirectMessage(data) {
+      return data.keys().hasAll(['threadId', 'senderId', 'senderName', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['threadId', 'senderId', 'senderName', 'text', 'createdAt']) &&
+        isValidChatThreadId(data.threadId) &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isOptedInChatCaller(chatId) {
+      return isValidId(chatId) &&
+        ((isVerifiedUser() && chatId == request.auth.uid) || isActiveOfficeMember(chatId)) &&
+        exists(/databases/$(database)/documents/chat_profiles/$(chatId)) &&
+        get(/databases/$(database)/documents/chat_profiles/$(chatId)).data.joined == true;
+    }
+
     // ================= COLLECTION RULES =================
 
     // 1. Admins registry
@@ -717,6 +780,126 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(songId);
+    }
+
+    // 18. Opt-In Fellowship Chat Profiles (zero PII; voluntary join/leave + DM privacy toggle)
+    match /chat_profiles/{chatId} {
+      allow get: if isValidId(chatId) && (
+        isAdmin() ||
+        isOwner(chatId) ||
+        isActiveOfficeMember(chatId) ||
+        resource.data.joined == true
+      );
+      allow list: if isAdmin() || (resource.data.joined == true && request.query.limit <= 100);
+      allow create: if isValidId(chatId) && isValidChatProfile(incoming()) &&
+        incoming().chatId == chatId &&
+        incoming().lastSeenAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isVerifiedUser() && chatId == request.auth.uid) ||
+          isActiveOfficeMember(chatId)
+        );
+      allow update: if isValidId(chatId) && isValidChatProfile(incoming()) &&
+        incoming().chatId == existing().chatId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isVerifiedUser() && chatId == request.auth.uid) ||
+          isActiveOfficeMember(chatId)
+        );
+      allow delete: if isValidId(chatId) && (
+        isAdmin() ||
+        isOwner(chatId) ||
+        isActiveOfficeMember(chatId)
+      );
+    }
+
+    // 19. Shared Fellowship Group Chat Messages (only opted-in chat profiles can post)
+    match /chat_group_messages/{msgId} {
+      allow get: if isValidId(msgId) && (isAdmin() || resource.data.roomId == 'main');
+      allow list: if isAdmin() || (resource.data.roomId == 'main' && request.query.limit <= 100);
+      allow create: if isValidId(msgId) && isValidChatGroupMessage(incoming()) &&
+        incoming().roomId == 'main' &&
+        incoming().createdAt == request.time &&
+        isOptedInChatCaller(incoming().senderId);
+      allow update: if false;
+      allow delete: if isValidId(msgId) && (
+        isAdmin() ||
+        isOwner(resource.data.senderId) ||
+        isActiveOfficeMember(resource.data.senderId)
+      );
+    }
+
+    // 20. Private 1-to-1 Chat Threads (requires BOTH participants to be opted in with allowDm=true)
+    match /chat_threads/{threadId} {
+      allow get: if isValidChatThreadId(threadId) && (
+        isAdmin() ||
+        isOwner(resource.data.idA) ||
+        isOwner(resource.data.idB) ||
+        isActiveOfficeMember(resource.data.idA) ||
+        isActiveOfficeMember(resource.data.idB)
+      );
+      allow list: if isAdmin() || (
+        request.query.limit <= 50 && (
+          (isSignedIn() && (resource.data.idA == request.auth.uid || resource.data.idB == request.auth.uid)) ||
+          (resource.data.idA is string && resource.data.idA >= 'm_' && resource.data.idA < 'n') ||
+          (resource.data.idB is string && resource.data.idB >= 'm_' && resource.data.idB < 'n')
+        )
+      );
+      allow create: if isValidChatThreadId(threadId) && isValidChatThread(incoming()) &&
+        incoming().id == threadId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOptedInChatCaller(incoming().idA) || isOptedInChatCaller(incoming().idB)) &&
+        exists(/databases/$(database)/documents/chat_profiles/$(incoming().idA)) &&
+        exists(/databases/$(database)/documents/chat_profiles/$(incoming().idB)) &&
+        get(/databases/$(database)/documents/chat_profiles/$(incoming().idA)).data.joined == true &&
+        get(/databases/$(database)/documents/chat_profiles/$(incoming().idB)).data.joined == true &&
+        get(/databases/$(database)/documents/chat_profiles/$(incoming().idA)).data.allowDm == true &&
+        get(/databases/$(database)/documents/chat_profiles/$(incoming().idB)).data.allowDm == true;
+      allow update: if isValidChatThreadId(threadId) && isValidChatThread(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().idA == existing().idA &&
+        incoming().idB == existing().idB &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'updatedAt']) &&
+        (isOwner(existing().idA) || isOwner(existing().idB) || isActiveOfficeMember(existing().idA) || isActiveOfficeMember(existing().idB));
+      allow delete: if isAdmin() && isValidChatThreadId(threadId);
+
+      match /messages/{msgId} {
+        allow get: if isValidChatThreadId(threadId) && isValidId(msgId) && (
+          isAdmin() ||
+          isOwner(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA) ||
+          isOwner(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB) ||
+          isActiveOfficeMember(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA) ||
+          isActiveOfficeMember(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB)
+        );
+        allow list: if isAdmin() || (
+          isValidChatThreadId(threadId) &&
+          request.query.limit <= 100 &&
+          exists(/databases/$(database)/documents/chat_threads/$(threadId)) && (
+            (isSignedIn() && (
+              get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA == request.auth.uid ||
+              get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB == request.auth.uid
+            )) ||
+            isActiveOfficeMember(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA) ||
+            isActiveOfficeMember(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB)
+          )
+        );
+        allow create: if isValidChatThreadId(threadId) && isValidId(msgId) && isValidChatDirectMessage(incoming()) &&
+          incoming().threadId == threadId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/chat_threads/$(threadId)) &&
+          (incoming().senderId == get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA ||
+           incoming().senderId == get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB) &&
+          isOptedInChatCaller(incoming().senderId);
+        allow update: if false;
+        allow delete: if isValidChatThreadId(threadId) && isValidId(msgId) && (
+          isAdmin() ||
+          isOwner(resource.data.senderId) ||
+          isActiveOfficeMember(resource.data.senderId)
+        );
+      }
     }
   }
 }

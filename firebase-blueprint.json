@@ -315,6 +315,69 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "artist", "audioUrl", "isActive", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ChatProfile": {
+      "title": "ChatProfile",
+      "description": "Voluntary opt-in fellowship chat profile (zero PII: no email, phone, or address).",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "roleLabel": { "type": "string", "maxLength": 40 },
+        "bio": { "type": "string", "maxLength": 160 },
+        "avatarUrl": { "type": "string", "maxLength": 200000 },
+        "joined": { "type": "boolean" },
+        "allowDm": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "displayName", "roleLabel", "joined", "allowDm", "lastSeenAt", "createdAt", "updatedAt"]
+    },
+    "ChatGroupMessage": {
+      "title": "ChatGroupMessage",
+      "description": "Shared fellowship group chat message posted by an opted-in user.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "enum": ["main"] },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "roleLabel": { "type": "string", "maxLength": 40 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderId", "senderName", "roleLabel", "text", "createdAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Private 1-to-1 chat thread metadata between two opted-in users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 260 },
+        "participantIds": { "type": "array", "items": { "type": "string" } },
+        "idA": { "type": "string", "maxLength": 128 },
+        "idB": { "type": "string", "maxLength": 128 },
+        "nameA": { "type": "string", "maxLength": 80 },
+        "nameB": { "type": "string", "maxLength": 80 },
+        "lastMessage": { "type": "string", "maxLength": 240 },
+        "lastSenderId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantIds", "idA", "idB", "nameA", "nameB", "lastMessage", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "ChatDirectMessage": {
+      "title": "ChatDirectMessage",
+      "description": "Private 1-to-1 message inside a chat thread.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "maxLength": 260 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "senderId", "senderName", "text", "createdAt"]
     }
   },
   "firestore": {
@@ -336,6 +399,10 @@
     "/church_assets/{assetId}": { "schema": "ChurchAsset", "description": "Secretariat church inventory and assets" },
     "/church_expenses/{expenseId}": { "schema": "ChurchExpense", "description": "Finance expenses and charity aid with Pastor approval" },
     "/church_events/{eventId}": { "schema": "ChurchEvent", "description": "Upcoming church programs and conferences with RSVP counts" },
-    "/church_songs/{songId}": { "schema": "WorshipSong", "description": "Daily worship songs managed by Senior Pastor for members" }
+    "/church_songs/{songId}": { "schema": "WorshipSong", "description": "Daily worship songs managed by Senior Pastor for members" },
+    "/chat_profiles/{chatId}": { "schema": "ChatProfile", "description": "Opt-in fellowship chat directory with online presence" },
+    "/chat_group_messages/{msgId}": { "schema": "ChatGroupMessage", "description": "Shared group chat room messages" },
+    "/chat_threads/{threadId}": { "schema": "ChatThread", "description": "Private 1-to-1 chat threads between opted-in users" },
+    "/chat_threads/{threadId}/messages/{msgId}": { "schema": "ChatDirectMessage", "description": "Private 1-to-1 chat messages" }
   }
 }

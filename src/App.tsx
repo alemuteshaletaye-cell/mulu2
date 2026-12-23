@@ -25,6 +25,7 @@ import {
   Command,
   LogOut,
   Menu,
+  MessageCircle,
   Moon,
   Printer,
   QrCode,
@@ -106,6 +107,7 @@ import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { SpatialBackdrop } from './components/spatial/SpatialBackdrop';
 import { SpatialToast } from './components/spatial/SpatialWidgets';
 import { StandaloneBadgeView } from './components/StandaloneBadgeView';
+import { CommunityChat } from './components/CommunityChat';
 
 const VALID_ROUTES: PortalRoute[] = [
   'member',
@@ -187,6 +189,7 @@ function AppContent() {
   const parallaxRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [badgeMember, setBadgeMember] = useState<Member | null>(null);
   const [printSheetOpen, setPrintSheetOpen] = useState(false);
   const [toast, setToast] = useState<{ msg: string; isError: boolean } | null>(null);
@@ -2783,6 +2786,15 @@ function AppContent() {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
+                onClick={() => setChatOpen(true)}
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#8ef0d6]/35 bg-[#3cc4b4]/20 text-xs font-semibold text-[#8ef0d6] hover:bg-[#3cc4b4]/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                aria-label="የህብረት ቻት ክፈት"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>ቻት</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setCommandOpen(true)}
                 className="hidden sm:inline-flex min-h-[36px] items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/18 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
               >
@@ -3214,6 +3226,33 @@ function AppContent() {
       />
 
       <OfflineIndicator />
+
+      {isAuthenticated && (
+        <CommunityChat
+          open={chatOpen}
+          onClose={() => setChatOpen(false)}
+          chatId={user ? user.uid : memberSession?.memberId || ''}
+          defaultDisplayName={
+            user
+              ? user.displayName || user.email?.split('@')[0] || 'የአመራር አባል'
+              : effectiveMember?.fullName || 'አባል'
+          }
+          defaultRoleLabel={
+            isBootstrappedAdmin
+              ? 'መቆጣጠሪያ'
+              : isPastor
+              ? 'መጋቢ'
+              : isFinance
+              ? 'ፋይናንስ'
+              : isMembershipAdmin
+              ? 'ጽህፈት ቤት'
+              : 'አባል'
+          }
+          defaultAvatarUrl={user ? user.photoURL || undefined : effectiveMember?.photoUrl || undefined}
+          isAdmin={isAnyAdmin}
+          onNotify={showToast}
+        />
+      )}
 
       {/* HAVEN GLASS TOAST */}
       {toast && <SpatialToast msg={toast.msg} isError={toast.isError} />}
