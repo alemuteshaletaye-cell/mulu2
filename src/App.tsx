@@ -1701,10 +1701,35 @@ function AppContent() {
         }
 
         // Step 1: Create member document
-        // Retry once with refreshed ID token, then fall back to the exact 14-key core
-        // schema allowed by the live Firestore ruleset if extended fields are blocked.
+        // Retry once with refreshed ID token, then fall back to the exact live-rule-compatible
+        // schema (14 core keys + 4 original dept keys: choir, youth, deacons, children).
         failedStep = `members/${memberId}`;
         let strippedOptionalFields = false;
+        const LEGACY_FOUR_DEPTS = ['choir', 'youth', 'deacons', 'children'] as const;
+        const makeLegacyMaps = (selectedDept: DeptId | '') => {
+          const legacyDeptStatus: Record<string, 'none' | 'approved'> = {};
+          const legacyAbsences: Record<string, number> = {};
+          for (const k of LEGACY_FOUR_DEPTS) {
+            legacyDeptStatus[k] = selectedDept === k ? 'approved' : 'none';
+            legacyAbsences[k] = 0;
+          }
+          return { legacyDeptStatus, legacyAbsences };
+        };
+        const buildCore14 = (includePhoto: boolean) => {
+          const { legacyDeptStatus, legacyAbsences } = makeLegacyMaps(payload.deptId);
+          const doc14: Record<string, unknown> = { ...memberDoc };
+          delete doc14.baptized;
+          delete doc14.careStatus;
+          delete doc14.hasSmartphone;
+          delete doc14.householdName;
+          delete doc14.pastoralNotes;
+          delete doc14.spiritualStage;
+          delete doc14.zone;
+          if (!includePhoto) delete doc14.photoUrl;
+          doc14.deptStatus = legacyDeptStatus;
+          doc14.absences = legacyAbsences;
+          return doc14;
+        };
         const errCodeOf = (e: unknown) =>
           typeof e === 'object' && e !== null && 'code' in e
             ? String((e as { code?: unknown }).code || '')
@@ -1718,35 +1743,29 @@ function AppContent() {
               await setDoc(memberRef, memberDoc);
             } catch (secondErr) {
               if (errCodeOf(secondErr) === 'permission-denied') {
-                const legacyDoc: Record<string, unknown> = { ...memberDoc };
-                delete legacyDoc.baptized;
-                delete legacyDoc.careStatus;
-                delete legacyDoc.hasSmartphone;
-                delete legacyDoc.householdName;
-                delete legacyDoc.pastoralNotes;
-                delete legacyDoc.spiritualStage;
-                delete legacyDoc.zone;
+                // Attempt 3: Try 14 core keys + 4 legacy depts + photoUrl (if present)
+                const core14WithPhoto = buildCore14(Boolean(memberDoc?.photoUrl));
                 try {
-                  await setDoc(memberRef, legacyDoc);
+                  await setDoc(memberRef, core14WithPhoto);
                   strippedOptionalFields = true;
-                  strippedNote = 'core-14-schema';
+                  strippedNote = 'core14-4dept';
                 } catch (thirdErr) {
-                  if (errCodeOf(thirdErr) === 'permission-denied' && 'photoUrl' in legacyDoc) {
-                    const noPhotoDoc: Record<string, unknown> = { ...legacyDoc };
-                    delete noPhotoDoc.photoUrl;
+                  if (
+                    errCodeOf(thirdErr) === 'permission-denied' &&
+                    'photoUrl' in core14WithPhoto
+                  ) {
+                    // Attempt 4: Exact 14 core keys + 4 legacy depts (no photoUrl)
+                    const core14NoPhoto = buildCore14(false);
                     try {
-                      await setDoc(memberRef, noPhotoDoc);
+                      await setDoc(memberRef, core14NoPhoto);
                       strippedOptionalFields = true;
-                      strippedNote = 'core-14-no-photo';
+                      strippedNote = 'core14-4dept-nophoto';
                     } catch (fourthErr) {
-                      strippedNote = `core14-nophoto=FAIL(${errCodeOf(fourthErr) || 'err'})`;
+                      strippedNote = `core14-4dept-nophoto=FAIL(${errCodeOf(fourthErr) || 'err'})`;
                       throw fourthErr;
                     }
-                  } else if (errCodeOf(thirdErr) === 'permission-denied') {
-                    strippedNote = `core14=FAIL(${errCodeOf(thirdErr)})`;
-                    throw thirdErr;
                   } else {
-                    strippedNote = `core14=FAIL(${errCodeOf(thirdErr) || 'err'})`;
+                    strippedNote = `core14-4dept=FAIL(${errCodeOf(thirdErr) || 'err'})`;
                     throw thirdErr;
                   }
                 }
@@ -1868,7 +1887,7 @@ function AppContent() {
                   : [];
               const exIsOffice = /^m_[a-f0-9]{32}$/.test(exId);
               const exIdEqOwner = exId === String(exData.ownerUid ?? '');
-              exDiff = ` exCount=${exKeys.length} onlyNew=[${onlyNew.join(',')}] onlyEx=[${onlyEx.join(',')}] exIsOffice=${exIsOffice} exIdEqOwner=${exIdEqOwner} exDeptCount=${exDept.length} exAbsCount=${exAbs.length} exRegLen=${String(exData.registrationType ?? '').length}`;
+              exDiff = ` exCount=${exKeys.length} onlyNew=[${onlyNew.join(',')}] onlyEx=[${onlyEx.join(',')}] exIsOffice=${exIsOffice} exIdEqOwner=${exIdEqOwner} exDept=[${exDept.join(',')}] exAbs=[${exAbs.join(',')}] exRegLen=${String(exData.registrationType ?? '').length}`;
             }
           } catch (listErr) {
             listStatus = `srvList=FAIL(${errTag(listErr)})`;
@@ -1891,7 +1910,7 @@ function AppContent() {
           const host = typeof window !== 'undefined' ? window.location.host : 'unknown';
           const proj = String(db.app.options.projectId || 'none');
           const shape = [
-            `v=core14`,
+            `v=core14-4dept`,
             `host=${host}`,
             `proj=${proj}`,
             `idMatch=${memberDoc?.id === memberId}`,
@@ -2042,6 +2061,18 @@ function AppContent() {
           delete coreDemoDoc.hasSmartphone;
           delete coreDemoDoc.careStatus;
           delete coreDemoDoc.pastoralNotes;
+          coreDemoDoc.deptStatus = {
+            choir: 'none',
+            youth: 'approved',
+            deacons: 'none',
+            children: 'none',
+          };
+          coreDemoDoc.absences = {
+            choir: 0,
+            youth: 0,
+            deacons: 0,
+            children: 0,
+          };
           await setDoc(doc(db, 'members', memberId), coreDemoDoc);
         } else {
           throw demoErr;
