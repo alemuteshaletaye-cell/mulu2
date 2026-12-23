@@ -14,7 +14,6 @@ import {
   Users,
 } from 'lucide-react';
 import { ChurchConfig, Department, DepartmentSecret, DeptId, Member, PortalRoute } from '../types';
-import { IssuedCredentialSlip } from './MembershipAdminPortal';
 
 interface AllAdminPortalProps {
   churchConfig: ChurchConfig;
@@ -24,7 +23,6 @@ interface AllAdminPortalProps {
   userEmail: string;
   onSaveConfig: (config: Omit<ChurchConfig, 'updatedAt'>) => Promise<void>;
   onNavigate: (route: PortalRoute) => void;
-  onCreateDemoMember?: () => Promise<(IssuedCredentialSlip & { memberId: string }) | null>;
   onSeedStarterData?: () => Promise<void>;
   onResetAllData?: () => Promise<void>;
   onPreviewAsMember: (memberId: string) => void;
@@ -170,7 +168,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
                 ለምዕመናን የሚሰጥ የመግቢያ ሊንክ (#/member)
               </h3>
               <p className="text-xs text-white/72 leading-relaxed">
-                ምዕመናን ይህን ሊንክ ሲከፍቱ የአመራር/አድሚን መግቢያ ሳያዩ በቀጥታ <strong>ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ</strong> ገጽ ላይ ጽህፈት ቤቱ በሰጣቸው Username እና Password ብቻ ይገባሉ።
+                ማንኛውም ሰው ይህን ሊንክ ሲከፍት በቀጥታ ወደ <strong>ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ · ዲጂታል መቅደስ</strong> መግቢያ ይወሰዳል። በጽህፈት ቤት ያልተመዘገበ ሰው መግባት አይችልም፤ አባላት የተሰጣቸውን Username እና Password ሲያስገቡ ብቻ ወደ ገጻቸው ይገባሉ።
               </p>
             </div>
 
@@ -261,7 +259,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
                   className="px-3.5 py-1.5 rounded-lg spatial-mint-btn text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  ክፈት
+                  {p.route === 'member' ? 'መግቢያ ክፈት' : 'ክፈት'}
                 </button>
               </div>
             </div>

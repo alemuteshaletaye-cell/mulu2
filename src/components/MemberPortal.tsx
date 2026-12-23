@@ -28,7 +28,6 @@ import {
   Share2,
   Sparkles,
   User,
-  UserPlus,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -67,7 +66,6 @@ interface MemberPortalProps {
   allMembers?: Member[];
   previewMemberId?: string | null;
   onSelectPreviewMember?: (memberId: string | null) => void;
-  onCreateDemoMember?: () => Promise<unknown>;
   ambiance: AmbianceTheme;
   darkMode: boolean;
   brightness: number;
@@ -113,7 +111,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   allMembers = [],
   previewMemberId = null,
   onSelectPreviewMember,
-  onCreateDemoMember,
   ambiance,
   darkMode,
   brightness,
@@ -145,7 +142,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   type MemberTab = 'home' | 'word' | 'ministries' | 'giving' | 'prayer' | 'messages';
   const [activeTab, setActiveTab] = useState<MemberTab>('home');
   const [ministryTab, setMinistryTab] = useState<'fellowship' | 'education'>('fellowship');
-  const [creatingDemo, setCreatingDemo] = useState(false);
   const [cameraFeed, setCameraFeed] = useState<'sanctuary' | 'fellowship'>('sanctuary');
   const [spatialPanelOpen, setSpatialPanelOpen] = useState(true);
 
@@ -460,25 +456,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     ))}
                   </select>
                 )}
-
-                {onCreateDemoMember && (
-                  <button
-                    type="button"
-                    disabled={creatingDemo}
-                    onClick={async () => {
-                      setCreatingDemo(true);
-                      try {
-                        await onCreateDemoMember();
-                      } finally {
-                        setCreatingDemo(false);
-                      }
-                    }}
-                    className="min-h-[44px] px-4 py-2 rounded-xl spatial-mint-btn disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    {creatingDemo ? 'በመፍጠር ላይ...' : 'የሙከራ አባል ፍጠር'}
-                  </button>
-                )}
               </div>
             </div>
           )}
@@ -555,7 +532,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   </p>
                   <p className="text-xs text-white/72 evening-muted leading-relaxed">
                     {isStaffPreview
-                      ? 'ከላይ ያለውን መምረጫ በመጠቀም የማንኛውንም አባል ባጅ፣ ህብረት እና አስራት በቀጥታ ይመልከቱ ወይም የሙከራ አባል ይፍጠሩ።'
+                      ? 'ከላይ ያለውን መምረጫ በመጠቀም በጽህፈት ቤት የተመዘገቡ አባላትን ባጅ፣ ህብረት እና አስራት በቀጥታ ይመልከቱ።'
                       : 'የአባልነት መገለጫዎ በጽህፈት ቤት በኩል ይዘጋጃል።'}
                   </p>
                 </div>

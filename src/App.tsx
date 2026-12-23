@@ -82,10 +82,8 @@ import {
 import {
   deriveMemberLoginKey,
   generateMemberDocId,
-  generateOfficePassword,
   isValidUsername,
   normalizeUsername,
-  suggestUsername,
 } from './utils/memberAuth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FgbcLogo } from './components/FgbcLogo';
@@ -147,6 +145,9 @@ const sortDescByCreatedAt = <T extends { createdAt?: unknown }>(items: T[]): T[]
 function AppContent() {
   // UI Shell State
   const [showSplash, setShowSplash] = useState(true);
+  const [explicitHashRoute, setExplicitHashRoute] = useState<PortalRoute | null>(() =>
+    parseHashRoute()
+  );
   const [route, setRoute] = useState<PortalRoute>(() => parseHashRoute() || 'member');
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -204,6 +205,8 @@ function AppContent() {
   const [memberSession, setMemberSession] = useState<MemberSession | null>(null);
   const [signingInMember, setSigningInMember] = useState(false);
   const [previewMemberId, setPreviewMemberId] = useState<string | null>(null);
+  const [adminPreviewMemberActive, setAdminPreviewMemberActive] = useState(false);
+  const skipNextHashResetRef = useRef(false);
 
   // Real Firestore Live State
   const [churchConfig, setChurchConfig] = useState<ChurchConfig>({
@@ -364,15 +367,31 @@ function AppContent() {
         return;
       }
       const next = parseHashRoute();
+      setExplicitHashRoute(next);
+      if (skipNextHashResetRef.current) {
+        skipNextHashResetRef.current = false;
+      } else {
+        setAdminPreviewMemberActive(false);
+      }
       if (next) setRoute(next);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [authReady, openBadgeByHashId]);
 
-  const navigateTo = useCallback((nextRoute: PortalRoute) => {
+  const navigateTo = useCallback((nextRoute: PortalRoute, preservePreview = false) => {
     setRoute(nextRoute);
+    setExplicitHashRoute(nextRoute);
     setMobileMenuOpen(false);
+    if (preservePreview && nextRoute === 'member') {
+      skipNextHashResetRef.current = true;
+      setAdminPreviewMemberActive(true);
+    } else {
+      setAdminPreviewMemberActive(false);
+      if (nextRoute !== 'member') {
+        setPreviewMemberId(null);
+      }
+    }
     window.location.hash = `#/${nextRoute}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -1022,11 +1041,13 @@ function AppContent() {
     setMemberSession(null);
     setCurrentMember(null);
     setPreviewMemberId(null);
+    setAdminPreviewMemberActive(false);
     if (user) {
       await signOut(auth);
     }
     showToast('ከሲስተሙ ወጥተዋል።');
     window.location.hash = '';
+    setExplicitHashRoute(null);
     setRoute('member');
   };
 
@@ -2124,106 +2145,6 @@ function AppContent() {
     }
   };
 
-  const handleCreateDemoMember = async (): Promise<
-    (IssuedCredentialSlip & { memberId: string }) | null
-  > => {
-    if (!user) return null;
-    const suffix = String(Math.floor(1000 + Math.random() * 9000));
-    const fullName = `ዳዊት ተስፋዬ (ሙከራ ${suffix})`;
-    const username = suggestUsername('dawit tesfaye', suffix);
-    const password = generateOfficePassword(8);
-    const memberId = generateMemberDocId();
-    const badgeCode = `FGBC-OFF-${suffix}`;
-    const deptStatus = {
-      ...EMPTY_DEPT_STATUS,
-      youth: 'approved' as const,
-      bible_study: 'approved' as const,
-    };
-
-    let failedPath = `members/${memberId}`;
-    try {
-      const loginKey = await deriveMemberLoginKey(username, password);
-      const demoMemberDoc: Record<string, unknown> = {
-        id: memberId,
-        badgeCode,
-        ownerUid: user.uid,
-        fullName,
-        phone: '0911223344',
-        address: 'ቦሌ መድኃኔዓለም',
-        zone: BOLE_ZONES[0],
-        householdName: 'የተስፋዬ ቤተሰብ',
-        hasSmartphone: true,
-        careStatus: 'none',
-        pastoralNotes: '',
-        username,
-        active: true,
-        hasCredentials: true,
-        registrationType: 'Office (ጽህፈት ቤት)',
-        deptStatus,
-        absences: { ...ZERO_ABSENCES },
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      try {
-        await setDoc(doc(db, 'members', memberId), demoMemberDoc);
-      } catch (demoErr) {
-        const code =
-          typeof demoErr === 'object' && demoErr !== null && 'code' in demoErr
-            ? String((demoErr as { code?: unknown }).code || '')
-            : '';
-        if (code === 'permission-denied') {
-          const coreDemoDoc: Record<string, unknown> = { ...demoMemberDoc };
-          delete coreDemoDoc.zone;
-          delete coreDemoDoc.householdName;
-          delete coreDemoDoc.hasSmartphone;
-          delete coreDemoDoc.careStatus;
-          delete coreDemoDoc.pastoralNotes;
-          coreDemoDoc.deptStatus = {
-            choir: 'none',
-            youth: 'approved',
-            deacons: 'none',
-            children: 'none',
-          };
-          coreDemoDoc.absences = {
-            choir: 0,
-            youth: 0,
-            deacons: 0,
-            children: 0,
-          };
-          await setDoc(doc(db, 'members', memberId), coreDemoDoc);
-        } else {
-          throw demoErr;
-        }
-      }
-
-      failedPath = `member_logins/${loginKey}`;
-      await setDoc(doc(db, 'member_logins', loginKey), {
-        memberId,
-        username,
-        badgeCode,
-        active: true,
-        issuedByUid: user.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      failedPath = `member_auth_index/${memberId}`;
-      await setDoc(doc(db, 'member_auth_index', memberId), {
-        memberId,
-        username,
-        loginKey,
-        updatedAt: serverTimestamp(),
-      });
-
-      setPreviewMemberId(memberId);
-      showToast(`የሙከራ አባል (@${username}) በተሳካ ሁኔታ ተፈጥሯል!`);
-      return { memberId, fullName, badgeCode, username, password };
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, failedPath);
-      return null;
-    }
-  };
-
   // 1-Click Starter Data Seeder (idempotent, deterministic IDs, restores sample data across tabs)
   const handleSeedStarterData = async () => {
     if (!user || !isAnyAdmin) return;
@@ -2972,6 +2893,9 @@ function AppContent() {
       ? 'የአባላት መዝገብ እና ጽህፈት ቤት'
       : 'የሲስተም መቆጣጠሪያ ማዕከል';
 
+  const showMemberLoginGate = route === 'member' && !memberSession && !adminPreviewMemberActive;
+  const showHomeView = !isAuthenticated || showMemberLoginGate;
+
   return (
     <div className="relative min-h-screen text-white flex flex-col">
       {/* FULL-SCREEN HAVEN SPATIAL LIVING SANCTUARY BACKDROP */}
@@ -2988,7 +2912,7 @@ function AppContent() {
       <SplashScreen visible={showSplash} onFinish={() => setShowSplash(false)} />
 
       {/* FROSTED 3-ZONE TOP BAR (shown when authenticated; HomePage uses the centered HAVEN pill bar) */}
-      {isAuthenticated && (
+      {!showHomeView && (
         <header className="sticky top-0 z-40 px-3 sm:px-6 pt-3">
           <div className="glass max-w-[1440px] mx-auto px-4 sm:px-6 h-14 rounded-full flex items-center justify-between gap-4">
             {/* Zone 1: Single-line Brand Wordmark */}
@@ -3110,7 +3034,7 @@ function AppContent() {
       )}
 
       {/* MAIN CONTENT VIEWPORT */}
-      {!isAuthenticated ? (
+      {showHomeView ? (
         <HomePage
           stats={homeStats}
           pastorPost={pastorPost}
@@ -3137,9 +3061,9 @@ function AppContent() {
           onRsvpEvent={handleRsvpEvent}
           onNotify={showToast}
           loginMode={
-            parseHashRoute() === 'member'
+            explicitHashRoute === 'member'
               ? 'member-only'
-              : parseHashRoute()
+              : explicitHashRoute
               ? 'staff-only'
               : 'both'
           }
@@ -3287,7 +3211,6 @@ function AppContent() {
                 allMembers={isAnyAdmin ? members : []}
                 previewMemberId={previewMemberId}
                 onSelectPreviewMember={setPreviewMemberId}
-                onCreateDemoMember={isAnyAdmin ? handleCreateDemoMember : undefined}
                 ambiance={ambiance}
                 darkMode={darkMode}
                 brightness={roomBrightness}
@@ -3421,12 +3344,11 @@ function AppContent() {
                   userEmail={user?.email || ''}
                   onSaveConfig={handleSaveChurchConfig}
                   onNavigate={navigateTo}
-                  onCreateDemoMember={handleCreateDemoMember}
                   onSeedStarterData={handleSeedStarterData}
                   onResetAllData={handleResetAllData}
                   onPreviewAsMember={(memberId) => {
                     setPreviewMemberId(memberId);
-                    navigateTo('member');
+                    navigateTo('member', true);
                   }}
                   onNotify={showToast}
                 />

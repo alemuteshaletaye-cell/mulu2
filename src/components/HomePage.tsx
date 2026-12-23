@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -114,12 +114,14 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNotify,
   loginMode = 'both',
 }) => {
-  const [activeTab, setActiveTab] = useState<HomeSpatialTab>(() =>
-    loginMode === 'member-only' || loginMode === 'staff-only' ? 'signin' : 'sanctuary'
-  );
+  const [activeTab, setActiveTab] = useState<HomeSpatialTab>('sanctuary');
   const [authTab, setAuthTab] = useState<'member' | 'staff'>(() =>
     loginMode === 'staff-only' ? 'staff' : 'member'
   );
+  useEffect(() => {
+    if (loginMode === 'member-only') setAuthTab('member');
+    else if (loginMode === 'staff-only') setAuthTab('staff');
+  }, [loginMode]);
   const effectiveAuthTab: 'member' | 'staff' =
     loginMode === 'member-only'
       ? 'member'
@@ -824,7 +826,13 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="lg:col-span-6 hidden lg:flex flex-col gap-4">
                 <SanctuaryCameraTile
                   title="እንኳን ወደ ቦሌ አጥቢያ በደህና መጡ"
-                  subtitle="በጽህፈት ቤት መለያ ወይም በተፈቀደ Google አካውንት ይግቡ"
+                  subtitle={
+                    loginMode === 'member-only'
+                      ? 'ጽህፈት ቤቱ በሰጣቸው የተጠቃሚ ስምና የይለፍ ቃል ይግቡ'
+                      : loginMode === 'staff-only'
+                      ? 'በተፈቀደ የአመራር Google አካውንት ይግቡ'
+                      : 'በጽህፈት ቤት መለያ ወይም በተፈቀደ Google አካውንት ይግቡ'
+                  }
                   feedMode="sanctuary"
                   videoUrl={worshipVideoUrl}
                 />
