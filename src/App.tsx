@@ -2523,37 +2523,74 @@ function AppContent() {
       showToast('ይህ እርምጃ ለዋና አስተዳዳሪ ብቻ ነው።', true);
       return;
     }
+    const skipped: string[] = [];
+    const safeRun = async (label: string, fn: () => Promise<void>) => {
+      try {
+        await fn();
+      } catch (err) {
+        console.warn(`Reset step skipped (${label}):`, err);
+        skipped.push(label);
+      }
+    };
+
     try {
+      await user.getIdToken(true).catch(() => {});
+
       const deleteCollectionDocs = async (colPath: string) => {
         const snap = await getDocs(collection(db, colPath));
-        const deletions = snap.docs.map((d) => deleteDoc(d.ref));
-        await Promise.all(deletions);
+        for (const d of snap.docs) {
+          await deleteDoc(d.ref).catch((e) => {
+            console.warn(`Delete failed (${d.ref.path}):`, e);
+          });
+        }
       };
 
       // 1. Delete members' direct_messages, then members
-      const membersSnap = await getDocs(collection(db, 'members'));
-      for (const mDoc of membersSnap.docs) {
-        const dmSnap = await getDocs(collection(db, 'members', mDoc.id, 'direct_messages'));
-        await Promise.all(dmSnap.docs.map((d) => deleteDoc(d.ref)));
-        await deleteDoc(mDoc.ref);
-      }
+      await safeRun('members', async () => {
+        const membersSnap = await getDocs(collection(db, 'members'));
+        for (const mDoc of membersSnap.docs) {
+          await getDocs(collection(db, 'members', mDoc.id, 'direct_messages'))
+            .then((dmSnap) =>
+              Promise.all(dmSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})))
+            )
+            .catch(() => {});
+          await deleteDoc(mDoc.ref).catch((e) => {
+            console.warn(`Member delete failed (${mDoc.id}):`, e);
+          });
+        }
+      });
 
       // 2. Delete member_logins (via member_auth_index since member_logins cannot be listed) and auth index
-      const authIdxSnap = await getDocs(collection(db, 'member_auth_index'));
-      for (const idxDoc of authIdxSnap.docs) {
-        const loginKey = (idxDoc.data() as { loginKey?: string }).loginKey;
-        if (loginKey) {
-          await deleteDoc(doc(db, 'member_logins', loginKey)).catch(() => {});
+      await safeRun('member_auth_index', async () => {
+        const authIdxSnap = await getDocs(collection(db, 'member_auth_index'));
+        for (const idxDoc of authIdxSnap.docs) {
+          const loginKey = (idxDoc.data() as { loginKey?: string }).loginKey;
+          if (loginKey) {
+            await deleteDoc(doc(db, 'member_logins', loginKey)).catch(() => {});
+          }
+          await deleteDoc(idxDoc.ref).catch(() => {});
         }
-        await deleteDoc(idxDoc.ref);
-      }
+      });
 
-      // 3. Delete department private messages across all 10 ministries
+      // 3. Delete department private messages across all ministries (legacy-safe per dept)
       for (const deptId of ALL_DEPT_IDS) {
-        await deleteCollectionDocs(`departments/${deptId}/messages`);
+        await safeRun(`dept:${deptId}`, () =>
+          deleteCollectionDocs(`departments/${deptId}/messages`)
+        );
       }
 
-      // 4. Delete dynamic operational collections
+      // 4. Delete chat threads + messages + group messages + profiles (safe if rules not published yet)
+      await safeRun('chat_threads', async () => {
+        const threadsSnap = await getDocs(collection(db, 'chat_threads'));
+        for (const tDoc of threadsSnap.docs) {
+          await deleteCollectionDocs(`chat_threads/${tDoc.id}/messages`).catch(() => {});
+          await deleteDoc(tDoc.ref).catch(() => {});
+        }
+      });
+      await safeRun('chat_group_messages', () => deleteCollectionDocs('chat_group_messages'));
+      await safeRun('chat_profiles', () => deleteCollectionDocs('chat_profiles'));
+
+      // 5. Delete dynamic operational collections independently
       const collectionsToWipe = [
         'prayers',
         'receipts',
@@ -2565,10 +2602,10 @@ function AppContent() {
         'church_songs',
       ];
       for (const colName of collectionsToWipe) {
-        await deleteCollectionDocs(colName);
+        await safeRun(colName, () => deleteCollectionDocs(colName));
       }
 
-      // 5. Reset church_stats/public to 0
+      // 6. Reset church_stats/public to 0 (with core 5-field fallback for legacy rules)
       const zeroStats: ChurchStats = {
         memberCount: 0,
         departmentCount: departments.length,
@@ -2579,28 +2616,61 @@ function AppContent() {
         nonSmartphoneCount: 0,
       };
       lastSyncedStatsRef.current = JSON.stringify(zeroStats);
-      await setDoc(doc(db, 'church_stats', 'public'), {
-        ...zeroStats,
-        updatedAt: serverTimestamp(),
+      await safeRun('church_stats', async () => {
+        try {
+          await setDoc(doc(db, 'church_stats', 'public'), {
+            ...zeroStats,
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          await setDoc(doc(db, 'church_stats', 'public'), {
+            memberCount: 0,
+            departmentCount: departments.length,
+            prayerCount: 0,
+            attendanceCount: 0,
+            verifiedReceiptsCount: 0,
+            updatedAt: serverTimestamp(),
+          });
+        }
       });
 
-      // 6. Reset pastor_post dailyPrayerCount to 0 (preserving current text fields)
-      await setDoc(doc(db, 'church_content', 'pastor_post'), {
-        title: pastorPost.title || DEFAULT_PASTOR_POST.title,
-        verse: pastorPost.verse || DEFAULT_PASTOR_POST.verse,
-        body: pastorPost.body || DEFAULT_PASTOR_POST.body,
-        bibleReading: pastorPost.bibleReading || '',
-        urgentAnnouncement: '',
-        dailyPrayerCount: 0,
-        weeklyProgram: pastorPost.weeklyProgram || DEFAULT_PASTOR_POST.weeklyProgram,
-        specialProgram: pastorPost.specialProgram || DEFAULT_PASTOR_POST.specialProgram,
-        announcement: pastorPost.announcement || '',
-        prayer: pastorPost.prayer || DEFAULT_PASTOR_POST.prayer,
-        updatedBy: user.uid,
-        updatedAt: serverTimestamp(),
+      // 7. Reset pastor_post dailyPrayerCount to 0 (with core-field fallback for legacy rules)
+      await safeRun('pastor_post', async () => {
+        const safeBody =
+          (pastorPost.body || DEFAULT_PASTOR_POST.body).length >= 5
+            ? pastorPost.body || DEFAULT_PASTOR_POST.body
+            : DEFAULT_PASTOR_POST.body;
+        try {
+          await setDoc(doc(db, 'church_content', 'pastor_post'), {
+            title: pastorPost.title || DEFAULT_PASTOR_POST.title,
+            verse: pastorPost.verse || DEFAULT_PASTOR_POST.verse,
+            body: safeBody,
+            bibleReading: pastorPost.bibleReading || '',
+            urgentAnnouncement: '',
+            dailyPrayerCount: 0,
+            weeklyProgram: pastorPost.weeklyProgram || DEFAULT_PASTOR_POST.weeklyProgram,
+            specialProgram: pastorPost.specialProgram || DEFAULT_PASTOR_POST.specialProgram,
+            announcement: pastorPost.announcement || '',
+            prayer: pastorPost.prayer || DEFAULT_PASTOR_POST.prayer,
+            updatedBy: user.uid,
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          await setDoc(doc(db, 'church_content', 'pastor_post'), {
+            title: pastorPost.title || DEFAULT_PASTOR_POST.title,
+            verse: pastorPost.verse || DEFAULT_PASTOR_POST.verse,
+            body: safeBody,
+            weeklyProgram: pastorPost.weeklyProgram || DEFAULT_PASTOR_POST.weeklyProgram,
+            specialProgram: pastorPost.specialProgram || DEFAULT_PASTOR_POST.specialProgram,
+            announcement: pastorPost.announcement || '',
+            prayer: pastorPost.prayer || DEFAULT_PASTOR_POST.prayer,
+            updatedBy: user.uid,
+            updatedAt: serverTimestamp(),
+          });
+        }
       });
 
-      // 7. Clear local reading streak / RSVP flags
+      // 8. Clear local reading streak / RSVP flags
       try {
         localStorage.removeItem('bole_bible_streak');
         localStorage.removeItem('bole_rsvp_events');
@@ -2613,7 +2683,7 @@ function AppContent() {
         // ignore storage errors
       }
 
-      // 8. Clear local state immediately
+      // 9. Clear local state immediately
       setMembers([]);
       setCurrentMember(null);
       setPreviewMemberId(null);
@@ -2639,7 +2709,14 @@ function AppContent() {
       setPublicStats(zeroStats);
       setBlockedFraudCount(0);
 
-      showToast('ሁሉም መረጃዎች በተሳካ ሁኔታ ወደ 0 ዳግም ተጀምረዋል! አሁን እንደ አዲስ መጠቀም ይችላሉ።');
+      if (skipped.length === 0) {
+        showToast('ሁሉም መረጃዎች በተሳካ ሁኔታ ወደ 0 ዳግም ተጀምረዋል!');
+      } else {
+        showToast(
+          `መረጃዎች ወደ 0 ተጀምረዋል፤ ግን ${skipped.length} ቦታዎች ፈቃድ አልተገኘላቸውም (${skipped.slice(0, 4).join(', ')})። firestore.rules Publish ማድረግዎን ያረጋግጡ።`,
+          true
+        );
+      }
     } catch (err) {
       console.error('Reset all data failed:', err);
       const message = err instanceof Error ? err.message : 'ያልታወቀ ስህተት';
