@@ -1004,19 +1004,29 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                                   ? `@${m.username}`
                                   : 'ስማርት ስልክ'}
                               </span>
-                              {m.hasSmartphone !== false && (
-                                <span
-                                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
-                                    /^m_[a-f0-9]{32}$/.test(m.id)
-                                      ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                                      : 'border-[#7ee8d0]/35 bg-[#7ee8d0]/12 text-[#8ef0d6]'
-                                  }`}
-                                >
-                                  {/^m_[a-f0-9]{32}$/.test(m.id)
-                                    ? 'የድሮ መለያ (Auth የለውም)'
-                                    : 'Firebase Auth'}
-                                </span>
-                              )}
+                              {m.hasSmartphone !== false && (() => {
+                                const isLegacy = m.id.startsWith('m_');
+                                const migratedTo = isLegacy
+                                  ? members.find((x) => x.migratedFromId === m.id && !x.id.startsWith('m_'))
+                                  : undefined;
+                                return (
+                                  <span
+                                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
+                                      migratedTo
+                                        ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
+                                        : isLegacy
+                                        ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                                        : 'border-[#7ee8d0]/35 bg-[#7ee8d0]/12 text-[#8ef0d6]'
+                                    }`}
+                                  >
+                                    {migratedTo
+                                      ? `ተዛውሯል (@${migratedTo.username || 'Auth'}) ✓`
+                                      : isLegacy
+                                      ? 'የድሮ መለያ (Auth የለውም)'
+                                      : 'Firebase Auth'}
+                                  </span>
+                                );
+                              })()}
                             </div>
                             <p className="text-[11px] text-white/62">
                               {m.phone} · {m.zone || m.address}
@@ -1026,18 +1036,23 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => openResetModal(m)}
-                            className="px-2.5 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <KeyRound className="w-3 h-3 text-[#8ef0d6]" />
-                            {/^m_[a-f0-9]{32}$/.test(m.id)
-                              ? 'ወደ Auth አዛውር'
-                              : m.username
-                              ? 'መግቢያ አድስ'
-                              : 'መግቢያ ስጥ'}
-                          </button>
+                          {!(
+                            m.id.startsWith('m_') &&
+                            members.some((x) => x.migratedFromId === m.id && !x.id.startsWith('m_'))
+                          ) && (
+                            <button
+                              type="button"
+                              onClick={() => openResetModal(m)}
+                              className="px-2.5 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <KeyRound className="w-3 h-3 text-[#8ef0d6]" />
+                              {m.id.startsWith('m_')
+                                ? 'ወደ Auth አዛውር'
+                                : m.username
+                                ? 'መግቢያ አድስ'
+                                : 'መግቢያ ስጥ'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onOpenBadge(m)}
@@ -1513,7 +1528,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            {/^m_[a-f0-9]{32}$/.test(resetTarget.id) && (
+            {resetTarget.id.startsWith('m_') && (
               <p className="text-[11px] text-amber-100 bg-amber-500/15 border border-amber-400/35 rounded-xl px-3 py-2 leading-relaxed">
                 ይህ አባል የድሮ መለያ ነው (ገና Firebase Auth የለውም)። እዚህ Username እና ቢያንስ 8 ፊደል ጊዜያዊ ፓስወርድ ሲያስቀምጡ አዲስ Firebase Auth መለያ ይፈጠራል፤ የድሮው መረጃ አይሰረዝም።
               </p>

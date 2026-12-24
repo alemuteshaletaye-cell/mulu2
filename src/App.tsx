@@ -2484,7 +2484,7 @@ function AppContent() {
     password: string
   ): Promise<IssuedCredentialSlip | null> => {
     if (!user) return null;
-    const isLegacyOfficeId = /^m_[a-f0-9]{32}$/.test(member.id);
+    const isLegacyOfficeId = member.id.startsWith('m_');
     if (!isLegacyOfficeId) {
       showToast(
         'ይህ አባል ቀድሞውኑ Firebase Auth አካውንት አለው። በነጻ እቅድ (Spark) ከብራውዘር ላይ ሌላ ሰው ፓስወርድ መቀየር አይቻልም (Admin SDK ወይም እውነተኛ ኢሜይል ያስፈልጋል)።',
@@ -2493,6 +2493,18 @@ function AppContent() {
       return null;
     }
 
+    const alreadyMigrated = members.find(
+      (m) => m.migratedFromId === member.id && !m.id.startsWith('m_')
+    );
+    if (alreadyMigrated) {
+      showToast(
+        `${member.fullName} ቀድሞውኑ ወደ Firebase Auth (@${alreadyMigrated.username || '—'}) ተዛውረዋል።`,
+        true
+      );
+      return null;
+    }
+
+    let createdAuthUid = '';
     try {
       const authRes = await createMemberAccountWithoutAdminLogout(
         firebaseConfig,
@@ -2500,29 +2512,86 @@ function AppContent() {
         password
       );
       const newUid = authRes.uid;
-      const rawMigrated: Record<string, unknown> = {
-        ...member,
+      createdAuthUid = newUid;
+
+      // Build migrated document explicitly using ONLY fields allowed by firestore.rules isValidMember()
+      const rawBadge = String(member.badgeCode || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '');
+      const safeBadge =
+        rawBadge.length >= 2 && rawBadge.length <= 40
+          ? rawBadge
+          : `FGBC-MIG-${Math.floor(1000 + Math.random() * 9000)}`;
+      const safeName = (member.fullName || 'አባል').trim().slice(0, VALIDATION_LIMITS.fullNameMax);
+      const safePhone = String(member.phone || '').trim().slice(0, VALIDATION_LIMITS.phoneMax);
+      const safeAddress = String(member.address || '').trim().slice(0, VALIDATION_LIMITS.addressMax);
+      const safeZone = String(member.zone || BOLE_ZONES[0]).trim().slice(0, VALIDATION_LIMITS.zoneMax);
+      const safeHousehold = String(member.householdName || '').trim().slice(0, VALIDATION_LIMITS.householdMax);
+      const safeNotes = String(member.pastoralNotes || '').trim().slice(0, 1000);
+      const validCareStatuses: CareStatus[] = [
+        'none',
+        'illness',
+        'bereavement',
+        'new_birth',
+        'wedding',
+        'follow_up',
+      ];
+      const safeCare: CareStatus =
+        member.careStatus && validCareStatuses.includes(member.careStatus)
+          ? member.careStatus
+          : 'none';
+      const validStages: SpiritualStage[] = [
+        'አዲስ አማኝ',
+        'የድህነት ትምህርት',
+        'ደቀ መዝሙር',
+        'አገልጋይ',
+      ];
+      const safeStage: SpiritualStage =
+        member.spiritualStage && validStages.includes(member.spiritualStage)
+          ? member.spiritualStage
+          : 'አዲስ አማኝ';
+      const safeRegType =
+        member.registrationType && member.registrationType.trim().length >= 1
+          ? member.registrationType.trim().slice(0, 80)
+          : 'Office (ጽህፈት ቤት)';
+
+      const migratedDoc: Record<string, unknown> = {
         id: newUid,
+        badgeCode: safeBadge,
         ownerUid: newUid,
         migratedFromId: member.id,
-        username,
+        fullName: safeName.length >= 2 ? safeName : 'አባል',
+        phone: safePhone,
+        address: safeAddress,
+        username: normalizeUsername(username),
         active: true,
         hasCredentials: true,
         mustChangePassword: true,
+        hasSmartphone: member.hasSmartphone !== false,
+        zone: safeZone,
+        householdName: safeHousehold,
+        careStatus: safeCare,
+        pastoralNotes: safeNotes,
+        baptized: Boolean(member.baptized),
+        spiritualStage: safeStage,
+        registrationType: safeRegType,
+        deptStatus: { ...EMPTY_DEPT_STATUS },
+        absences: { ...ZERO_ABSENCES },
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
-      const migratedDoc: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(rawMigrated)) {
-        if (v !== undefined) migratedDoc[k] = v;
+      if (member.photoUrl && member.photoUrl.length <= VALIDATION_LIMITS.photoUrlMax) {
+        migratedDoc.photoUrl = member.photoUrl;
       }
+
       await setDoc(doc(db, 'members', newUid), migratedDoc);
 
       // Copy existing department roster statuses to the new Firebase Auth UID (without deleting old records)
       const deptEntries = ALL_DEPT_IDS.map((deptId) => ({
         deptId,
         status: member.deptStatus?.[deptId] || 'none',
-        absences: member.absences?.[deptId] || 0,
+        absences: Math.min(500, Math.max(0, Math.floor(Number(member.absences?.[deptId] || 0)))),
       })).filter((entry) => entry.status === 'approved' || entry.status === 'pending');
 
       await Promise.all(
@@ -2530,7 +2599,7 @@ function AppContent() {
           setDoc(doc(db, 'departments', entry.deptId, 'roster', newUid), {
             memberId: newUid,
             deptId: entry.deptId,
-            fullName: member.fullName.trim().slice(0, 120),
+            fullName: (safeName.length >= 2 ? safeName : 'አባል').slice(0, 120),
             status: entry.status,
             absences: entry.absences,
             updatedAt: serverTimestamp(),
@@ -2539,12 +2608,12 @@ function AppContent() {
       );
 
       showToast(
-        `የ${member.fullName} አካውንት (@${username}) ወደ Firebase Auth ተዛውሯል! (የድሮ መረጃ አልተሰረዘም)`
+        `የ${member.fullName} አካውንት (@${normalizeUsername(username)}) ወደ Firebase Auth ተዛውሯል! (የድሮ መረጃ አልተሰረዘም)`
       );
       return {
         fullName: member.fullName,
-        badgeCode: member.badgeCode,
-        username,
+        badgeCode: safeBadge,
+        username: normalizeUsername(username),
         password,
       };
     } catch (err) {
@@ -2552,13 +2621,29 @@ function AppContent() {
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code || '')
           : '';
+      const rawMsg = err instanceof Error ? err.message : String(err || '');
       if (code === 'auth/email-already-in-use') {
-        showToast(`ይህ የተጠቃሚ ስም (@${username}) ቀድሞውኑ በFirebase Auth ተመዝግቧል።`, true);
+        showToast(
+          `ይህ የተጠቃሚ ስም (@${username}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ Username ይምረጡ።`,
+          true
+        );
       } else if (code === 'auth/operation-not-allowed') {
         showToast(
           'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።',
           true
         );
+      } else if (createdAuthUid) {
+        showToast(
+          `Firebase Auth ተፈጥሯል (@${username})፣ ግን ዳታቤዝ ላይ መጻፍ አልተቻለም (${code || rawMsg})።`,
+          true
+        );
+        console.error('Migration Firestore write failed after Auth create:', {
+          createdAuthUid,
+          memberId: member.id,
+          code,
+          rawMsg,
+          err,
+        });
       } else {
         reportMutationError(err, OperationType.UPDATE, `members/${member.id}`, 'ወደ Firebase Auth ማዛወር');
       }
