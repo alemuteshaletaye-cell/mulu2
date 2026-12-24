@@ -89,6 +89,7 @@ interface CommunityChatProps {
   defaultRoleLabel: string;
   defaultAvatarUrl?: string;
   isAdmin: boolean;
+  onSeenLatest?: (latestMs: number) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -149,6 +150,7 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
   defaultRoleLabel,
   defaultAvatarUrl,
   isAdmin,
+  onSeenLatest,
   onNotify,
 }) => {
   const [profile, setProfile] = useState<ChatProfile | null>(null);
@@ -203,6 +205,25 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
     const t = window.setInterval(() => setNowTick(Date.now()), 30000);
     return () => window.clearInterval(t);
   }, [open]);
+
+  // Mark messages seen up to the latest message currently loaded while chat is open
+  useEffect(() => {
+    if (!open || !onSeenLatest) return;
+    let latest = Date.now();
+    groupMessages.forEach((m) => {
+      const ms = toMillis(m.createdAt);
+      if (ms > latest) latest = ms;
+    });
+    threadsA.forEach((t) => {
+      const ms = toMillis(t.updatedAt);
+      if (ms > latest) latest = ms;
+    });
+    threadsB.forEach((t) => {
+      const ms = toMillis(t.updatedAt);
+      if (ms > latest) latest = ms;
+    });
+    onSeenLatest(latest);
+  }, [open, groupMessages, threadsA, threadsB, onSeenLatest]);
 
   // Subscribe to own chat_profile
   useEffect(() => {

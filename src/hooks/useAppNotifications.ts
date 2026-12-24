@@ -54,26 +54,36 @@ export function useAppIconBadge(count: number) {
  * accurate numeric unread badges for Pastor posts, department feeds, prayers, etc.
  */
 export function useSeenTimestamp(storageKey: string): [number, (ts?: number) => void] {
-  const [seenAt, setSeenAt] = useState<number>(() => {
+  const readKey = (key: string): number => {
     try {
-      const raw = Number(localStorage.getItem(storageKey) || '0');
+      const raw = Number(localStorage.getItem(key) || '0');
       return Number.isFinite(raw) && raw >= 0 ? raw : 0;
     } catch {
       return 0;
     }
-  });
+  };
+
+  const [seenAt, setSeenAt] = useState<number>(() => readKey(storageKey));
+
+  useEffect(() => {
+    setSeenAt(readKey(storageKey));
+  }, [storageKey]);
 
   const markSeen = useCallback(
     (ts?: number) => {
-      const next = Math.max(seenAt, ts ?? Date.now());
-      setSeenAt(next);
-      try {
-        localStorage.setItem(storageKey, String(next));
-      } catch {
-        // ignore storage errors
-      }
+      const candidate = ts ?? Date.now();
+      setSeenAt((prev) => {
+        const stored = readKey(storageKey);
+        const next = Math.max(prev, stored, candidate);
+        try {
+          localStorage.setItem(storageKey, String(next));
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
     },
-    [seenAt, storageKey]
+    [storageKey]
   );
 
   return [seenAt, markSeen];

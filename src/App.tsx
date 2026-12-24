@@ -12,6 +12,7 @@ import {
   increment,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -949,38 +950,54 @@ function AppContent() {
       setLeaderDeptIds([]);
     }
 
-    // Lightweight unread chat watcher (respects firestore.rules limits & participant checks)
-    const chatUid = user ? user.uid : activeMemberId;
-    if (chatUid) {
+    // Lightweight unread chat watcher — STRICTLY for Member portal sessions (never staff/admin portals)
+    if (activeMemberId) {
+      let groupFallbackUnsub: (() => void) | null = null;
+      const collectGroupTs = (snap: { forEach: (cb: (d: { data: () => unknown }) => void) => void }) => {
+        const groupTs: number[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as { senderId?: string; createdAt?: unknown };
+          if (data.senderId && data.senderId !== activeMemberId) {
+            const ms = toMillis(data.createdAt);
+            if (ms > 0) groupTs.push(ms);
+          }
+        });
+        setChatUnreadTimestamps((prev) => ({ ...prev, group: groupTs }));
+      };
       unsubs.push(
         onSnapshot(
           query(
             collection(db, 'chat_group_messages'),
             where('roomId', '==', 'main'),
+            orderBy('createdAt', 'desc'),
             limit(25)
           ),
-          (snap) => {
-            const groupTs: number[] = [];
-            snap.forEach((d) => {
-              const data = d.data() as { senderId?: string; createdAt?: unknown };
-              if (data.senderId && data.senderId !== chatUid) {
-                const ms = toMillis(data.createdAt);
-                if (ms > 0) groupTs.push(ms);
-              }
-            });
-            setChatUnreadTimestamps((prev) => ({ ...prev, group: groupTs }));
-          },
-          (err) => console.warn('Chat group badge read skipped:', err.message)
+          collectGroupTs,
+          (err) => {
+            console.warn('Chat group ordered badge read fallback:', err.message);
+            groupFallbackUnsub = onSnapshot(
+              query(
+                collection(db, 'chat_group_messages'),
+                where('roomId', '==', 'main'),
+                limit(25)
+              ),
+              collectGroupTs,
+              (fbErr) => console.warn('Chat group badge read skipped:', fbErr.message)
+            );
+          }
         )
       );
+      unsubs.push(() => {
+        if (groupFallbackUnsub) groupFallbackUnsub();
+      });
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'chat_threads'), where('idA', '==', chatUid), limit(25)),
+          query(collection(db, 'chat_threads'), where('idA', '==', activeMemberId), limit(25)),
           (snap) => {
             const ts: number[] = [];
             snap.forEach((d) => {
               const data = d.data() as { lastSenderId?: string; updatedAt?: unknown };
-              if (data.lastSenderId && data.lastSenderId !== chatUid) {
+              if (data.lastSenderId && data.lastSenderId !== activeMemberId) {
                 const ms = toMillis(data.updatedAt);
                 if (ms > 0) ts.push(ms);
               }
@@ -992,12 +1009,12 @@ function AppContent() {
       );
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'chat_threads'), where('idB', '==', chatUid), limit(25)),
+          query(collection(db, 'chat_threads'), where('idB', '==', activeMemberId), limit(25)),
           (snap) => {
             const ts: number[] = [];
             snap.forEach((d) => {
               const data = d.data() as { lastSenderId?: string; updatedAt?: unknown };
-              if (data.lastSenderId && data.lastSenderId !== chatUid) {
+              if (data.lastSenderId && data.lastSenderId !== activeMemberId) {
                 const ms = toMillis(data.updatedAt);
                 if (ms > 0) ts.push(ms);
               }
@@ -1007,6 +1024,8 @@ function AppContent() {
           (err) => console.warn('Chat dmB badge read skipped:', err.message)
         )
       );
+    } else {
+      setChatUnreadTimestamps({ group: [], dmA: [], dmB: [] });
     }
 
     return () => {
@@ -3677,26 +3696,44 @@ function AppContent() {
   // Per user instruction: Admin portal tabs (መጋቢ, ህብረት መሪ, ፋይናንስ, ጽህፈት ቤት, መቆጣጠሪያ)
   // appear EXCLUSIVELY on the Control page (`route === 'all-admin'`), NEVER on other pages.
   // The Member portal (#/member) is intentionally NOT linked from Control and strictly requires member login.
-  const activeChatUid = user ? user.uid : memberSession?.memberId || '';
+  // Chat is STRICTLY visible inside the Member portal (#/member when signed in as a member),
+  // NEVER on Control, Pastor, Leader, Finance, or Secretariat admin portals.
+  const isMemberPortalActive = route === 'member' && Boolean(memberSession);
+  const activeChatUid = isMemberPortalActive ? memberSession?.memberId || '' : '';
   const [chatSeenAt, markChatSeen] = useSeenTimestamp(
     activeChatUid ? `bole_chat_seen_${activeChatUid}` : 'bole_chat_seen_guest'
   );
 
+  const latestChatMessageMs = useMemo(() => {
+    const allTs = [
+      ...chatUnreadTimestamps.group,
+      ...chatUnreadTimestamps.dmA,
+      ...chatUnreadTimestamps.dmB,
+    ];
+    return allTs.length > 0 ? Math.max(...allTs) : 0;
+  }, [chatUnreadTimestamps]);
+
   useEffect(() => {
-    if (chatOpen) {
-      markChatSeen();
+    if (!isMemberPortalActive && chatOpen) {
+      setChatOpen(false);
     }
-  }, [chatOpen, markChatSeen]);
+  }, [isMemberPortalActive, chatOpen]);
+
+  useEffect(() => {
+    if (chatOpen && isMemberPortalActive) {
+      markChatSeen(Math.max(Date.now(), latestChatMessageMs));
+    }
+  }, [chatOpen, isMemberPortalActive, latestChatMessageMs, markChatSeen]);
 
   const chatUnreadCount = useMemo(() => {
-    if (!isAuthenticated || chatOpen) return 0;
+    if (!isMemberPortalActive || chatOpen) return 0;
     const allTs = [
       ...chatUnreadTimestamps.group,
       ...chatUnreadTimestamps.dmA,
       ...chatUnreadTimestamps.dmB,
     ];
     return allTs.filter((ms) => ms > chatSeenAt).length;
-  }, [chatOpen, chatSeenAt, chatUnreadTimestamps, isAuthenticated]);
+  }, [chatOpen, chatSeenAt, chatUnreadTimestamps, isMemberPortalActive]);
 
   const pastorBadgeCount = useMemo(
     () =>
@@ -3734,10 +3771,10 @@ function AppContent() {
 
   const totalAppBadgeCount = useMemo(() => {
     if (!isAuthenticated) return 0;
-    if (memberSession && !user) {
+    if (isMemberPortalActive) {
       return memberUnreadDmCount + chatUnreadCount;
     }
-    let total = chatUnreadCount;
+    let total = 0;
     if (isPastor) total += pastorBadgeCount;
     if (isFinance) total += financeBadgeCount;
     if (isMembershipAdmin) total += secretariatBadgeCount;
@@ -3750,14 +3787,13 @@ function AppContent() {
     isAuthenticated,
     isDeptLeader,
     isFinance,
+    isMemberPortalActive,
     isMembershipAdmin,
     isPastor,
     leaderBadgeCount,
-    memberSession,
     memberUnreadDmCount,
     pastorBadgeCount,
     secretariatBadgeCount,
-    user,
   ]);
 
   useAppIconBadge(totalAppBadgeCount);
@@ -3926,23 +3962,25 @@ function AppContent() {
 
             {/* Zone 3: Single Primary Action */}
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  markChatSeen();
-                  setChatOpen(true);
-                }}
-                className="relative min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#8ef0d6]/35 bg-[#3cc4b4]/20 text-xs font-semibold text-[#8ef0d6] hover:bg-[#3cc4b4]/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                aria-label="የህብረት ቻት ክፈት"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>ቻት</span>
-                {chatUnreadCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
-                    {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
-                  </span>
-                )}
-              </button>
+              {isMemberPortalActive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    markChatSeen(Math.max(Date.now(), latestChatMessageMs));
+                    setChatOpen(true);
+                  }}
+                  className="relative min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#8ef0d6]/35 bg-[#3cc4b4]/20 text-xs font-semibold text-[#8ef0d6] hover:bg-[#3cc4b4]/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  aria-label="የህብረት ቻት ክፈት"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>ቻት</span>
+                  {chatUnreadCount > 0 && (
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                      {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
+                    </span>
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setCommandOpen(true)}
@@ -4397,34 +4435,19 @@ function AppContent() {
 
       <OfflineIndicator />
 
-      {isAuthenticated && (
+      {isMemberPortalActive && memberSession && (
         <CommunityChat
           open={chatOpen}
           onClose={() => {
-            markChatSeen();
+            markChatSeen(Math.max(Date.now(), latestChatMessageMs));
             setChatOpen(false);
           }}
-          chatId={user ? user.uid : memberSession?.memberId || ''}
-          defaultDisplayName={
-            user
-              ? user.displayName || user.email?.split('@')[0] || 'የአመራር አባል'
-              : effectiveMember?.fullName || 'አባል'
-          }
-          defaultRoleLabel={
-            isBootstrappedAdmin
-              ? 'መቆጣጠሪያ'
-              : isPastor
-              ? 'መጋቢ'
-              : isFinance
-              ? 'ፋይናንስ'
-              : isMembershipAdmin
-              ? 'ጽህፈት ቤት'
-              : isDeptLeader
-              ? 'የዘርፍ መሪ'
-              : 'አባል'
-          }
-          defaultAvatarUrl={user ? user.photoURL || undefined : effectiveMember?.photoUrl || undefined}
-          isAdmin={isAnyAdmin}
+          chatId={memberSession.memberId}
+          defaultDisplayName={effectiveMember?.fullName || 'አባል'}
+          defaultRoleLabel="አባል"
+          defaultAvatarUrl={effectiveMember?.photoUrl || undefined}
+          isAdmin={false}
+          onSeenLatest={(ms) => markChatSeen(ms)}
           onNotify={showToast}
         />
       )}
