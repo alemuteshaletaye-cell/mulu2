@@ -4,7 +4,6 @@ import {
   Check,
   Copy,
   ExternalLink,
-  Eye,
   KeyRound,
   Save,
   Settings,
@@ -13,21 +12,19 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { ChurchConfig, Department, DepartmentSecret, DeptId, Member, PortalRoute } from '../types';
+import { ChurchConfig, Department, DepartmentSecret, DeptId, PortalRoute } from '../types';
 import { AdminChatExport } from './AdminChatExport';
 
 interface AllAdminPortalProps {
   churchConfig: ChurchConfig;
   departments: Department[];
   departmentSecrets: Record<DeptId, DepartmentSecret>;
-  members: Member[];
   userEmail: string;
   userUid: string;
   onSaveConfig: (config: Omit<ChurchConfig, 'updatedAt'>) => Promise<void>;
   onNavigate: (route: PortalRoute) => void;
   onSeedStarterData?: () => Promise<void>;
   onResetAllData?: () => Promise<void>;
-  onPreviewAsMember: (memberId: string) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -35,14 +32,12 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
   churchConfig,
   departments,
   departmentSecrets,
-  members,
   userEmail,
   userUid,
   onSaveConfig,
   onNavigate,
   onSeedStarterData,
   onResetAllData,
-  onPreviewAsMember,
   onNotify,
 }) => {
   const [pastorEmails, setPastorEmails] = useState('');
@@ -104,32 +99,25 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
     }
   };
 
-  const digitalMembers = members.filter((m) => m.hasSmartphone !== false && m.hasCredentials);
-
   const portals: { route: PortalRoute; title: string; subtitle: string }[] = [
     {
-      route: 'member',
-      title: '1. የምዕመናን ገጽ (Member Sanctuary)',
-      subtitle: 'ዕለታዊ ቃል፣ ንባብ፣ 10 ዘርፎች፣ QR ባጅ፣ አስራት እና የጸሎት ገጽ',
-    },
-    {
       route: 'pastor',
-      title: '2. የመጋቢው ዳሽቦርድ (Senior Pastor)',
+      title: '1. የመጋቢው ዳሽቦርድ (Senior Pastor)',
       subtitle: 'ዕለታዊ ስቱዲዮ፣ የእረኝነት ክትትል፣ ሪፖርቶች፣ የወጪ ፈቃድ እና የመሪ ኮዶች',
     },
     {
       route: 'leader',
-      title: '3. የህብረት መሪዎች ፖርታል (10 Ministries)',
+      title: '2. የህብረት መሪዎች ፖርታል (10 Ministries)',
       subtitle: 'የአባላት ፈቃድ ማጽደቂያ፣ መገኘት፣ ሪፖርት መላኪያ እና የዘርፍ መልዕክቶች',
     },
     {
       route: 'finance',
-      title: '4. የፋይናንስ እና ርህራሄ አስተዳደር (Finance)',
+      title: '3. የፋይናንስ እና ርህራሄ አስተዳደር (Finance)',
       subtitle: 'የአስራትና መባ ደረሰኝ ማረጋገጫ፣ የወጪ ጥያቄ እና የህትመት ደረሰኝ',
     },
     {
       route: 'membership-admin',
-      title: '5. የአባላት መዝገብ እና ጽህፈት ቤት (Secretariat)',
+      title: '4. የአባላት መዝገብ እና ጽህፈት ቤት (Secretariat)',
       subtitle: 'ስማርትፎን/ከስማርትፎን ውጭ ምዝገባ፣ ቀጠና፣ ንብረት እና ምስክር ወረቀት',
     },
   ];
@@ -149,7 +137,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
                 የሁሉም ፖርታሎች መግቢያ፣ የምዕመናን ሊንክ እና የተፈቀዱ ኢሜይሎች
               </h2>
               <p className="text-xs text-white/80 mt-1">
-                አሁን በገቡበት <strong>{userEmail}</strong> ኢሜይል ሁሉንም 6 ፖርታሎች ያለ ገደብ መክፈትና መፈተሽ ይችላሉ።
+                አሁን በገቡበት <strong>{userEmail}</strong> ኢሜይል የአስተዳደር ፖርታሎችን (መጋቢ፣ ህብረት መሪ፣ ፋይናንስ፣ ጽህፈት ቤት እና መቆጣጠሪያ) ማስተዳደር ይችላሉ። የምዕመናን ገጽ (#/member) በአባላት መግቢያ ብቻ ይከፈታል።
               </p>
             </div>
             <div className="bg-white/12 backdrop-blur-md border border-white/20 rounded-[24px] px-4 py-2.5 text-xs">
@@ -162,7 +150,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
           </div>
         </div>
 
-        {/* MEMBER SHAREABLE LINK & EXISTING MEMBER PREVIEW */}
+        {/* MEMBER SHAREABLE LOGIN LINK */}
         <div className="p-6 border-b border-white/12 bg-white/[0.04] space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1 max-w-2xl">
@@ -202,32 +190,6 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
               )}
             </div>
           </div>
-
-          {digitalMembers.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-[11px] font-semibold text-white/62">
-                በነባር አባላት ስም የምዕመናን ገጽን በቅድመ-ዕይታ ይክፈቱ ({digitalMembers.length})፦
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {digitalMembers.slice(0, 8).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => onPreviewAsMember(m.id)}
-                    className="px-3 py-1.5 rounded-lg border border-white/20 glass-panel hover:border-[#1B6CA8] text-xs font-medium text-white/90 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                  >
-                    <Eye className="w-3.5 h-3.5 text-[#8ef0d6]" />
-                    <span>{m.fullName}</span>
-                    {m.username && (
-                      <span className="font-mono-num text-[11px] text-white/55">
-                        @{m.username}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* DIRECT PORTAL LAUNCHER */}
@@ -262,7 +224,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
                   className="px-3.5 py-1.5 rounded-lg spatial-mint-btn text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  {p.route === 'member' ? 'መግቢያ ክፈት' : 'ክፈት'}
+                  ክፈት
                 </button>
               </div>
             </div>

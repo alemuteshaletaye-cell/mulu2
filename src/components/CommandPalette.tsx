@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen,
   ClipboardList,
   Globe,
   Moon,
@@ -106,16 +105,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     // STRICT RULE: Portal navigation links appear ONLY on the Control (all-admin) page
     if (showPortalLinks) {
       base.unshift(
-        {
-          id: 'nav-member',
-          label: 'የምዕመናን ገጽ (Member Portal)',
-          meta: '#/member',
-          icon: <BookOpen className="w-4 h-4" />,
-          action: () => {
-            onNavigate('member');
-            onClose();
-          },
-        },
         {
           id: 'nav-pastor',
           label: 'የመጋቢው ዳሽቦርድ (Senior Pastor)',

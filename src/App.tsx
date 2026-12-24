@@ -20,7 +20,6 @@ import {
 } from 'firebase/firestore';
 import {
   AlertCircle,
-  BookOpen,
   ClipboardList,
   Command,
   Eye,
@@ -216,9 +215,6 @@ function AppContent() {
   // 2. Office-Issued Username + Password -> Members ONLY (strictly in React memory)
   const [memberSession, setMemberSession] = useState<MemberSession | null>(null);
   const [signingInMember, setSigningInMember] = useState(false);
-  const [previewMemberId, setPreviewMemberId] = useState<string | null>(null);
-  const [adminPreviewMemberActive, setAdminPreviewMemberActive] = useState(false);
-  const skipNextHashResetRef = useRef(false);
 
   // Real Firestore Live State
   const [churchConfig, setChurchConfig] = useState<ChurchConfig>({
@@ -397,30 +393,16 @@ function AppContent() {
       }
       const next = parseHashRoute();
       setExplicitHashRoute(next);
-      if (skipNextHashResetRef.current) {
-        skipNextHashResetRef.current = false;
-      } else {
-        setAdminPreviewMemberActive(false);
-      }
       if (next) setRoute(next);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [authReady, openBadgeByHashId]);
 
-  const navigateTo = useCallback((nextRoute: PortalRoute, preservePreview = false) => {
+  const navigateTo = useCallback((nextRoute: PortalRoute) => {
     setRoute(nextRoute);
     setExplicitHashRoute(nextRoute);
     setMobileMenuOpen(false);
-    if (preservePreview && nextRoute === 'member') {
-      skipNextHashResetRef.current = true;
-      setAdminPreviewMemberActive(true);
-    } else {
-      setAdminPreviewMemberActive(false);
-      if (nextRoute !== 'member') {
-        setPreviewMemberId(null);
-      }
-    }
     window.location.hash = `#/${nextRoute}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -965,24 +947,6 @@ function AppContent() {
     user,
   ]);
 
-  // Also stream Direct Messages when an Admin previews a specific member in Member Portal
-  useEffect(() => {
-    if (!authReady || !isAnyAdmin || activeMemberId || !previewMemberId) return;
-    const unsub = onSnapshot(
-      query(
-        collection(db, 'members', previewMemberId, 'direct_messages'),
-        where('memberId', '==', previewMemberId)
-      ),
-      (snap) => {
-        const list: DirectMessage[] = [];
-        snap.forEach((d) => list.push({ ...(d.data() as DirectMessage), id: d.id }));
-        setDirectMessages(sortDescByCreatedAt(list));
-      },
-      (err) => console.warn('Preview direct messages read skipped:', err.message)
-    );
-    return () => unsub();
-  }, [activeMemberId, authReady, isAnyAdmin, previewMemberId]);
-
   // Subscribe to ALL 10 of the logged-in member's own fixed roster docs (single source of truth for Member view & revocation)
   useEffect(() => {
     if (!authReady || !activeMemberId) {
@@ -1294,8 +1258,6 @@ function AppContent() {
   const handleSignOut = async () => {
     setMemberSession(null);
     setCurrentMember(null);
-    setPreviewMemberId(null);
-    setAdminPreviewMemberActive(false);
     try {
       if (auth.currentUser) {
         await signOut(auth);
@@ -1361,18 +1323,12 @@ function AppContent() {
       });
       return { ...currentMember, deptStatus, absences };
     }
-    if (isAnyAdmin && previewMemberId) {
-      return membersWithRoster.find((m) => m.id === previewMemberId) || null;
-    }
     return null;
   }, [
     currentMember,
-    isAnyAdmin,
     memberRosterAbsences,
     memberRosterStatus,
     memberSession,
-    membersWithRoster,
-    previewMemberId,
   ]);
 
   // ================= FIRESTORE MUTATION HANDLERS =================
@@ -2814,9 +2770,6 @@ function AppContent() {
       if (badgeMember?.id === member.id) {
         setBadgeMember(null);
       }
-      if (previewMemberId === member.id) {
-        setPreviewMemberId(null);
-      }
       showToast(`${member.fullName} ከመዝገብ ተሰርዟል።`);
       return true;
     } catch (err) {
@@ -3460,7 +3413,6 @@ function AppContent() {
       // 9. Clear local state immediately
       setMembers([]);
       setCurrentMember(null);
-      setPreviewMemberId(null);
       setDirectMessages([]);
       setPrayers([]);
       setReceipts([]);
@@ -3499,14 +3451,14 @@ function AppContent() {
   };
 
   // ================= STRICT CONTROL-PAGE-ONLY PORTAL VISIBILITY =================
-  // Per user instruction: The portal tabs (ምዕመናን, መጋቢ, ህብረት መሪ, ፋይናንስ, ጽህፈት ቤት, መቆጣጠሪያ)
-  // appear EXCLUSIVELY on the Control page (`route === 'all-admin'`), NEVER on other pages!
+  // Per user instruction: Admin portal tabs (መጋቢ, ህብረት መሪ, ፋይናንስ, ጽህፈት ቤት, መቆጣጠሪያ)
+  // appear EXCLUSIVELY on the Control page (`route === 'all-admin'`), NEVER on other pages.
+  // The Member portal (#/member) is intentionally NOT linked from Control and strictly requires member login.
   const showControlPortalLinks = route === 'all-admin' && isBootstrappedAdmin;
 
   const controlPortalNavItems = useMemo(() => {
     if (!showControlPortalLinks) return [];
     return [
-      { id: 'member' as PortalRoute, label: 'ምዕመናን', icon: <BookOpen className="w-4 h-4" /> },
       { id: 'pastor' as PortalRoute, label: 'መጋቢ', icon: <ShieldCheck className="w-4 h-4" /> },
       { id: 'leader' as PortalRoute, label: 'ህብረት መሪ', icon: <Users className="w-4 h-4" /> },
       { id: 'finance' as PortalRoute, label: 'ፋይናንስ', icon: <Wallet className="w-4 h-4" /> },
@@ -3574,7 +3526,7 @@ function AppContent() {
       ? 'የአባላት መዝገብ እና ጽህፈት ቤት'
       : 'የሲስተም መቆጣጠሪያ ማዕከል';
 
-  const showMemberLoginGate = route === 'member' && !memberSession && !adminPreviewMemberActive;
+  const showMemberLoginGate = route === 'member' && !memberSession;
   const showHomeView = !isAuthenticated || showMemberLoginGate;
 
   return (
@@ -3885,13 +3837,12 @@ function AppContent() {
               </div>
             </div>
 
-            {route === 'member' && (
+            {route === 'member' && memberSession && (
               <MemberPortal
                 currentMember={effectiveMember}
-                isStaffPreview={Boolean(isAnyAdmin && !memberSession)}
-                allMembers={isAnyAdmin ? membersWithRoster : []}
-                previewMemberId={previewMemberId}
-                onSelectPreviewMember={setPreviewMemberId}
+                isStaffPreview={false}
+                allMembers={[]}
+                previewMemberId={null}
                 ambiance={ambiance}
                 darkMode={darkMode}
                 brightness={roomBrightness}
@@ -4026,17 +3977,12 @@ function AppContent() {
                   churchConfig={churchConfig}
                   departments={departments}
                   departmentSecrets={departmentSecrets}
-                  members={membersWithRoster}
                   userEmail={user?.email || ''}
                   userUid={user?.uid || ''}
                   onSaveConfig={handleSaveChurchConfig}
                   onNavigate={navigateTo}
                   onSeedStarterData={handleSeedStarterData}
                   onResetAllData={handleResetAllData}
-                  onPreviewAsMember={(memberId) => {
-                    setPreviewMemberId(memberId);
-                    navigateTo('member', true);
-                  }}
                   onNotify={showToast}
                 />
               ) : (
