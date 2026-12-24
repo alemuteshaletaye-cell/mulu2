@@ -16,6 +16,7 @@ import {
   Download,
   FileText,
   Home,
+  Info,
   KeyRound,
   Mail,
   Package,
@@ -36,10 +37,12 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ALL_DEPT_IDS,
   AssetCondition,
   BOLE_ZONES,
   ChurchAsset,
   Department,
+  DepartmentRosterEntry,
   DeptId,
   Member,
   NameCorrectionRequest,
@@ -59,7 +62,9 @@ import {
   suggestUsername,
 } from '../utils/memberAuth';
 import { AnimatedCounter } from './AnimatedCounter';
+import { FamilyLinkInput } from './FamilyLinkInput';
 import { FgbcLogo } from './FgbcLogo';
+import { MemberInfoModal } from './MemberInfoModal';
 
 export interface IssuedCredentialSlip {
   fullName: string;
@@ -74,6 +79,7 @@ type CertificateType = 'baptism' | 'marriage' | 'dedication' | 'transfer';
 interface MembershipAdminPortalProps {
   members: Member[];
   departments: Department[];
+  deptRoster?: Record<DeptId, DepartmentRosterEntry[]>;
   assets: ChurchAsset[];
   nameRequests?: NameCorrectionRequest[];
   passwordResetRequests?: PasswordResetRequest[];
@@ -177,6 +183,7 @@ const CERTIFICATE_META: Record<
 export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   members,
   departments,
+  deptRoster = {} as Record<DeptId, DepartmentRosterEntry[]>,
   assets,
   nameRequests = [],
   passwordResetRequests = [],
@@ -256,6 +263,9 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   // Delete member confirmation modal
   const [deleteTarget, setDeleteTarget] = useState<Member | null>(null);
   const [deletingMember, setDeletingMember] = useState(false);
+
+  // Member full info modal (linked family + attendance activity)
+  const [infoTarget, setInfoTarget] = useState<Member | null>(null);
 
   // Directory filters
   const [search, setSearch] = useState('');
@@ -789,12 +799,12 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                     placeholder="ስልክ ቁጥር (09...) *"
                     className="px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
                   />
-                  <input
-                    type="text"
+                  <FamilyLinkInput
                     value={householdName}
-                    onChange={(e) => setHouseholdName(e.target.value)}
-                    placeholder="የቤተሰብ ስም (Family Link)"
-                    className="px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                    onChange={setHouseholdName}
+                    members={activeRegistryMembers}
+                    placeholder="ቤተሰብ ሊንክ (ስም/ቤተሰብ ይጻፉ)"
+                    inputClassName="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
                   />
                 </div>
 
@@ -1061,10 +1071,20 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                             )}
                           </div>
                           <div className="min-w-0 space-y-0.5">
+                            {m.householdName && (
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#3cc4b4]/15 border border-[#7ee8d0]/30 text-[10px] font-semibold text-[#8ef0d6] mb-0.5">
+                                <Home className="w-3 h-3 shrink-0" />
+                                <span className="truncate">ቤተሰብ፡ {m.householdName}</span>
+                              </div>
+                            )}
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold text-white">
+                              <button
+                                type="button"
+                                onClick={() => setInfoTarget(m)}
+                                className="text-xs font-bold text-white hover:text-[#8ef0d6] transition-colors cursor-pointer text-left"
+                              >
                                 {m.fullName}
-                              </span>
+                              </button>
                               <span className="text-[11px] font-mono-num text-white/62">
                                 {m.badgeCode}
                               </span>
@@ -1108,12 +1128,36 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                             </div>
                             <p className="text-[11px] text-white/62">
                               {m.phone} · {m.zone || m.address}
-                              {m.householdName ? ` · ቤተሰብ፡ ${m.householdName}` : ''}
+                              {(() => {
+                                let presentSum = 0;
+                                let absentSum = 0;
+                                ALL_DEPT_IDS.forEach((did) => {
+                                  const r = (deptRoster[did] || []).find((e) => e.memberId === m.id);
+                                  presentSum += Number(r?.presentCount ?? 0);
+                                  absentSum += Number(r?.absences ?? m.absences?.[did] ?? 0);
+                                });
+                                if (presentSum === 0 && absentSum === 0) return null;
+                                return (
+                                  <span className="ml-1.5 font-mono-num">
+                                    · <span className="text-emerald-300">✓ {presentSum}</span>{' '}
+                                    <span className="text-rose-300">✗ {absentSum}</span>
+                                  </span>
+                                );
+                              })()}
                             </p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => setInfoTarget(m)}
+                            className="px-2 py-1.5 rounded-lg border border-[#7ee8d0]/35 bg-[#3cc4b4]/15 hover:bg-[#3cc4b4]/25 text-[#8ef0d6] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            title="የአባሉ ሙሉ መረጃ፣ ቤተሰብ እና አቴንዳንስ"
+                          >
+                            <Info className="w-3.5 h-3.5" />
+                            መረጃ
+                          </button>
                           {!(
                             m.id.startsWith('m_') &&
                             members.some((x) => x.migratedFromId === m.id && !x.id.startsWith('m_'))
@@ -2169,12 +2213,14 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-white/75 mb-1">የቤተሰብ ስም</label>
-                <input
-                  type="text"
+                <label className="block text-[11px] text-white/75 mb-1">የቤተሰብ ስም (ሊንክ)</label>
+                <FamilyLinkInput
                   value={editHousehold}
-                  onChange={(e) => setEditHousehold(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  onChange={setEditHousehold}
+                  members={activeRegistryMembers}
+                  excludeMemberId={editTarget?.id}
+                  placeholder="ስም ወይም ቤተሰብ ይጻፉ..."
+                  inputClassName="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -2288,6 +2334,17 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {infoTarget && (
+        <MemberInfoModal
+          member={infoTarget}
+          allMembers={activeRegistryMembers}
+          departments={departments}
+          deptRoster={deptRoster}
+          onClose={() => setInfoTarget(null)}
+          onSelectMember={(next) => setInfoTarget(next)}
+          onOpenBadge={onOpenBadge}
+        />
       )}
     </div>
   );

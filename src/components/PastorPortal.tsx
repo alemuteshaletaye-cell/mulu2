@@ -22,6 +22,8 @@ import {
   FileText,
   Heart,
   HeartPulse,
+  Home,
+  Info,
   KeyRound,
   Music2,
   PenLine,
@@ -40,12 +42,14 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ALL_DEPT_IDS,
   AttendanceRecord,
   CARE_STATUS_LABELS,
   CareStatus,
   ChurchEvent,
   ChurchExpense,
   Department,
+  DepartmentRosterEntry,
   DepartmentSecret,
   DeptId,
   EventCategory,
@@ -66,6 +70,7 @@ import {
   useNowTick,
 } from '../utils/retention';
 import { AnimatedCounter } from './AnimatedCounter';
+import { MemberInfoModal } from './MemberInfoModal';
 
 interface PastorPortalProps {
   members: Member[];
@@ -76,6 +81,7 @@ interface PastorPortalProps {
   worshipSongs?: WorshipSong[];
   prayers: PrayerRequest[];
   attendanceRecords: AttendanceRecord[];
+  deptRoster?: Record<DeptId, DepartmentRosterEntry[]>;
   ministryReports: MinistryReport[];
   expenses: ChurchExpense[];
   onPublishPastorPost: (post: Omit<PastorPost, 'updatedBy' | 'updatedAt'>) => Promise<void>;
@@ -112,6 +118,7 @@ interface PastorPortalProps {
   onSendDirectMessage: (member: Member, text: string) => Promise<void>;
   onUpdateMemberCare: (member: Member, careStatus: CareStatus, pastoralNotes: string) => Promise<void>;
   onAcknowledgeReport: (report: MinistryReport, pastorNote: string) => Promise<void>;
+  onMarkAttendanceSeen?: (record: AttendanceRecord) => Promise<void>;
   onDecideExpense: (expense: ChurchExpense, status: 'approved' | 'rejected') => Promise<void>;
   onOpenPrintSheet: () => void;
   onOpenBadge: (member: Member) => void;
@@ -128,6 +135,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   worshipSongs = [],
   prayers,
   attendanceRecords,
+  deptRoster = {} as Record<DeptId, DepartmentRosterEntry[]>,
   ministryReports,
   expenses,
   onPublishPastorPost,
@@ -141,6 +149,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   onSendDirectMessage,
   onUpdateMemberCare,
   onAcknowledgeReport,
+  onMarkAttendanceSeen,
   onDecideExpense,
   onOpenPrintSheet,
   onOpenBadge,
@@ -214,6 +223,9 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   // Ministry Report Note drafts
   const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
 
+  // Member full info modal (linked family + attendance activity)
+  const [infoTarget, setInfoTarget] = useState<Member | null>(null);
+
   useEffect(() => {
     setTitle(pastorPost.title);
     setVerse(pastorPost.verse);
@@ -279,6 +291,16 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   const pendingReportsCount = useMemo(
     () => ministryReports.filter((r) => !r.acknowledged).length,
     [ministryReports]
+  );
+
+  const sentAttendanceReports = useMemo(
+    () => attendanceRecords.filter((r) => r.sentToPastor),
+    [attendanceRecords]
+  );
+
+  const unseenAttendanceCount = useMemo(
+    () => sentAttendanceReports.filter((r) => !r.pastorSeen).length,
+    [sentAttendanceReports]
   );
 
   const pendingExpenses = useMemo(
@@ -606,7 +628,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
             [
               ['overview', 'ትንታኔ እና ጸሎቶች', prayers.filter((p) => !p.prayed).length],
               ['studio', 'የዕለት ቃል እና ፕሮግራሞች', 0],
-              ['reports', 'ሪፖርቶች እና ወጪ', pendingReportsCount + pendingExpenses.length],
+              ['reports', 'ሪፖርቶች እና ወጪ', pendingReportsCount + pendingExpenses.length + unseenAttendanceCount],
               ['leaders', `የ10 ዘርፎች መሪዎች (${departments.length})`, 0],
             ] as const
           ).map(([id, label, badgeCount]) => (
@@ -1382,8 +1404,96 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
         </div>
       )}
 
-      {/* TAB 3: SUBMITTED MINISTRY LEADER REPORTS & FINANCE EXPENSE APPROVALS */}
+      {/* TAB 3: SUBMITTED MINISTRY LEADER REPORTS, SENT ATTENDANCE & FINANCE EXPENSE APPROVALS */}
       {activeTab === 'reports' && (
+        <div className="space-y-6">
+          {/* Dedicated Fellowship Daily Attendance Reports sent specifically to the Pastor */}
+          <section className="glass-panel rounded-[24px] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <ClipboardCheck className="w-4 h-4 text-[#8ef0d6]" />
+                ከህብረት መሪዎች የተላኩ የዕለት አቴንዳንስ መረጃዎች
+                {unseenAttendanceCount > 0 && (
+                  <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+                    {unseenAttendanceCount}
+                  </span>
+                )}
+              </h3>
+              <span className="text-xs font-mono-num text-white/60">
+                {sentAttendanceReports.length} የተላኩ መዝገቦች
+              </span>
+            </div>
+
+            {sentAttendanceReports.length === 0 ? (
+              <p className="py-6 text-center text-xs text-white/62">
+                እስካሁን ከህብረት መሪዎች በተለየ የተላከ የዕለት አቴንዳንስ መረጃ የለም።
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {sentAttendanceReports.map((att) => {
+                  const deptName = departments.find((d) => d.id === att.deptId)?.name || att.deptId;
+                  return (
+                    <div
+                      key={att.id}
+                      className={`p-4 rounded-xl border space-y-2.5 ${
+                        att.pastorSeen
+                          ? 'bg-white/[0.05] border-white/12'
+                          : 'bg-[#3cc4b4]/[0.10] border-[#7ee8d0]/35'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#8ef0d6]">{deptName}</span>
+                        <span className="font-mono-num text-[11px] text-white/65">{att.eventDate}</span>
+                      </div>
+                      <p className="text-sm font-bold text-white">{att.eventName}</p>
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-mono-num">
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 font-bold">
+                          ✓ የተገኙ፡ {att.presentCount}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 font-bold">
+                          ✗ የቀሩ፡ {att.absentCount}
+                        </span>
+                      </div>
+                      {att.leaderNote && (
+                        <p className="text-xs text-white/85 bg-white/[0.05] rounded-lg px-3 py-2 italic">
+                          “{att.leaderNote}”
+                        </p>
+                      )}
+                      {att.absentNames && (
+                        <p className="text-[11px] text-rose-200/90 leading-relaxed">
+                          <strong className="text-rose-200">ያልተገኙ (✗)፦</strong> {att.absentNames}
+                        </p>
+                      )}
+                      {att.presentNames && (
+                        <p className="text-[11px] text-emerald-200/80 leading-relaxed line-clamp-2">
+                          <strong className="text-emerald-200">የተገኙ (✓)፦</strong> {att.presentNames}
+                        </p>
+                      )}
+                      <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                        {att.pastorSeen ? (
+                          <span className="text-[11px] font-semibold text-emerald-300 inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            ታይቷል ✓
+                          </span>
+                        ) : (
+                          onMarkAttendanceSeen && (
+                            <button
+                              type="button"
+                              onClick={() => onMarkAttendanceSeen(att)}
+                              className="min-h-[34px] px-3 py-1 rounded-lg spatial-mint-btn text-[11px] font-semibold cursor-pointer"
+                            >
+                              ታይቷል (አረጋግጥ)
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Submitted Ministry Reports (7 cols) */}
           <section className="lg:col-span-7 glass-panel rounded-[24px] p-6 space-y-4">
@@ -1516,6 +1626,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
               </div>
             )}
           </section>
+        </div>
         </div>
       )}
 
@@ -1687,10 +1798,20 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.07]"
                 >
                   <div className="min-w-0 space-y-1">
+                    {m.householdName && (
+                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#3cc4b4]/15 border border-[#7ee8d0]/30 text-[10px] font-semibold text-[#8ef0d6]">
+                        <Home className="w-3 h-3 shrink-0" />
+                        <span className="truncate">ቤተሰብ፡ {m.householdName}</span>
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-white">
+                      <button
+                        type="button"
+                        onClick={() => setInfoTarget(m)}
+                        className="text-sm font-bold text-white hover:text-[#8ef0d6] transition-colors cursor-pointer text-left"
+                      >
                         {m.fullName}
-                      </span>
+                      </button>
                       <span className="text-xs font-mono-num text-white/60">{m.badgeCode}</span>
                       <span className="text-xs text-white/55">·</span>
                       <span
@@ -1711,7 +1832,22 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                     </div>
                     <p className="text-xs text-white/62">
                       {m.phone} · {m.zone || m.address}
-                      {m.householdName ? ` · ቤተሰብ፡ ${m.householdName}` : ''}
+                      {(() => {
+                        let presentSum = 0;
+                        let absentSum = 0;
+                        ALL_DEPT_IDS.forEach((did) => {
+                          const r = (deptRoster[did] || []).find((e) => e.memberId === m.id);
+                          presentSum += Number(r?.presentCount ?? 0);
+                          absentSum += Number(r?.absences ?? m.absences?.[did] ?? 0);
+                        });
+                        if (presentSum === 0 && absentSum === 0) return null;
+                        return (
+                          <span className="ml-1.5 font-mono-num">
+                            · <span className="text-emerald-300">✓ {presentSum}</span>{' '}
+                            <span className="text-rose-300">✗ {absentSum}</span>
+                          </span>
+                        );
+                      })()}
                     </p>
                     {m.pastoralNotes && (
                       <p className="text-xs text-white/72 italic">
@@ -1721,6 +1857,14 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setInfoTarget(m)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#7ee8d0]/35 bg-[#3cc4b4]/15 hover:bg-[#3cc4b4]/25 text-[#8ef0d6] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                      መረጃ
+                    </button>
                     <a
                       href={`tel:${m.phone}`}
                       className="px-2.5 py-1.5 rounded-lg spatial-mint-btn text-xs font-semibold inline-flex items-center gap-1"
@@ -1942,6 +2086,17 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
             </div>
           </form>
         </div>
+      )}
+      {infoTarget && (
+        <MemberInfoModal
+          member={infoTarget}
+          allMembers={members}
+          departments={departments}
+          deptRoster={deptRoster}
+          onClose={() => setInfoTarget(null)}
+          onSelectMember={(next) => setInfoTarget(next)}
+          onOpenBadge={onOpenBadge}
+        />
       )}
     </div>
   );

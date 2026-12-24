@@ -311,12 +311,15 @@ service cloud.firestore {
 
     function isValidDepartmentRosterEntry(data) {
       return data.keys().hasAll(['memberId', 'deptId', 'fullName', 'status', 'absences', 'updatedAt']) &&
-        data.keys().hasOnly(['memberId', 'deptId', 'fullName', 'status', 'absences', 'updatedAt']) &&
+        data.keys().hasOnly(['memberId', 'deptId', 'fullName', 'status', 'absences', 'presentCount', 'lastStatus', 'lastAttendedDate', 'updatedAt']) &&
         isValidId(data.memberId) &&
         isDeptId(data.deptId) &&
         data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
         isValidDeptStatusValue(data.status) &&
         data.absences is int && data.absences >= 0 && data.absences <= 500 &&
+        (!('presentCount' in data) || (data.presentCount is int && data.presentCount >= 0 && data.presentCount <= 500)) &&
+        (!('lastStatus' in data) || (data.lastStatus is string && data.lastStatus in ['present', 'absent'])) &&
+        (!('lastAttendedDate' in data) || (data.lastAttendedDate is string && data.lastAttendedDate.size() <= 20)) &&
         data.updatedAt is timestamp;
     }
 
@@ -402,14 +405,20 @@ service cloud.firestore {
 
     function isValidAttendance(data) {
       return data.keys().hasAll(['deptId', 'eventName', 'eventDate', 'presentCount', 'absentCount', 'recordedByUid', 'createdAt']) &&
-        data.keys().hasOnly(['deptId', 'eventName', 'eventDate', 'presentCount', 'absentCount', 'recordedByUid', 'createdAt']) &&
+        data.keys().hasOnly(['deptId', 'eventName', 'eventDate', 'presentCount', 'absentCount', 'sentToPastor', 'presentNames', 'absentNames', 'leaderNote', 'pastorSeen', 'recordedByUid', 'createdAt', 'updatedAt']) &&
         isDeptId(data.deptId) &&
         data.eventName is string && data.eventName.size() >= 2 && data.eventName.size() <= 160 &&
         data.eventDate is string && data.eventDate.size() >= 8 && data.eventDate.size() <= 20 &&
         data.presentCount is int && data.presentCount >= 0 && data.presentCount <= 10000 &&
         data.absentCount is int && data.absentCount >= 0 && data.absentCount <= 10000 &&
+        (!('sentToPastor' in data) || data.sentToPastor is bool) &&
+        (!('presentNames' in data) || (data.presentNames is string && data.presentNames.size() <= 2000)) &&
+        (!('absentNames' in data) || (data.absentNames is string && data.absentNames.size() <= 2000)) &&
+        (!('leaderNote' in data) || (data.leaderNote is string && data.leaderNote.size() <= 600)) &&
+        (!('pastorSeen' in data) || data.pastorSeen is bool) &&
         data.recordedByUid is string && data.recordedByUid.size() <= 128 &&
-        data.createdAt is timestamp;
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidMinistryReport(data) {
@@ -723,9 +732,10 @@ service cloud.firestore {
             (isDeptLeader(deptId) &&
              incoming().fullName == existing().fullName &&
              incoming().status in ['approved', 'none'] &&
-             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'absences', 'updatedAt']) &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'absences', 'presentCount', 'lastStatus', 'lastAttendedDate', 'updatedAt']) &&
              (incoming().status == existing().status || existing().status == 'pending' || (existing().status == 'approved' && incoming().status == 'none')) &&
-             (incoming().absences == existing().absences || incoming().absences == existing().absences + 1)) ||
+             (incoming().absences == existing().absences || incoming().absences == existing().absences + 1) &&
+             (!('presentCount' in incoming()) || incoming().presentCount == existing().get('presentCount', 0) || incoming().presentCount == existing().get('presentCount', 0) + 1)) ||
             (isActiveMember() && isOwner(memberId) &&
              existing().status == 'none' &&
              incoming().status == 'pending' &&
@@ -943,7 +953,10 @@ service cloud.firestore {
       allow create: if (isAdmin() || isDeptLeader(incoming().deptId)) && isValidId(attendanceId) && isValidAttendance(incoming()) &&
         incoming().recordedByUid == request.auth.uid &&
         incoming().createdAt == request.time;
-      allow update: if false;
+      allow update: if isValidId(attendanceId) && (isAdmin() || isPastorRole()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['pastorSeen', 'updatedAt']) &&
+        incoming().pastorSeen is bool &&
+        incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(attendanceId);
     }
 

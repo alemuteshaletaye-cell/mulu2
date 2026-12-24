@@ -113,6 +113,9 @@ export interface DepartmentRosterEntry {
   fullName: string;
   status: DeptStatusValue;
   absences: number;
+  presentCount?: number;
+  lastStatus?: 'present' | 'absent';
+  lastAttendedDate?: string;
   updatedAt?: unknown;
 }
 
@@ -260,8 +263,14 @@ export interface AttendanceRecord {
   eventDate: string;
   presentCount: number;
   absentCount: number;
+  sentToPastor?: boolean;
+  presentNames?: string;
+  absentNames?: string;
+  leaderNote?: string;
+  pastorSeen?: boolean;
   recordedByUid: string;
   createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface MinistryReport {

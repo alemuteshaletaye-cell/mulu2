@@ -2497,16 +2497,67 @@ function AppContent() {
     deptId: DeptId,
     eventName: string,
     eventDate: string,
-    presentMemberIds: string[],
+    presentTargets: Array<{
+      id: string;
+      fullName: string;
+      rosterPresentCount?: number;
+      rosterAbsences?: number;
+    }>,
     absentTargets: Array<{
       id: string;
       fullName: string;
       absences?: Member['absences'];
       rosterAbsences?: number;
-    }>
+      rosterPresentCount?: number;
+    }>,
+    options?: {
+      sendToPastor?: boolean;
+      leaderNote?: string;
+    }
   ) => {
     if (!user) return;
+    const sendToPastor = Boolean(options?.sendToPastor);
+    const cleanNote = (options?.leaderNote || '').trim().slice(0, 600);
+    const safeDate = (eventDate || new Date().toISOString().slice(0, 10)).slice(0, 20);
     try {
+      // Update present members in roster (increment presentCount + update lastStatus/lastAttendedDate)
+      for (const m of presentTargets) {
+        const existingRoster = (deptRoster[deptId] || []).find((r) => r.memberId === m.id);
+        const currentPresent = Math.max(
+          0,
+          Math.floor(Number(existingRoster?.presentCount ?? m.rosterPresentCount ?? 0))
+        );
+        const nextPresent = Math.min(500, currentPresent + 1);
+        const currentAbs = Math.max(
+          0,
+          Math.floor(Number(existingRoster?.absences ?? m.rosterAbsences ?? 0))
+        );
+        const rosterRef = doc(db, 'departments', deptId, 'roster', m.id);
+        if (existingRoster) {
+          await updateDoc(rosterRef, {
+            status: existingRoster.status === 'none' ? 'none' : 'approved',
+            absences: currentAbs,
+            presentCount: nextPresent,
+            lastStatus: 'present',
+            lastAttendedDate: safeDate,
+            updatedAt: serverTimestamp(),
+          });
+        } else if (isAnyAdmin) {
+          await setDoc(rosterRef, {
+            memberId: m.id,
+            deptId,
+            fullName: (m.fullName || 'አባል').trim().slice(0, 120),
+            status: 'approved',
+            absences: currentAbs,
+            presentCount: nextPresent,
+            lastStatus: 'present',
+            lastAttendedDate: safeDate,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
+      // Update absent members in roster (increment absences + update lastStatus/lastAttendedDate)
       for (const m of absentTargets) {
         const existingRoster = (deptRoster[deptId] || []).find((r) => r.memberId === m.id);
         const currentAbs = Math.max(
@@ -2514,13 +2565,19 @@ function AppContent() {
           Math.floor(Number(existingRoster?.absences ?? m.rosterAbsences ?? m.absences?.[deptId] ?? 0))
         );
         const nextAbs = Math.min(500, currentAbs + 1);
+        const currentPresent = Math.max(
+          0,
+          Math.floor(Number(existingRoster?.presentCount ?? m.rosterPresentCount ?? 0))
+        );
 
-        // Single source of truth: update absence count strictly in departments/{deptId}/roster/{memberId}
         const rosterRef = doc(db, 'departments', deptId, 'roster', m.id);
         if (existingRoster) {
           await updateDoc(rosterRef, {
             status: existingRoster.status === 'none' ? 'none' : 'approved',
             absences: nextAbs,
+            presentCount: currentPresent,
+            lastStatus: 'absent',
+            lastAttendedDate: safeDate,
             updatedAt: serverTimestamp(),
           });
         } else if (isAnyAdmin) {
@@ -2530,26 +2587,94 @@ function AppContent() {
             fullName: (m.fullName || 'አባል').trim().slice(0, 120),
             status: 'approved',
             absences: nextAbs,
+            presentCount: currentPresent,
+            lastStatus: 'absent',
+            lastAttendedDate: safeDate,
             updatedAt: serverTimestamp(),
           });
         }
       }
 
-      await addDoc(collection(db, 'attendance'), {
-        deptId,
-        eventName,
-        eventDate,
-        presentCount: presentMemberIds.length,
-        absentCount: absentTargets.length,
-        recordedByUid: user.uid,
-        createdAt: serverTimestamp(),
+      // Optimistically reflect present/absent stats in local state
+      setDeptRoster((prev) => {
+        const currentList = prev[deptId] || [];
+        const presentSet = new Set(presentTargets.map((x) => x.id));
+        const absentSet = new Set(absentTargets.map((x) => x.id));
+        return {
+          ...prev,
+          [deptId]: currentList.map((entry) => {
+            if (presentSet.has(entry.memberId)) {
+              return {
+                ...entry,
+                presentCount: Math.min(500, Number(entry.presentCount || 0) + 1),
+                lastStatus: 'present' as const,
+                lastAttendedDate: safeDate,
+              };
+            }
+            if (absentSet.has(entry.memberId)) {
+              return {
+                ...entry,
+                absences: Math.min(500, Number(entry.absences || 0) + 1),
+                lastStatus: 'absent' as const,
+                lastAttendedDate: safeDate,
+              };
+            }
+            return entry;
+          }),
+        };
       });
 
+      const presentNames = presentTargets
+        .map((m) => m.fullName)
+        .filter(Boolean)
+        .join('፣ ')
+        .slice(0, 2000);
+      const absentNames = absentTargets
+        .map((m) => m.fullName)
+        .filter(Boolean)
+        .join('፣ ')
+        .slice(0, 2000);
+
+      const attPayload: Record<string, unknown> = {
+        deptId,
+        eventName: eventName.slice(0, 160),
+        eventDate: safeDate,
+        presentCount: presentTargets.length,
+        absentCount: absentTargets.length,
+        sentToPastor: sendToPastor,
+        pastorSeen: false,
+        recordedByUid: user.uid,
+        createdAt: serverTimestamp(),
+      };
+      if (presentNames) attPayload.presentNames = presentNames;
+      if (absentNames) attPayload.absentNames = absentNames;
+      if (cleanNote) attPayload.leaderNote = cleanNote;
+
+      await addDoc(collection(db, 'attendance'), attPayload);
+
       showToast(
-        `የ"${eventName}" መገኘት ተመዝግቧል! (የተገኙ፡ ${presentMemberIds.length}፣ የቀሩ፡ ${absentTargets.length})`
+        sendToPastor
+          ? `የ"${eventName}" አቴንዳንስ ተመዝግቦ ለመጋቢው ተልኳል! (✓ ${presentTargets.length} · ✗ ${absentTargets.length})`
+          : `የ"${eventName}" መገኘት ተመዝግቧል! (✓ ${presentTargets.length} · ✗ ${absentTargets.length})`
       );
     } catch (err) {
       reportMutationError(err, OperationType.CREATE, 'attendance', 'የመገኘት መዝገብ ማስቀመጥ');
+    }
+  };
+
+  const handleMarkAttendanceSeen = async (record: AttendanceRecord) => {
+    if (!user) return;
+    try {
+      await updateDoc(doc(db, 'attendance', record.id), {
+        pastorSeen: true,
+        updatedAt: serverTimestamp(),
+      });
+      setAttendanceRecords((prev) =>
+        prev.map((r) => (r.id === record.id ? { ...r, pastorSeen: true } : r))
+      );
+      showToast('የአቴንዳንስ ሪፖርቱ ታይቷል ተብሎ ተመዝግቧል ✓');
+    } catch (err) {
+      reportMutationError(err, OperationType.UPDATE, `attendance/${record.id}`, 'አቴንዳንስ ማየት');
     }
   };
 
@@ -4727,6 +4852,7 @@ function AppContent() {
                   worshipSongs={worshipSongs}
                   prayers={prayers}
                   attendanceRecords={attendanceRecords}
+                  deptRoster={deptRoster}
                   ministryReports={ministryReports}
                   expenses={churchExpenses}
                   onPublishPastorPost={handlePublishPastorPost}
@@ -4740,6 +4866,7 @@ function AppContent() {
                   onSendDirectMessage={handleSendDirectMessage}
                   onUpdateMemberCare={handleUpdateMemberCare}
                   onAcknowledgeReport={handleAcknowledgeReport}
+                  onMarkAttendanceSeen={handleMarkAttendanceSeen}
                   onDecideExpense={handleDecideExpense}
                   onOpenPrintSheet={() => setPrintSheetOpen(true)}
                   onOpenBadge={(m) => setBadgeMember(m)}
@@ -4798,6 +4925,7 @@ function AppContent() {
                 <MembershipAdminPortal
                   members={membersWithRoster}
                   departments={departments}
+                  deptRoster={deptRoster}
                   assets={churchAssets}
                   nameRequests={nameRequests}
                   passwordResetRequests={passwordResetRequests}

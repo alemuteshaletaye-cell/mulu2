@@ -141,6 +141,9 @@
         "fullName": { "type": "string", "maxLength": 120 },
         "status": { "type": "string", "enum": ["none", "pending", "approved"] },
         "absences": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "presentCount": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "lastStatus": { "type": "string", "enum": ["present", "absent"] },
+        "lastAttendedDate": { "type": "string", "maxLength": 20 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["memberId", "deptId", "fullName", "status", "absences", "updatedAt"]
@@ -247,8 +250,14 @@
         "eventDate": { "type": "string", "maxLength": 20 },
         "presentCount": { "type": "integer", "minimum": 0 },
         "absentCount": { "type": "integer", "minimum": 0 },
+        "sentToPastor": { "type": "boolean" },
+        "presentNames": { "type": "string", "maxLength": 2000 },
+        "absentNames": { "type": "string", "maxLength": 2000 },
+        "leaderNote": { "type": "string", "maxLength": 600 },
+        "pastorSeen": { "type": "boolean" },
         "recordedByUid": { "type": "string", "maxLength": 128 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["deptId", "eventName", "eventDate", "presentCount", "absentCount", "recordedByUid", "createdAt"]
     },

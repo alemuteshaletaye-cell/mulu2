@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   ClipboardCheck,
   Download,
@@ -8,10 +9,13 @@ import {
   LogOut,
   PhoneCall,
   QrCode,
+  Search,
   Send,
   ShieldCheck,
+  Trash2,
   UserCheck,
   UserX,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -36,6 +40,9 @@ interface LeaderMemberView {
   fullName: string;
   status: 'pending' | 'approved' | 'none';
   rosterAbsences: number;
+  rosterPresentCount: number;
+  lastStatus?: 'present' | 'absent';
+  lastAttendedDate?: string;
   phone?: string;
   badgeCode?: string;
   deptStatus?: Member['deptStatus'];
@@ -65,13 +72,23 @@ interface LeaderPortalProps {
     deptId: DeptId,
     eventName: string,
     eventDate: string,
-    presentMemberIds: string[],
+    presentTargets: Array<{
+      id: string;
+      fullName: string;
+      rosterPresentCount?: number;
+      rosterAbsences?: number;
+    }>,
     absentTargets: Array<{
       id: string;
       fullName: string;
       absences?: Member['absences'];
       rosterAbsences?: number;
-    }>
+      rosterPresentCount?: number;
+    }>,
+    options?: {
+      sendToPastor?: boolean;
+      leaderNote?: string;
+    }
   ) => Promise<void>;
   onSubmitMinistryReport: (payload: {
     deptId: DeptId;
@@ -124,6 +141,8 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
   const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [quickScanInput, setQuickScanInput] = useState('');
   const [presentMap, setPresentMap] = useState<Record<string, boolean>>({});
+  const [sendAttToPastor, setSendAttToPastor] = useState(false);
+  const [attLeaderNote, setAttLeaderNote] = useState('');
   const [savingAttendance, setSavingAttendance] = useState(false);
 
   // Structured Ministry Report to Senior Pastor
@@ -133,8 +152,11 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
   const [repNeeds, setRepNeeds] = useState('');
   const [submittingReport, setSubmittingReport] = useState(false);
 
-  // Missing modal
+  // Modals: Missing + Dedicated Fellowship Roster window
   const [missingModalOpen, setMissingModalOpen] = useState(false);
+  const [rosterModalOpen, setRosterModalOpen] = useState(false);
+  const [rosterSearch, setRosterSearch] = useState('');
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   const fellowships = useMemo(
     () => departments.filter((d) => d.category !== 'education'),
@@ -168,6 +190,9 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
           fullName: r.fullName,
           status: r.status,
           rosterAbsences: Number(r.absences || 0),
+          rosterPresentCount: Number(r.presentCount || 0),
+          lastStatus: r.lastStatus,
+          lastAttendedDate: r.lastAttendedDate,
           phone: isAdminView ? full?.phone : undefined,
           badgeCode: isAdminView ? full?.badgeCode : undefined,
         };
@@ -300,10 +325,10 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
       onNotify('በዚህ ዘርፍ ውስጥ የጸደቁ አባላት የሉም።', true);
       return;
     }
-    const presentIds: string[] = [];
+    const presentTargets: LeaderMemberView[] = [];
     const absentTargets: LeaderMemberView[] = [];
     approvedDeptMembers.forEach((m) => {
-      if (presentMap[m.id] ?? true) presentIds.push(m.id);
+      if (presentMap[m.id] ?? true) presentTargets.push(m);
       else absentTargets.push(m);
     });
 
@@ -313,10 +338,16 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
         activeDeptId,
         eventName.trim() || 'የዘርፉ መደበኛ ፕሮግራም',
         eventDate,
-        presentIds,
-        absentTargets
+        presentTargets,
+        absentTargets,
+        {
+          sendToPastor: sendAttToPastor,
+          leaderNote: attLeaderNote.trim(),
+        }
       );
       setEventName('');
+      setAttLeaderNote('');
+      setSendAttToPastor(false);
     } finally {
       setSavingAttendance(false);
     }
@@ -516,8 +547,20 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
           </div>
           <button
             type="button"
+            onClick={() => {
+              setRosterSearch('');
+              setConfirmRemoveId(null);
+              setRosterModalOpen(true);
+            }}
+            className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-xs font-semibold text-[#e3fbb0] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Users className="w-3.5 h-3.5" />
+            የህብረቱ ስም ዝርዝር ({approvedDeptMembers.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setMissingModalOpen(true)}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-xs font-semibold text-rose-100 inline-flex items-center gap-1.5"
+            className="min-h-[42px] px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-xs font-semibold text-rose-100 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <UserX className="w-3.5 h-3.5" />
             የቀሩ (<AnimatedCounter value={deptMissingMembers.length} duration={650} />)
@@ -762,63 +805,151 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
               በዚህ ዘርፍ ውስጥ የጸደቁ አባላት የሉም።
             </p>
           ) : (
-            <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-              {approvedDeptMembers.map((m) => (
-                <div
-                  key={m.id}
-                  className="flex items-center justify-between gap-2 min-h-[44px] p-2.5 rounded-xl bg-white/[0.06] text-xs"
-                >
-                  <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={presentMap[m.id] ?? true}
-                      onChange={(e) =>
-                        setPresentMap((prev) => ({ ...prev, [m.id]: e.target.checked }))
-                      }
-                      className="w-4 h-4 rounded text-[#8ef0d6] shrink-0"
-                    />
-                    <span className="font-semibold text-white truncate">
-                      {m.fullName}
+            <div className="space-y-2.5">
+              {/* Live present / absent summary */}
+              {(() => {
+                const pCount = approvedDeptMembers.filter((m) => presentMap[m.id] ?? true).length;
+                const aCount = approvedDeptMembers.length - pCount;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-[11px]">
+                    <span className="text-white/75 font-semibold">
+                      እያንዳንዱን አባል በ <span className="text-emerald-300">✓ ተገኝቷል</span> ወይም{' '}
+                      <span className="text-rose-300">✗ አልተገኘም</span> ይምረጡ
                     </span>
-                  </label>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono-num text-[11px] text-white/68">
-                      {isAdminView && m.badgeCode
-                        ? m.badgeCode
-                        : m.rosterAbsences > 0
-                        ? `ቀሪ: ${m.rosterAbsences}`
-                        : 'የጸደቀ'}
+                    <span className="font-mono-num font-bold flex items-center gap-3">
+                      <span className="text-emerald-300">✓ {pCount}</span>
+                      <span className="text-rose-300">✗ {aCount}</span>
                     </span>
-                    <button
-                      type="button"
-                      disabled={decidingKey === `remove-${m.id}-${activeDeptId}`}
-                      onClick={async () => {
-                        setDecidingKey(`remove-${m.id}-${activeDeptId}`);
-                        try {
-                          await onDecideMemberJoin(m, activeDeptId, 'none');
-                        } finally {
-                          setDecidingKey(null);
-                        }
-                      }}
-                      className="px-2 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[11px] font-semibold disabled:opacity-50"
-                      title="ከዘርፉ አስወጣ"
-                    >
-                      አስወጣ
-                    </button>
                   </div>
-                </div>
-              ))}
+                );
+              })()}
+
+              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                {approvedDeptMembers.map((m) => {
+                  const isPresent = presentMap[m.id] ?? true;
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex items-center justify-between gap-2 min-h-[48px] px-3 py-2 rounded-xl border text-xs transition-colors ${
+                        isPresent
+                          ? 'bg-emerald-500/[0.08] border-emerald-400/20'
+                          : 'bg-rose-500/[0.10] border-rose-400/25'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-white truncate">{m.fullName}</p>
+                        <p className="font-mono-num text-[10px] text-white/60">
+                          {isAdminView && m.badgeCode ? `${m.badgeCode} · ` : ''}
+                          <span className="text-emerald-300/90">✓ {m.rosterPresentCount}</span>
+                          {' · '}
+                          <span className="text-rose-300/90">✗ {m.rosterAbsences}</span>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPresentMap((prev) => ({ ...prev, [m.id]: true }))}
+                          aria-label={`${m.fullName} ተገኝቷል`}
+                          title="ተገኝቷል"
+                          className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition-all cursor-pointer ${
+                            isPresent
+                              ? 'bg-emerald-500 text-white shadow-sm'
+                              : 'bg-white/[0.07] hover:bg-emerald-500/20 text-white/65 border border-white/12'
+                          }`}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          ተገኝቷል
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPresentMap((prev) => ({ ...prev, [m.id]: false }))}
+                          aria-label={`${m.fullName} አልተገኘም`}
+                          title="አልተገኘም"
+                          className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition-all cursor-pointer ${
+                            !isPresent
+                              ? 'bg-rose-500 text-white shadow-sm'
+                              : 'bg-white/[0.07] hover:bg-rose-500/20 text-white/65 border border-white/12'
+                          }`}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          አልተገኘም
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
+
+          {/* Optional direct send to Senior Pastor */}
+          <div className="rounded-xl bg-white/[0.06] border border-white/12 p-3 space-y-2.5">
+            <label className="flex items-center gap-2.5 cursor-pointer text-xs text-white/90 font-semibold">
+              <input
+                type="checkbox"
+                checked={sendAttToPastor}
+                onChange={(e) => setSendAttToPastor(e.target.checked)}
+                className="w-4 h-4 rounded text-[#8ef0d6] shrink-0"
+              />
+              <span>የእለቱን የአቴንዳንስ መረጃ ለመጋቢውም በተለየ ላክ (አማራጭ)</span>
+            </label>
+            {sendAttToPastor && (
+              <input
+                type="text"
+                value={attLeaderNote}
+                onChange={(e) => setAttLeaderNote(e.target.value)}
+                maxLength={600}
+                placeholder="ለመጋቢው አጭር ማስታወሻ (ምሳሌ፡ ዛሬ ልዩ የጸሎት ጊዜ ነበር — አማራጭ)"
+                className="w-full px-3 py-2 rounded-lg ecms-input text-base sm:text-xs"
+              />
+            )}
+          </div>
 
           <button
             type="button"
             disabled={savingAttendance || approvedDeptMembers.length === 0}
             onClick={handleSaveAttendanceClick}
-            className="w-full min-h-[44px] py-2.5 rounded-xl spatial-mint-btn disabled:opacity-50 text-white text-xs font-semibold"
+            className="w-full min-h-[44px] py-2.5 rounded-xl spatial-mint-btn disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
           >
-            {savingAttendance ? 'በመመዝገብ ላይ...' : 'የመገኘት መዝገብ አስቀምጥ'}
+            {sendAttToPastor && <Send className="w-3.5 h-3.5" />}
+            {savingAttendance
+              ? 'በመመዝገብ ላይ...'
+              : sendAttToPastor
+              ? 'አቴንዳንስ አስቀምጥ እና ለመጋቢው ላክ'
+              : 'የመገኘት መዝገብ አስቀምጥ'}
           </button>
+
+          {deptAttendanceLogs.length > 0 && (
+            <div className="pt-2 border-t border-white/10 space-y-1.5 max-h-36 overflow-y-auto">
+              <p className="text-[11px] font-semibold text-white/65">የቅርብ ጊዜ መዝገቦች</p>
+              {deptAttendanceLogs.slice(0, 4).map((log) => (
+                <div
+                  key={log.id}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] text-[11px] flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span className="text-white/85 font-semibold truncate">
+                    {log.eventName} · <span className="font-mono-num text-white/55">{log.eventDate}</span>
+                  </span>
+                  <span className="font-mono-num flex items-center gap-2 shrink-0">
+                    <span className="text-emerald-300">✓ {log.presentCount}</span>
+                    <span className="text-rose-300">✗ {log.absentCount}</span>
+                    {log.sentToPastor && (
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                          log.pastorSeen
+                            ? 'bg-emerald-500/20 text-emerald-200'
+                            : 'bg-sky-500/20 text-sky-200'
+                        }`}
+                      >
+                        {log.pastorSeen ? 'መጋቢው አይተውታል ✓' : 'ለመጋቢው ተልኳል'}
+                      </span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* STRUCTURED REPORT TO SENIOR PASTOR */}
@@ -967,6 +1098,170 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* DEDICATED FELLOWSHIP ROSTER WINDOW (View list, activity %, safely remove member who left) */}
+      {rosterModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRosterModalOpen(false);
+          }}
+        >
+          <div className="glass-panel rounded-[26px] max-w-2xl w-full max-h-[86vh] flex flex-col overflow-hidden shadow-2xl border border-[#7ee8d0]/25">
+            <div className="p-5 border-b border-white/12 flex items-center justify-between gap-2 bg-white/[0.04]">
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#8ef0d6]" />
+                  የ{activeDept.name} ስም ዝርዝር ({approvedDeptMembers.length})
+                </h3>
+                <p className="text-[11px] text-white/65 mt-0.5">
+                  የአባላትን የመገኘት እንቅስቃሴ ይመልከቱ፤ ከህብረቱ የለቀቀ አባልን እዚህ ማስወገድ ይችላሉ።
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRosterModalOpen(false)}
+                className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10"
+                aria-label="ዝጋ"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 border-b border-white/10">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-white/50 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={rosterSearch}
+                  onChange={(e) => setRosterSearch(e.target.value)}
+                  placeholder="በስም ፈልግ..."
+                  className="w-full pl-8 pr-3 py-2 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {(() => {
+                const q = rosterSearch.trim().toLowerCase();
+                const filtered = approvedDeptMembers.filter(
+                  (m) =>
+                    !q ||
+                    m.fullName.toLowerCase().includes(q) ||
+                    (isAdminView && m.badgeCode && m.badgeCode.toLowerCase().includes(q))
+                );
+                if (filtered.length === 0) {
+                  return (
+                    <p className="py-10 text-center text-xs text-white/60">
+                      በዚህ ፍለጋ የተገኘ የህብረት አባል የለም።
+                    </p>
+                  );
+                }
+                return filtered.map((m) => {
+                  const total = m.rosterPresentCount + m.rosterAbsences;
+                  const rate = total > 0 ? Math.round((m.rosterPresentCount / total) * 100) : null;
+                  const isConfirming = confirmRemoveId === m.id;
+                  return (
+                    <div
+                      key={m.id}
+                      className="p-3.5 rounded-xl bg-white/[0.06] border border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-white">{m.fullName}</span>
+                          {isAdminView && m.badgeCode && (
+                            <span className="text-[10px] font-mono-num text-white/55">
+                              {m.badgeCode}
+                            </span>
+                          )}
+                          {m.lastStatus && (
+                            <span
+                              className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                                m.lastStatus === 'present'
+                                  ? 'bg-emerald-500/20 text-emerald-200'
+                                  : 'bg-rose-500/20 text-rose-200'
+                              }`}
+                            >
+                              {m.lastStatus === 'present' ? 'የመጨረሻ፡ ✓' : 'የመጨረሻ፡ ✗'}
+                              {m.lastAttendedDate ? ` ${m.lastAttendedDate}` : ''}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono-num">
+                          <span className="text-emerald-300 font-semibold">
+                            ✓ ተገኝቷል፡ {m.rosterPresentCount}
+                          </span>
+                          <span className="text-rose-300 font-semibold">
+                            ✗ ቀርቷል፡ {m.rosterAbsences}
+                          </span>
+                          {rate !== null && (
+                            <span className="text-[#e3fbb0] font-semibold">
+                              ተሳትፎ፡ {rate}%
+                            </span>
+                          )}
+                        </div>
+                        {rate !== null && (
+                          <div className="h-1.5 w-full max-w-xs rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                rate >= 70
+                                  ? 'bg-emerald-400'
+                                  : rate >= 40
+                                  ? 'bg-amber-400'
+                                  : 'bg-rose-400'
+                              }`}
+                              style={{ width: `${rate}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isConfirming ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={decidingKey === `remove-${m.id}-${activeDeptId}`}
+                              onClick={async () => {
+                                setDecidingKey(`remove-${m.id}-${activeDeptId}`);
+                                try {
+                                  await onDecideMemberJoin(m, activeDeptId, 'none');
+                                  setConfirmRemoveId(null);
+                                } finally {
+                                  setDecidingKey(null);
+                                }
+                              }}
+                              className="min-h-[34px] px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer"
+                            >
+                              አዎ፣ ሰርዝ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRemoveId(null)}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-white/20 text-white/80 text-[11px] font-semibold cursor-pointer"
+                            >
+                              ተው
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveId(m.id)}
+                            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            title="ከህብረቱ የለቀቀ አባልን ሰርዝ"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            ከህብረቱ ሰርዝ
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
           </div>
         </div>
       )}
