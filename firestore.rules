@@ -722,6 +722,14 @@ service cloud.firestore {
         (incoming().ownerUid == request.auth.uid || incoming().ownerUid == memberId) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
+      // First login: an active member may only clear their own mustChangePassword flag.
+      allow update: if isValidId(memberId) && isOwner(memberId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['mustChangePassword', 'updatedAt']) &&
+        incoming().mustChangePassword is bool &&
+        incoming().mustChangePassword == false &&
+        existing().get('active', true) == true &&
+        incoming().updatedAt == request.time;
+
       allow update: if isValidId(memberId) && isValidMember(incoming()) &&
         (!('id' in existing()) || incoming().id == existing().id) &&
         (!('badgeCode' in existing()) || incoming().badgeCode == existing().badgeCode) &&

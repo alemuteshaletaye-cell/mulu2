@@ -273,6 +273,7 @@ function AppContent() {
 
   const lastSyncedStatsRef = useRef<string>('');
   const initialStaffRoutedRef = useRef(false);
+  const verifyingMemberLoginRef = useRef(false);
 
   const showToast = useCallback((msg: string, isError = false) => {
     setToast({ msg, isError });
@@ -432,18 +433,44 @@ function AppContent() {
       if (!firebaseUser) {
         initialStaffRoutedRef.current = false;
         setMemberSession(null);
+        setCurrentMember(null);
       } else if (isSyntheticMemberEmail(firebaseUser.email)) {
+        // Wait for handleMemberLogin to verify members/{uid} when signing in manually
+        if (verifyingMemberLoginRef.current) return;
         const derivedUsername = (firebaseUser.email || '').split('@')[0] || 'member';
-        setMemberSession((prev) =>
-          prev && prev.memberId === firebaseUser.uid
-            ? prev
-            : {
-                memberId: firebaseUser.uid,
-                username: derivedUsername,
-                badgeCode: '',
-                loginKey: 'firebase-auth',
-              }
-        );
+        getDoc(doc(db, 'members', firebaseUser.uid))
+          .then((snap) => {
+            if (!snap.exists()) {
+              signOut(auth).catch(() => {});
+              setMemberSession(null);
+              setCurrentMember(null);
+              return;
+            }
+            const mData = { ...(snap.data() as Member), id: snap.id };
+            if (mData.active === false) {
+              signOut(auth).catch(() => {});
+              setMemberSession(null);
+              setCurrentMember(null);
+              return;
+            }
+            setCurrentMember(mData);
+            setMemberSession((prev) =>
+              prev && prev.memberId === firebaseUser.uid
+                ? prev
+                : {
+                    memberId: firebaseUser.uid,
+                    username: mData.username || derivedUsername,
+                    badgeCode: mData.badgeCode || '',
+                    loginKey: 'firebase-auth',
+                  }
+            );
+          })
+          .catch((err) => {
+            console.warn('Could not verify persisted member session:', err);
+            signOut(auth).catch(() => {});
+            setMemberSession(null);
+            setCurrentMember(null);
+          });
       }
     });
     return () => unsub();
@@ -1113,6 +1140,7 @@ function AppContent() {
       return;
     }
     setSigningInMember(true);
+    verifyingMemberLoginRef.current = true;
     try {
       // Authenticate via real Firebase Authentication (synthetic email mapped from member username)
       const cred = await signInMemberWithId(cleanUser, rawPassword);
@@ -1123,20 +1151,34 @@ function AppContent() {
         const mSnap = await getDoc(doc(db, 'members', memberUid));
         if (!mSnap.exists()) {
           await signOut(auth).catch(() => {});
+          setMemberSession(null);
+          setCurrentMember(null);
           showToast('የአባልነት መዝገብዎ አልተገኘም፤ እባክዎ ጽህፈት ቤቱን ያነጋግሩ።', true);
           return;
         }
         const mData = { ...(mSnap.data() as Member), id: mSnap.id };
         if (mData.active === false) {
           await signOut(auth).catch(() => {});
+          setMemberSession(null);
+          setCurrentMember(null);
           showToast('ይህ የአባልነት መግቢያ በጽህፈት ቤት ታግዷል።', true);
           return;
         }
         badgeCode = mData.badgeCode || '';
         setCurrentMember(mData);
       } catch (err) {
+        const errCode =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code || '')
+            : '';
+        await signOut(auth).catch(() => {});
+        setMemberSession(null);
+        setCurrentMember(null);
         console.warn('Member profile load after Firebase Auth login failed:', err);
-        showToast('መገለጫዎን ማንበብ አልተቻለም። እባክዎ እንደገና ይሞክሩ።', true);
+        showToast(
+          `መገለጫዎን ማንበብ አልተቻለም (${errCode || 'unknown'})። እባክዎ እንደገና ይሞክሩ።`,
+          true
+        );
         return;
       }
 
@@ -1174,6 +1216,7 @@ function AppContent() {
         showToast(`የመግቢያ ስህተት (${code || 'unknown'})፡ ${message}`, true);
       }
     } finally {
+      verifyingMemberLoginRef.current = false;
       setSigningInMember(false);
     }
   };
