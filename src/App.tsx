@@ -19,9 +19,12 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  AlertCircle,
   BookOpen,
   ClipboardList,
   Command,
+  Eye,
+  EyeOff,
   LogOut,
   Menu,
   MessageCircle,
@@ -82,6 +85,7 @@ import {
 } from './types';
 import firebaseConfig from '../firebase-applet-config.json';
 import {
+  PasswordChangeError,
   completeFirstLoginPasswordChange,
   createMemberAccountWithoutAdminLogout,
   isSyntheticMemberEmail,
@@ -3970,10 +3974,11 @@ function AppContent() {
         <ForcePasswordChangeModal
           memberDocId={currentMember.id}
           username={memberSession.username}
-          onSuccess={() => {
+          onSuccess={(message?: string) => {
             setCurrentMember((prev) => (prev ? { ...prev, mustChangePassword: false } : prev));
-            showToast('አዲሱ የይለፍ ቃልዎ በተሳካ ሁኔታ ተቀይሯል!');
+            showToast(message || 'አዲሱ የይለፍ ቃልዎ በተሳካ ሁኔታ ተቀይሯል!');
           }}
+          onSignOut={handleSignOut}
           onNotify={showToast}
         />
       )}
@@ -3988,44 +3993,98 @@ function ForcePasswordChangeModal({
   memberDocId,
   username,
   onSuccess,
+  onSignOut,
   onNotify,
 }: {
   memberDocId: string;
   username: string;
-  onSuccess: () => void;
+  onSuccess: (message?: string) => void;
+  onSignOut: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }) {
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [needsReauth, setNeedsReauth] = useState(false);
+  const [passwordAlreadyChanged, setPasswordAlreadyChanged] = useState(false);
+  const [inlineError, setInlineError] = useState<{ msg: string; code?: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setInlineError(null);
+
+    if (passwordAlreadyChanged) {
+      setSaving(true);
+      try {
+        await completeFirstLoginPasswordChange(memberDocId, newPassword, {
+          skipAuthUpdate: true,
+        });
+        onSuccess();
+      } catch (err) {
+        if (err instanceof PasswordChangeError) {
+          setInlineError({ msg: err.message, code: err.code });
+          onNotify(err.message, true);
+        } else {
+          const msg = err instanceof Error ? err.message : 'ሁኔታውን ማዘመን አልተቻለም።';
+          setInlineError({ msg });
+          onNotify(msg, true);
+        }
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    if (needsReauth && !currentPassword) {
+      const msg = 'እባክዎ መጀመሪያ የአሁኑን ጊዜያዊ ፓስወርድዎን ያስገቡ።';
+      setInlineError({ msg });
+      onNotify(msg, true);
+      return;
+    }
+
     if (newPassword.trim().length < 8) {
-      onNotify('አዲሱ ፓስወርድ ቢያንስ 8 ፊደላት ወይም ቁጥሮች መሆን አለበት።', true);
+      const msg = 'አዲሱ ፓስወርድ ቢያንስ 8 ፊደላት ወይም ቁጥሮች መሆን አለበት።';
+      setInlineError({ msg });
+      onNotify(msg, true);
       return;
     }
+
     if (newPassword !== confirmPassword) {
-      onNotify('ሁለቱ ፓስወርዶች አይመሳሰሉም።', true);
+      const msg = 'ሁለቱ አዲስ ፓስወርዶች አይመሳሰሉም።';
+      setInlineError({ msg });
+      onNotify(msg, true);
       return;
     }
+
     setSaving(true);
     try {
-      await completeFirstLoginPasswordChange(memberDocId, newPassword);
+      await completeFirstLoginPasswordChange(memberDocId, newPassword, {
+        currentPassword: needsReauth ? currentPassword : undefined,
+      });
       onSuccess();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'ፓስወርድ መቀየር አልተቻለም።';
-      onNotify(msg, true);
+      if (err instanceof PasswordChangeError) {
+        if (err.needsReauth) setNeedsReauth(true);
+        if (err.passwordAlreadyChanged) setPasswordAlreadyChanged(true);
+        setInlineError({ msg: err.message, code: err.code });
+        onNotify(err.message, true);
+      } else {
+        const msg = err instanceof Error ? err.message : 'ፓስወርድ መቀየር አልተቻለም።';
+        setInlineError({ msg });
+        onNotify(msg, true);
+      }
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md glass-panel rounded-[28px] p-6 space-y-4 border border-white/20 text-white"
+        className="w-full max-w-md glass-panel rounded-[28px] p-6 space-y-4 border border-white/20 text-white my-auto"
       >
         <div className="space-y-1">
           <h2 className="text-base font-bold">አዲስ የይለፍ ቃል (Password) ይቀይሩ</h2>
@@ -4034,42 +4093,122 @@ function ForcePasswordChangeModal({
           </p>
         </div>
 
-        <div className="space-y-3">
-          <div>
-            <label className="block text-[11px] font-semibold text-white/75 mb-1">
-              አዲስ ፓስወርድ (ቢያንስ 8 ፊደል/ቁጥር)
-            </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-sm"
-            />
+        {inlineError && (
+          <div className="rounded-2xl border border-rose-400/45 bg-rose-500/15 p-3.5 text-xs text-rose-100 flex items-start gap-2.5 leading-relaxed">
+            <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p>{inlineError.msg}</p>
+              {inlineError.code && (
+                <p className="text-[10px] font-mono text-rose-200/80">
+                  ኮድ: {inlineError.code}
+                </p>
+              )}
+            </div>
           </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-white/75 mb-1">
-              አዲሱን ፓስወርድ ይድገሙ
-            </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-sm"
-            />
-          </div>
-        </div>
+        )}
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full min-h-[44px] rounded-full spatial-mint-btn text-xs font-bold disabled:opacity-60 cursor-pointer"
-        >
-          {saving ? 'በመቀየር ላይ...' : 'አዲስ ፓስወርድ አስቀምጥ'}
-        </button>
+        {!passwordAlreadyChanged && (
+          <div className="space-y-3">
+            {needsReauth && (
+              <div>
+                <label className="block text-[11px] font-semibold text-amber-200 mb-1">
+                  የአሁኑ ጊዜያዊ ፓስወርድ
+                </label>
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="ጽህፈት ቤት የሰጠዎት ኮድ"
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-sm"
+                />
+              </div>
+            )}
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-semibold text-white/75">
+                  አዲስ ፓስወርድ (ቢያንስ 8 ፊደል/ቁጥር)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowPasswords((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#7ee8d0] hover:underline cursor-pointer"
+                >
+                  {showPasswords ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5" /> ደብቅ
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5" /> አሳይ
+                    </>
+                  )}
+                </button>
+              </div>
+              <input
+                type={showPasswords ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-white/75 mb-1">
+                አዲሱን ፓስወርድ ይድገሙ
+              </label>
+              <input
+                type={showPasswords ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-sm"
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-2.5 pt-1">
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full min-h-[44px] rounded-full spatial-mint-btn text-xs font-bold disabled:opacity-60 cursor-pointer"
+          >
+            {saving
+              ? 'በመቀየር ላይ...'
+              : passwordAlreadyChanged
+              ? 'ዳታቤዝ ላይ ድጋሚ ሞክር'
+              : 'አዲስ ፓስወርድ አስቀምጥ'}
+          </button>
+
+          {passwordAlreadyChanged && (
+            <button
+              type="button"
+              onClick={() =>
+                onSuccess(
+                  'አዲሱ ፓስወርድዎ ተቀይሯል! በሚቀጥለው ጊዜ በአዲሱ ፓስወርድ ይግቡ።'
+                )
+              }
+              className="w-full min-h-[40px] rounded-full border border-[#7ee8d0]/45 bg-[#7ee8d0]/12 hover:bg-[#7ee8d0]/20 text-xs font-semibold text-[#7ee8d0] cursor-pointer"
+            >
+              በአዲሱ ፓስወርድ ወደ አፑ ቀጥል
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="w-full min-h-[40px] rounded-full border border-white/20 bg-white/5 hover:bg-white/10 text-xs font-semibold text-white/80 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" /> ውጣ (Sign Out)
+          </button>
+        </div>
       </form>
     </div>
   );

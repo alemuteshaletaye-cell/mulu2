@@ -1320,10 +1320,10 @@ export const SpatialToast: React.FC<{ msg: string; isError?: boolean }> = ({ msg
   <div
     role="status"
     aria-live="polite"
-    className="toast-spatial fixed bottom-20 md:bottom-7 left-1/2 z-50 max-w-[92vw] sm:max-w-md pointer-events-none"
+    className="toast-spatial fixed bottom-20 md:bottom-7 left-1/2 z-[60] max-w-[92vw] sm:max-w-md pointer-events-none"
   >
     <div
-      className={`glass-strong rounded-full px-4 py-2.5 flex items-center gap-2.5 text-xs font-semibold text-white border ${
+      className={`glass-strong rounded-2xl px-4 py-2.5 flex items-center gap-2.5 text-xs font-semibold text-white border ${
         isError ? 'border-rose-400/45' : 'border-white/25'
       }`}
     >
@@ -1334,7 +1334,7 @@ export const SpatialToast: React.FC<{ msg: string; isError?: boolean }> = ({ msg
       >
         <Check className="w-3 h-3 stroke-[3]" />
       </span>
-      <span className="truncate">{msg}</span>
+      <span className="leading-snug break-words">{msg}</span>
     </div>
   </div>
 );

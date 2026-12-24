@@ -1,7 +1,9 @@
 import { deleteApp, FirebaseOptions, initializeApp } from 'firebase/app';
 import {
+  EmailAuthProvider,
   createUserWithEmailAndPassword,
   getAuth,
+  reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
@@ -49,7 +51,7 @@ export function memberIdToAuthEmail(memberIdOrUsername: string): string {
 }
 
 export function isValidTempPassword(password: string): boolean {
-  return password.trim().length >= 8;
+  return password.length >= 8 && password.trim().length >= 8;
 }
 
 export interface CreateMemberAuthResult {
@@ -100,26 +102,158 @@ export async function signInMemberWithId(
   return signInWithEmailAndPassword(auth, authEmail, password);
 }
 
+export class PasswordChangeError extends Error {
+  code: string;
+  step: 'validation' | 'auth' | 'firestore';
+  passwordAlreadyChanged: boolean;
+  needsReauth: boolean;
+
+  constructor(
+    message: string,
+    opts: {
+      code?: string;
+      step: 'validation' | 'auth' | 'firestore';
+      passwordAlreadyChanged?: boolean;
+      needsReauth?: boolean;
+    }
+  ) {
+    super(message);
+    this.name = 'PasswordChangeError';
+    this.code = opts.code || 'unknown';
+    this.step = opts.step;
+    this.passwordAlreadyChanged = Boolean(opts.passwordAlreadyChanged);
+    this.needsReauth = Boolean(opts.needsReauth);
+  }
+}
+
+function getFirebaseErrorCode(err: unknown): string {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    return String((err as { code?: unknown }).code || '');
+  }
+  return '';
+}
+
+function mapAuthPasswordError(err: unknown): PasswordChangeError {
+  const code = getFirebaseErrorCode(err);
+  if (code === 'auth/requires-recent-login') {
+    return new PasswordChangeError(
+      'ለደህንነት ሲባል የአሁኑን ጊዜያዊ ፓስወርድዎን እንደገና ያስገቡና ይቀጥሉ።',
+      { code, step: 'auth', needsReauth: true }
+    );
+  }
+  if (
+    code === 'auth/wrong-password' ||
+    code === 'auth/invalid-credential'
+  ) {
+    return new PasswordChangeError(
+      'ያስገቡት የአሁኑ ጊዜያዊ ፓስወርድ ትክክል አይደለም።',
+      { code, step: 'auth', needsReauth: true }
+    );
+  }
+  if (
+    code === 'auth/weak-password' ||
+    code === 'auth/password-does-not-meet-requirements'
+  ) {
+    return new PasswordChangeError(
+      'አዲሱ ፓስወርድ ጠንካራ አይደለም። ቢያንስ 8 ፊደላት፣ ትልቅ/ትንሽ ፊደል፣ ቁጥር እና ልዩ ምልክት (ለምሳሌ !@#) ይጠቀሙ።',
+      { code, step: 'auth' }
+    );
+  }
+  if (code === 'auth/network-request-failed') {
+    return new PasswordChangeError(
+      'የኢንተርኔት ግንኙነት ችግር ተከስቷል። እባክዎ ኔትዎርክዎን አረጋግጠው እንደገና ይሞክሩ።',
+      { code, step: 'auth' }
+    );
+  }
+  if (code === 'auth/too-many-requests') {
+    return new PasswordChangeError(
+      'ብዙ ጊዜ ስለሞከሩ ለጥቂት ደቂቃዎች ጠብቀው እንደገና ይሞክሩ።',
+      { code, step: 'auth' }
+    );
+  }
+  if (code === 'auth/user-token-expired' || code === 'auth/user-disabled') {
+    return new PasswordChangeError(
+      'የመግቢያ ጊዜዎ አልቋል ወይም አካውንቱ ታግዷል። እባክዎ ወጥተው በድጋሚ ይግቡ።',
+      { code, step: 'auth' }
+    );
+  }
+  const fallback = err instanceof Error ? err.message : 'ፓስወርድ መቀየር አልተቻለም።';
+  return new PasswordChangeError(`ፓስወርድ መቀየር አልተቻለም፡ ${fallback}`, {
+    code: code || 'auth/unknown',
+    step: 'auth',
+  });
+}
+
+export async function clearMustChangePasswordFlag(memberDocId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'members', memberDocId), {
+      mustChangePassword: false,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    const code = getFirebaseErrorCode(err);
+    if (code === 'permission-denied') {
+      throw new PasswordChangeError(
+        'አዲሱ ፓስወርድዎ በተሳካ ሁኔታ ተቀይሯል! ነገር ግን "mustChangePassword"ን በዳታቤዝ ላይ ለማዘመን የአሁኑ የFirestore ህግ (rules) ገና አልፈቀደም። በሚቀጥለው ጊዜ በአዲሱ ፓስወርድዎ ይግቡ፤ አስተዳዳሪውም አዲሱን ህግ ሲያትም ይህ መልእክት ይጠፋል።',
+        { code, step: 'firestore', passwordAlreadyChanged: true }
+      );
+    }
+    const fallback = err instanceof Error ? err.message : 'ሁኔታውን ማዘመን አልተቻለም።';
+    throw new PasswordChangeError(
+      `አዲሱ ፓስወርድዎ ተቀይሯል፣ ነገር ግን ዳታቤዝ ላይ ማዘመን አልተቻለም፡ ${fallback}`,
+      { code: code || 'firestore/unknown', step: 'firestore', passwordAlreadyChanged: true }
+    );
+  }
+}
+
 /**
  * Forces a newly logged-in member to replace their office-issued temporary code,
  * then clears `mustChangePassword` on their own `members/{uid}` document.
+ *
+ * Supports optional `currentPassword` so if Firebase Auth requires recent login,
+ * the user can re-authenticate seamlessly inside the modal.
  */
 export async function completeFirstLoginPasswordChange(
   memberDocId: string,
-  newPassword: string
+  newPassword: string,
+  options?: { currentPassword?: string; skipAuthUpdate?: boolean }
 ): Promise<void> {
-  if (!auth.currentUser) {
-    throw new Error('እባክዎ መጀመሪያ በመለያዎ ይግቡ።');
-  }
-  if (!isValidTempPassword(newPassword)) {
-    throw new Error('አዲሱ ፓስወርድ ቢያንስ 8 ፊደላት ወይም ቁጥሮች መሆን አለበት።');
+  const user = auth.currentUser;
+  if (!user) {
+    throw new PasswordChangeError('እባክዎ መጀመሪያ በመለያዎ ይግቡ።', {
+      code: 'auth/no-current-user',
+      step: 'auth',
+    });
   }
 
-  await updatePassword(auth.currentUser, newPassword);
-  await updateDoc(doc(db, 'members', memberDocId), {
-    mustChangePassword: false,
-    updatedAt: serverTimestamp(),
-  });
+  if (options?.skipAuthUpdate) {
+    await clearMustChangePasswordFlag(memberDocId);
+    return;
+  }
+
+  if (!isValidTempPassword(newPassword)) {
+    throw new PasswordChangeError(
+      'አዲሱ ፓስወርድ ቢያንስ 8 ፊደላት ወይም ቁጥሮች መሆን አለበት።',
+      { code: 'validation/too-short', step: 'validation' }
+    );
+  }
+
+  if (options?.currentPassword && user.email) {
+    try {
+      const credential = EmailAuthProvider.credential(user.email, options.currentPassword);
+      await reauthenticateWithCredential(user, credential);
+    } catch (err) {
+      throw mapAuthPasswordError(err);
+    }
+  }
+
+  try {
+    await updatePassword(user, newPassword);
+  } catch (err) {
+    throw mapAuthPasswordError(err);
+  }
+
+  await clearMustChangePasswordFlag(memberDocId);
 }
 
 /**
