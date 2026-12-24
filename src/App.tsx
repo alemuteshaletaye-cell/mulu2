@@ -85,9 +85,9 @@ import {
 } from './types';
 import firebaseConfig from '../firebase-applet-config.json';
 import {
-  PasswordChangeError,
   completeFirstLoginPasswordChange,
   createMemberAccountWithoutAdminLogout,
+  isPasswordChangeError,
   isSyntheticMemberEmail,
   signInMemberWithId,
 } from './utils/firebaseMemberAuth';
@@ -4047,7 +4047,8 @@ function ForcePasswordChangeModal({
         });
         onSuccess();
       } catch (err) {
-        if (err instanceof PasswordChangeError) {
+        if (isPasswordChangeError(err)) {
+          if (err.passwordAlreadyChanged) setPasswordAlreadyChanged(true);
           setInlineError({ msg: err.message, code: err.code });
           onNotify(err.message, true);
         } else {
@@ -4089,7 +4090,7 @@ function ForcePasswordChangeModal({
       });
       onSuccess();
     } catch (err) {
-      if (err instanceof PasswordChangeError) {
+      if (isPasswordChangeError(err)) {
         if (err.needsReauth) setNeedsReauth(true);
         if (err.passwordAlreadyChanged) setPasswordAlreadyChanged(true);
         setInlineError({ msg: err.message, code: err.code });

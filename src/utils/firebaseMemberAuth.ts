@@ -118,12 +118,25 @@ export class PasswordChangeError extends Error {
     }
   ) {
     super(message);
+    Object.setPrototypeOf(this, new.target.prototype);
     this.name = 'PasswordChangeError';
     this.code = opts.code || 'unknown';
     this.step = opts.step;
     this.passwordAlreadyChanged = Boolean(opts.passwordAlreadyChanged);
     this.needsReauth = Boolean(opts.needsReauth);
   }
+}
+
+export function isPasswordChangeError(err: unknown): err is PasswordChangeError {
+  return (
+    err instanceof PasswordChangeError ||
+    (typeof err === 'object' &&
+      err !== null &&
+      'step' in err &&
+      'passwordAlreadyChanged' in err &&
+      'needsReauth' in err &&
+      'message' in err)
+  );
 }
 
 function getFirebaseErrorCode(err: unknown): string {
