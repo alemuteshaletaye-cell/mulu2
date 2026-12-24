@@ -1155,7 +1155,7 @@ function AppContent() {
           : '';
       if (code === 'auth/operation-not-allowed') {
         showToast(
-          'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።',
+          'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት። (auth/operation-not-allowed)',
           true
         );
       } else if (
@@ -1164,14 +1164,14 @@ function AppContent() {
         code === 'auth/user-not-found'
       ) {
         showToast(
-          'የተጠቃሚ ስም ወይም ኮድ አልተዛመደም። ነባር አባል ከሆኑ ጽህፈት ቤቱ አዲስ የFirebase Auth ኮድ እንዲሰጥዎት ያነጋግሩ።',
+          `የተጠቃሚ ስም ወይም ኮድ አልተዛመደም። የድሮ (m_...) መለያ ከሆነ በጽህፈት ቤት ገጽ "ወደ Auth አዛውር"ን ይጫኑ። (${code})`,
           true
         );
       } else if (code === 'auth/too-many-requests') {
-        showToast('በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።', true);
+        showToast(`በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። ትንሽ ቆይተው እንደገና ይሞክሩ። (${code})`, true);
       } else {
         const message = err instanceof Error ? err.message : 'መግባት አልተቻለም።';
-        showToast(`የመግቢያ ስህተት፡ ${message}`, true);
+        showToast(`የመግቢያ ስህተት (${code || 'unknown'})፡ ${message}`, true);
       }
     } finally {
       setSigningInMember(false);
@@ -2501,7 +2501,7 @@ function AppContent() {
         password
       );
       const newUid = authRes.uid;
-      const migratedDoc: Record<string, unknown> = {
+      const rawMigrated: Record<string, unknown> = {
         ...member,
         id: newUid,
         ownerUid: newUid,
@@ -2513,7 +2513,31 @@ function AppContent() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      const migratedDoc: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(rawMigrated)) {
+        if (v !== undefined) migratedDoc[k] = v;
+      }
       await setDoc(doc(db, 'members', newUid), migratedDoc);
+
+      // Copy existing department roster statuses to the new Firebase Auth UID (without deleting old records)
+      const deptEntries = ALL_DEPT_IDS.map((deptId) => ({
+        deptId,
+        status: member.deptStatus?.[deptId] || 'none',
+        absences: member.absences?.[deptId] || 0,
+      })).filter((entry) => entry.status === 'approved' || entry.status === 'pending');
+
+      await Promise.all(
+        deptEntries.map((entry) =>
+          setDoc(doc(db, 'departments', entry.deptId, 'roster', newUid), {
+            memberId: newUid,
+            deptId: entry.deptId,
+            fullName: member.fullName.trim().slice(0, 120),
+            status: entry.status,
+            absences: entry.absences,
+            updatedAt: serverTimestamp(),
+          }).catch((rErr) => console.warn('Migrated roster copy skipped:', rErr))
+        )
+      );
 
       showToast(
         `የ${member.fullName} አካውንት (@${username}) ወደ Firebase Auth ተዛውሯል! (የድሮ መረጃ አልተሰረዘም)`

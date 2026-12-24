@@ -447,8 +447,8 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     e.preventDefault();
     if (!resetTarget) return;
     const cleanUser = normalizeUsername(resetUsername);
-    if (!isValidUsername(cleanUser) || resetPassword.trim().length < 6) {
-      onNotify('ትክክለኛ Username እና ቢያንስ 6 ፊደል Password ያስገቡ።', true);
+    if (!isValidUsername(cleanUser) || resetPassword.trim().length < 8) {
+      onNotify('ትክክለኛ Username እና ቢያንስ 8 ፊደል/ቁጥር Password ያስገቡ።', true);
       return;
     }
     const duplicate = members.find(
@@ -1004,6 +1004,19 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                                   ? `@${m.username}`
                                   : 'ስማርት ስልክ'}
                               </span>
+                              {m.hasSmartphone !== false && (
+                                <span
+                                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
+                                    /^m_[a-f0-9]{32}$/.test(m.id)
+                                      ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                                      : 'border-[#7ee8d0]/35 bg-[#7ee8d0]/12 text-[#8ef0d6]'
+                                  }`}
+                                >
+                                  {/^m_[a-f0-9]{32}$/.test(m.id)
+                                    ? 'የድሮ መለያ (Auth የለውም)'
+                                    : 'Firebase Auth'}
+                                </span>
+                              )}
                             </div>
                             <p className="text-[11px] text-white/62">
                               {m.phone} · {m.zone || m.address}
@@ -1019,7 +1032,11 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                             className="px-2.5 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <KeyRound className="w-3 h-3 text-[#8ef0d6]" />
-                            {m.username ? 'መግቢያ አድስ' : 'መግቢያ ስጥ'}
+                            {/^m_[a-f0-9]{32}$/.test(m.id)
+                              ? 'ወደ Auth አዛውር'
+                              : m.username
+                              ? 'መግቢያ አድስ'
+                              : 'መግቢያ ስጥ'}
                           </button>
                           <button
                             type="button"
@@ -1496,6 +1513,11 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {/^m_[a-f0-9]{32}$/.test(resetTarget.id) && (
+              <p className="text-[11px] text-amber-100 bg-amber-500/15 border border-amber-400/35 rounded-xl px-3 py-2 leading-relaxed">
+                ይህ አባል የድሮ መለያ ነው (ገና Firebase Auth የለውም)። እዚህ Username እና ቢያንስ 8 ፊደል ጊዜያዊ ፓስወርድ ሲያስቀምጡ አዲስ Firebase Auth መለያ ይፈጠራል፤ የድሮው መረጃ አይሰረዝም።
+              </p>
+            )}
             <input
               type="text"
               required
@@ -1507,9 +1529,10 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             <input
               type="text"
               required
+              minLength={8}
               value={resetPassword}
               onChange={(e) => setResetPassword(e.target.value)}
-              placeholder="New Password"
+              placeholder="New Password (ቢያንስ 8 ፊደል/ቁጥር)"
               className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
             />
             <div className="flex justify-end gap-2">

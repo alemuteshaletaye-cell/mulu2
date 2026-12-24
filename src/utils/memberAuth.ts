@@ -10,7 +10,7 @@ const PBKDF2_ITERATIONS = 120000;
 export const USERNAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
 
 export function normalizeUsername(raw: string): string {
-  return raw.trim().toLowerCase().replace(/\s+/g, '');
+  return raw.trim().replace(/^@+/, '').toLowerCase().replace(/\s+/g, '');
 }
 
 export function isValidUsername(username: string): boolean {
