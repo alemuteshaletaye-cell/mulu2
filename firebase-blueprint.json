@@ -200,12 +200,23 @@
         "memberDepts": { "type": "array", "items": { "type": "string" } },
         "text": { "type": "string", "maxLength": 1200 },
         "visibility": { "type": "string", "enum": ["public", "pastor"] },
-        "amenCount": { "type": "integer", "minimum": 1 },
+        "amenCount": { "type": "integer", "minimum": 0 },
         "prayed": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["authorUid", "sender", "isAnonymous", "memberDepts", "text", "visibility", "amenCount", "prayed", "createdAt", "updatedAt"]
+    },
+    "PrayerAmen": {
+      "title": "PrayerAmen",
+      "description": "Per-member Amen reaction marker guaranteeing one toggleable vote per member on a public prayer.",
+      "type": "object",
+      "properties": {
+        "prayerId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["prayerId", "uid", "createdAt"]
     },
     "Receipt": {
       "title": "Receipt",
@@ -428,6 +439,7 @@
     "/members/{memberId}": { "schema": "Member", "description": "Church member registry with smartphone/non-smartphone, zone, household, and care alerts" },
     "/members/{memberId}/direct_messages/{msgId}": { "schema": "DirectMessage", "description": "Direct pastoral follow-up inbox" },
     "/prayers/{prayerId}": { "schema": "Prayer", "description": "Public and pastoral prayer requests" },
+    "/prayers/{prayerId}/amens/{uid}": { "schema": "PrayerAmen", "description": "Per-member toggleable Amen vote records for public prayers" },
     "/receipts/{receiptId}": { "schema": "Receipt", "description": "Unique-reference tithe & offering ledger" },
     "/attendance/{attendanceId}": { "schema": "Attendance", "description": "Ministry event attendance logs" },
     "/ministry_reports/{reportId}": { "schema": "MinistryReport", "description": "Ministry leader reports to Senior Pastor" },

@@ -18,6 +18,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   AlertCircle,
@@ -272,6 +273,8 @@ function AppContent() {
   const [worshipSongs, setWorshipSongs] = useState<WorshipSong[]>([]);
   const [nameRequests, setNameRequests] = useState<NameCorrectionRequest[]>([]);
   const [myNameRequests, setMyNameRequests] = useState<NameCorrectionRequest[]>([]);
+  const [myPrivatePrayers, setMyPrivatePrayers] = useState<PrayerRequest[]>([]);
+  const [myAmenPrayerIds, setMyAmenPrayerIds] = useState<Record<string, boolean>>({});
   const [chatUnreadTimestamps, setChatUnreadTimestamps] = useState<{
     group: number[];
     dmA: number[];
@@ -282,6 +285,8 @@ function AppContent() {
   const lastSyncedStatsRef = useRef<string>('');
   const initialStaffRoutedRef = useRef(false);
   const verifyingMemberLoginRef = useRef(false);
+  const checkedAmenIdsRef = useRef<Set<string>>(new Set());
+  const togglingAmenRef = useRef<Set<string>>(new Set());
 
   const showToast = useCallback((msg: string, isError = false) => {
     setToast({ msg, isError });
@@ -690,6 +695,9 @@ function AppContent() {
       setChurchExpenses([]);
       setNameRequests([]);
       setMyNameRequests([]);
+      setMyPrivatePrayers([]);
+      setMyAmenPrayerIds({});
+      checkedAmenIdsRef.current.clear();
       setChatUnreadTimestamps({ group: [], dmA: [], dmB: [] });
       setLeaderDeptIds([]);
       return;
@@ -764,8 +772,30 @@ function AppContent() {
           (err) => console.warn('My name requests read skipped:', err.message)
         )
       );
+
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'prayers'),
+            where('authorUid', '==', activeMemberId),
+            limit(50)
+          ),
+          (snap) => {
+            const list: PrayerRequest[] = [];
+            snap.forEach((d) => {
+              const data = d.data() as PrayerRequest;
+              if (data.visibility === 'pastor') {
+                list.push({ ...data, id: d.id });
+              }
+            });
+            setMyPrivatePrayers(sortDescByCreatedAt(list));
+          },
+          (err) => console.warn('My private prayers read skipped:', err.message)
+        )
+      );
     } else {
       setMyNameRequests([]);
+      setMyPrivatePrayers([]);
     }
 
     // 2. Prayers (Admins see all; Members see public prayer wall)
@@ -1734,7 +1764,7 @@ function AppContent() {
         memberDepts,
         text: payload.text,
         visibility: payload.visibility,
-        amenCount: 1,
+        amenCount: 0,
         prayed: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1750,14 +1780,63 @@ function AppContent() {
   };
 
   const handleJoinPrayer = async (prayer: PrayerRequest) => {
+    const myUid = activeMemberId || user?.uid;
+    if (!myUid) {
+      showToast('አሜን ለመምረጥ እባክዎ በመለያዎ ይግቡ።', true);
+      return;
+    }
+    if (prayer.visibility !== 'public') return;
+    if (togglingAmenRef.current.has(prayer.id)) return;
+    togglingAmenRef.current.add(prayer.id);
+
+    const amenRef = doc(db, 'prayers', prayer.id, 'amens', myUid);
+    const prayerRef = doc(db, 'prayers', prayer.id);
+
     try {
-      await updateDoc(doc(db, 'prayers', prayer.id), {
-        amenCount: Number(prayer.amenCount || 1) + 1,
-        updatedAt: serverTimestamp(),
-      });
-      showToast('አሜን! አብረው ስለጸለዩ እግዚአብሔር ይባርክዎ።');
+      const currentlyLiked = Boolean(myAmenPrayerIds[prayer.id]);
+      const batch = writeBatch(db);
+      if (currentlyLiked) {
+        batch.delete(amenRef);
+        batch.update(prayerRef, {
+          amenCount: increment(-1),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(amenRef, {
+          prayerId: prayer.id,
+          uid: myUid,
+          createdAt: serverTimestamp(),
+        });
+        batch.update(prayerRef, {
+          amenCount: increment(1),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      setMyAmenPrayerIds((prev) => ({ ...prev, [prayer.id]: !currentlyLiked }));
+      checkedAmenIdsRef.current.add(prayer.id);
+      if (!currentlyLiked) {
+        showToast('አሜን! አብረው ስለጸለዩ እግዚአብሔር ይባርክዎ።');
+      } else {
+        showToast('የአሜን ምልክትዎ ተነስቷል።');
+      }
     } catch (err) {
+      // Reconcile state with server if the user already voted on another device/tab
+      const snap = await getDoc(amenRef).catch(() => null);
+      if (snap) {
+        setMyAmenPrayerIds((prev) => ({ ...prev, [prayer.id]: snap.exists() }));
+        checkedAmenIdsRef.current.add(prayer.id);
+        showToast(
+          snap.exists()
+            ? 'ቀድሞውኑ አሜን ብለዋል — እንደገና ሲነኩ ማንሳት ይችላሉ።'
+            : 'ምልክትዎን ማዘመን አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+          !snap.exists()
+        );
+        return;
+      }
       reportMutationError(err, OperationType.UPDATE, `prayers/${prayer.id}`, 'አሜን መመዝገብ');
+    } finally {
+      togglingAmenRef.current.delete(prayer.id);
     }
   };
 
@@ -1901,19 +1980,30 @@ function AppContent() {
 
   const handlePublishPastorPost = async (post: Omit<PastorPost, 'updatedBy' | 'updatedAt'>) => {
     if (!user) return;
+    const cleanTitle = (post.title || '').trim().slice(0, 160);
+    const cleanVerse = (post.verse || '').trim().slice(0, 240);
+    const cleanBody = (post.body || '').trim().slice(0, 3000);
+    if (cleanTitle.length < 2 || cleanVerse.length < 2 || cleanBody.length < 5) {
+      showToast('እባክዎ ርዕስ (ቢያንስ 2 ፊደል)፣ ጥቅስ (ቢያንስ 2 ፊደል) እና መልዕክት (ቢያንስ 5 ፊደል) ያስገቡ።', true);
+      return;
+    }
+    const safePrayerCount = Math.max(
+      0,
+      Math.floor(Number(post.dailyPrayerCount ?? pastorPost.dailyPrayerCount ?? 0) || 0)
+    );
     try {
       try {
         await setDoc(doc(db, 'church_content', 'pastor_post'), {
-          title: post.title,
-          verse: post.verse,
-          body: post.body,
-          bibleReading: post.bibleReading || '',
-          urgentAnnouncement: post.urgentAnnouncement || '',
-          dailyPrayerCount: Number(post.dailyPrayerCount ?? pastorPost.dailyPrayerCount ?? 0),
-          weeklyProgram: post.weeklyProgram,
-          specialProgram: post.specialProgram,
-          announcement: post.announcement,
-          prayer: post.prayer,
+          title: cleanTitle,
+          verse: cleanVerse,
+          body: cleanBody,
+          bibleReading: (post.bibleReading || '').trim().slice(0, 400),
+          urgentAnnouncement: (post.urgentAnnouncement || '').trim().slice(0, 500),
+          dailyPrayerCount: safePrayerCount,
+          weeklyProgram: (post.weeklyProgram || '').trim().slice(0, 600),
+          specialProgram: (post.specialProgram || '').trim().slice(0, 600),
+          announcement: (post.announcement || '').trim().slice(0, 800),
+          prayer: (post.prayer || '').trim().slice(0, 800),
           updatedBy: user.uid,
           updatedAt: serverTimestamp(),
         });
@@ -1924,13 +2014,13 @@ function AppContent() {
             : '';
         if (code === 'permission-denied') {
           await setDoc(doc(db, 'church_content', 'pastor_post'), {
-            title: post.title,
-            verse: post.verse,
-            body: post.body,
-            weeklyProgram: post.weeklyProgram,
-            specialProgram: post.specialProgram,
-            announcement: post.announcement,
-            prayer: post.prayer,
+            title: cleanTitle,
+            verse: cleanVerse,
+            body: cleanBody,
+            weeklyProgram: (post.weeklyProgram || '').trim().slice(0, 600),
+            specialProgram: (post.specialProgram || '').trim().slice(0, 600),
+            announcement: (post.announcement || '').trim().slice(0, 800),
+            prayer: (post.prayer || '').trim().slice(0, 800),
             updatedBy: user.uid,
             updatedAt: serverTimestamp(),
           });
@@ -2150,16 +2240,27 @@ function AppContent() {
       departments.find((d) => d.id === deptId) ||
       DEFAULT_DEPARTMENTS.find((d) => d.id === deptId);
     try {
-      // Ensure parent departments/{deptId} exists in Firestore (rules require exists())
+      // Only admins may create a missing parent departments/{deptId} doc; never attempt setDoc for non-admin leaders
       const deptRef = doc(db, 'departments', deptId);
-      const deptSnap = await getDoc(deptRef).catch(() => null);
-      if (!deptSnap || !deptSnap.exists()) {
-        if (dept) {
-          await setDoc(deptRef, {
-            ...dept,
-            updatedAt: serverTimestamp(),
-          });
+      const deptSnap = await getDoc(deptRef);
+      if (!deptSnap.exists()) {
+        if (!isAnyAdmin || !dept) {
+          showToast(
+            'ይህ የዘርፍ ሰነድ በዳታቤዝ ላይ ገና አልተፈጠረም። እባክዎ መቆጣጠሪያ/ዋና መጋቢው አንድ ጊዜ እንዲገቡ ይጠይቁ።',
+            true
+          );
+          return false;
         }
+        await setDoc(deptRef, {
+          id: dept.id,
+          name: (dept.name || dept.id).trim().slice(0, 120),
+          englishName: (dept.englishName || '').trim().slice(0, 120),
+          category: dept.category === 'education' ? 'education' : 'fellowship',
+          leader: (dept.leader || 'የህብረት መሪ').trim().slice(0, 120),
+          description: (dept.description || '').trim().slice(0, 400),
+          schedule: (dept.schedule || '').trim().slice(0, 200),
+          updatedAt: serverTimestamp(),
+        });
       }
 
       const payload: Record<string, unknown> = {
@@ -2167,7 +2268,7 @@ function AppContent() {
         title: cleanTitle.slice(0, 160),
         body: cleanBody.slice(0, 2000),
         authorUid: user.uid,
-        authorName: dept?.leader || user.displayName || 'የህብረት መሪ',
+        authorName: (dept?.leader || user.displayName || 'የህብረት መሪ').trim().slice(0, 120),
         createdAt: serverTimestamp(),
       };
       if (eventTime.trim()) payload.eventTime = eventTime.trim().slice(0, 120);
@@ -3585,9 +3686,15 @@ function AppContent() {
       await safeRun('chat_group_messages', () => deleteCollectionDocs('chat_group_messages'));
       await safeRun('chat_profiles', () => deleteCollectionDocs('chat_profiles'));
 
-      // 5. Delete dynamic operational collections independently
+      // 5. Delete prayers (+ amens subcollections) and dynamic operational collections independently
+      await safeRun('prayers', async () => {
+        const prayersSnap = await getDocs(collection(db, 'prayers'));
+        for (const pDoc of prayersSnap.docs) {
+          await deleteCollectionDocs(`prayers/${pDoc.id}/amens`).catch(() => {});
+          await deleteDoc(pDoc.ref).catch(() => {});
+        }
+      });
       const collectionsToWipe = [
-        'prayers',
         'receipts',
         'attendance',
         'ministry_reports',
@@ -3769,10 +3876,65 @@ function AppContent() {
     [directMessages]
   );
 
+  const publicPrayers = useMemo(
+    () => prayers.filter((p) => p.visibility !== 'pastor'),
+    [prayers]
+  );
+
+  // Hydrate per-member Amen vote state once per visible public prayer (quota-efficient)
+  useEffect(() => {
+    const myUid = activeMemberId || user?.uid;
+    if (!authReady || !myUid || publicPrayers.length === 0) return;
+    const toCheck = publicPrayers
+      .filter((p) => !checkedAmenIdsRef.current.has(p.id))
+      .slice(0, 40);
+    if (toCheck.length === 0) return;
+
+    toCheck.forEach((p) => checkedAmenIdsRef.current.add(p.id));
+    Promise.all(
+      toCheck.map(async (p) => {
+        try {
+          const snap = await getDoc(doc(db, 'prayers', p.id, 'amens', myUid));
+          return [p.id, snap.exists()] as const;
+        } catch {
+          checkedAmenIdsRef.current.delete(p.id);
+          return null;
+        }
+      })
+    ).then((results) => {
+      const updates: Record<string, boolean> = {};
+      results.forEach((r) => {
+        if (r) updates[r[0]] = r[1];
+      });
+      if (Object.keys(updates).length > 0) {
+        setMyAmenPrayerIds((prev) => ({ ...prev, ...updates }));
+      }
+    });
+  }, [activeMemberId, authReady, publicPrayers, user?.uid]);
+
+  const [prayerSeenAt, markPrayerSeen] = useSeenTimestamp(
+    activeMemberId ? `bole_seen_prayer_${activeMemberId}` : 'bole_seen_prayer_guest'
+  );
+
+  const memberPrayerUnreadCount = useMemo(() => {
+    if (!isMemberPortalActive) return 0;
+    return publicPrayers.filter(
+      (p) => p.authorUid !== activeMemberId && toMillis(p.createdAt) > prayerSeenAt
+    ).length;
+  }, [activeMemberId, isMemberPortalActive, prayerSeenAt, publicPrayers]);
+
+  const handleMarkPrayersSeen = useCallback(() => {
+    const latest = publicPrayers.reduce(
+      (max, p) => Math.max(max, toMillis(p.createdAt)),
+      Date.now()
+    );
+    markPrayerSeen(latest);
+  }, [markPrayerSeen, publicPrayers]);
+
   const totalAppBadgeCount = useMemo(() => {
     if (!isAuthenticated) return 0;
     if (isMemberPortalActive) {
-      return memberUnreadDmCount + chatUnreadCount;
+      return memberUnreadDmCount + chatUnreadCount + memberPrayerUnreadCount;
     }
     let total = 0;
     if (isPastor) total += pastorBadgeCount;
@@ -3791,6 +3953,7 @@ function AppContent() {
     isMembershipAdmin,
     isPastor,
     leaderBadgeCount,
+    memberPrayerUnreadCount,
     memberUnreadDmCount,
     pastorBadgeCount,
     secretariatBadgeCount,
@@ -3841,11 +4004,6 @@ function AppContent() {
     secretariatBadgeCount,
     showControlPortalLinks,
   ]);
-
-  const publicPrayers = useMemo(
-    () => prayers.filter((p) => p.visibility !== 'pastor'),
-    [prayers]
-  );
 
   const myReceipts = useMemo(() => {
     if (!effectiveMember) return [];
@@ -4253,6 +4411,10 @@ function AppContent() {
                 directMessages={directMessages}
                 myReceipts={myReceipts}
                 publicPrayers={publicPrayers}
+                myPrivatePrayers={myPrivatePrayers}
+                myAmenPrayerIds={myAmenPrayerIds}
+                prayerUnreadCount={memberPrayerUnreadCount}
+                onMarkPrayersSeen={handleMarkPrayersSeen}
                 myNameRequests={myNameRequests}
                 onRequestJoinDept={handleRequestJoinDept}
                 onPrayDailyTopic={handlePrayDailyTopic}

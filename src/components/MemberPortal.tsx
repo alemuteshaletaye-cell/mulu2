@@ -90,6 +90,10 @@ interface MemberPortalProps {
   directMessages: DirectMessage[];
   myReceipts: TitheReceipt[];
   publicPrayers: PrayerRequest[];
+  myPrivatePrayers?: PrayerRequest[];
+  myAmenPrayerIds?: Record<string, boolean>;
+  prayerUnreadCount?: number;
+  onMarkPrayersSeen?: () => void;
   myNameRequests?: NameCorrectionRequest[];
   onRequestJoinDept: (deptId: DeptId) => Promise<boolean | void>;
   onPrayDailyTopic: () => Promise<void>;
@@ -138,6 +142,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   directMessages,
   myReceipts,
   publicPrayers,
+  myPrivatePrayers = [],
+  myAmenPrayerIds = {},
+  prayerUnreadCount = 0,
+  onMarkPrayersSeen,
   myNameRequests = [],
   onRequestJoinDept,
   onPrayDailyTopic,
@@ -158,8 +166,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [requestedName, setRequestedName] = useState('');
   const [nameReason, setNameReason] = useState('');
   const [sendingNameReq, setSendingNameReq] = useState(false);
-  const [wordSeenAt, markWordSeen] = useSeenTimestamp('bole_seen_word_ts');
-  const [deptSeenAt, markDeptSeen] = useSeenTimestamp('bole_seen_dept_ts');
+  const seenScope = currentMember?.id || 'guest';
+  const [wordSeenAt, markWordSeen] = useSeenTimestamp(`bole_seen_word_${seenScope}`);
+  const [deptSeenAt, markDeptSeen] = useSeenTimestamp(`bole_seen_dept_${seenScope}`);
   const [ministryTab, setMinistryTab] = useState<'fellowship' | 'education'>('fellowship');
   const [joiningDeptId, setJoiningDeptId] = useState<DeptId | null>(null);
   const [cameraFeed, setCameraFeed] = useState<'sanctuary' | 'fellowship'>('sanctuary');
@@ -468,7 +477,12 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       badge: unreadDeptCount,
     },
     { id: 'giving' as const, label: 'አስራት/መባ', icon: <Wallet className="w-4 h-4" /> },
-    { id: 'prayer' as const, label: 'ጸሎት', icon: <Heart className="w-4 h-4" /> },
+    {
+      id: 'prayer' as const,
+      label: 'ጸሎት',
+      icon: <Heart className="w-4 h-4" />,
+      badge: prayerUnreadCount,
+    },
     {
       id: 'messages' as const,
       label: 'መልዕክቶች',
@@ -481,8 +495,15 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
     setActiveTab(tab);
     if (tab === 'word') markWordSeen();
     if (tab === 'ministries') markDeptSeen();
+    if (tab === 'prayer') onMarkPrayersSeen?.();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    if (activeTab === 'prayer') {
+      onMarkPrayersSeen?.();
+    }
+  }, [activeTab, publicPrayers.length, onMarkPrayersSeen]);
 
   return (
     <div className={`relative pb-6 space-y-5 ${isEvening && darkMode ? 'evening-surface' : ''}`}>
@@ -1658,6 +1679,44 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </div>
             </form>
 
+            {myPrivatePrayers.length > 0 && (
+              <div className="pt-1 space-y-2.5">
+                <div className="flex items-center justify-between text-xs text-white/70">
+                  <span className="font-semibold text-[#fda4cf] inline-flex items-center gap-1.5">
+                    <Heart className="w-3.5 h-3.5 fill-[#fda4cf]/40" />
+                    በሚስጥር ለመጋቢው የላኳቸው የጸሎት ርዕሶች
+                  </span>
+                  <span className="font-mono-num">{myPrivatePrayers.length}</span>
+                </div>
+                <div className="space-y-2">
+                  {myPrivatePrayers.map((p) => (
+                    <div
+                      key={p.id}
+                      className="glass-subtile rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border border-[#fda4cf]/25"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-[11px] text-white/60">
+                          ለመጋቢው ብቻ · {formatTimestamp(p.createdAt)}
+                        </p>
+                        <p className="text-xs sm:text-sm text-white/95 leading-relaxed whitespace-pre-line">
+                          {p.text}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-xs font-semibold whitespace-nowrap shrink-0 px-2.5 py-1 rounded-full ${
+                          p.prayed
+                            ? 'bg-emerald-500/20 text-[#8ef0d6] border border-emerald-400/30'
+                            : 'bg-white/10 text-amber-200 border border-white/15'
+                        }`}
+                      >
+                        {p.prayed ? 'መጋቢው ጸልየውበታል ✓' : 'ለመጋቢው ደርሷል'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="pt-1 space-y-3">
               <div className="flex items-center justify-between text-xs text-white/62 evening-muted">
                 <span className="font-semibold">የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ</span>
@@ -1670,40 +1729,59 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {publicPrayers.map((p) => (
-                    <motion.div
-                      key={p.id}
-                      whileHover={{ y: -2 }}
-                      transition={{ duration: 0.18 }}
-                      className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2 text-xs text-white/62 evening-muted">
-                          <span className="font-semibold text-white evening-heading truncate">
-                            {p.sender}
-                          </span>
-                          <span className="whitespace-nowrap">{formatTimestamp(p.createdAt)}</span>
+                  {publicPrayers.map((p) => {
+                    const hasLiked = Boolean(myAmenPrayerIds[p.id]);
+                    const count = Math.max(0, Number(p.amenCount || 0));
+                    return (
+                      <motion.div
+                        key={p.id}
+                        whileHover={{ y: -2 }}
+                        transition={{ duration: 0.18 }}
+                        className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-xs text-white/62 evening-muted">
+                            <span className="font-semibold text-white evening-heading truncate">
+                              {p.sender}
+                            </span>
+                            <span className="whitespace-nowrap">{formatTimestamp(p.createdAt)}</span>
+                          </div>
+                          <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed whitespace-pre-line">
+                            {p.text}
+                          </p>
                         </div>
-                        <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed whitespace-pre-line">
-                          {p.text}
-                        </p>
-                      </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/12 evening-divider">
-                        <span className="text-xs font-medium text-[#8ef0d6]">
-                          {p.prayed ? 'መጋቢው ጸልየውበታል ✓' : 'በጋራ እንጸልይ'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onJoinPrayer(p)}
-                          className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-white/10 border border-white/18 hover:border-[#fda4cf]/60 hover:bg-white/16 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                        >
-                          <Heart className="w-3.5 h-3.5 text-brand-rose" />
-                          አሜን (<AnimatedCounter value={p.amenCount || 1} duration={400} />)
-                        </button>
-                      </div>
-                    </motion.div>
-                  ))}
+                        <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/12 evening-divider">
+                          <span className="text-xs font-medium text-[#8ef0d6]">
+                            {p.prayed ? 'መጋቢው ጸልየውበታል ✓' : 'በጋራ እንጸልይ'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onJoinPrayer(p)}
+                            aria-pressed={hasLiked}
+                            title={hasLiked ? 'የአሜን ምልክትዎን ለማንሳት ይጫኑ' : 'አብሬ ጸልያለሁ / አሜን'}
+                            className={`min-h-[42px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                              hasLiked
+                                ? 'bg-rose-500/25 border-rose-400/70 text-rose-100 hover:bg-rose-500/35'
+                                : 'bg-white/10 border-white/18 hover:border-[#fda4cf]/60 hover:bg-white/16 text-white'
+                            }`}
+                          >
+                            <Heart
+                              className={`w-3.5 h-3.5 transition-transform ${
+                                hasLiked
+                                  ? 'text-rose-400 fill-rose-400 scale-110'
+                                  : 'text-brand-rose'
+                              }`}
+                            />
+                            <span>{hasLiked ? 'አሜን ብያለሁ' : 'አሜን'}</span>
+                            <span className="font-mono-num">
+                              (<AnimatedCounter value={count} duration={350} />)
+                            </span>
+                          </button>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               )}
             </div>

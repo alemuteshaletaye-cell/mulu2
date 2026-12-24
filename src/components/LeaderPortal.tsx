@@ -8,6 +8,7 @@ import {
   LogOut,
   PhoneCall,
   QrCode,
+  Search,
   Send,
   ShieldCheck,
   UserCheck,
@@ -135,6 +136,11 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
   // Missing modal
   const [missingModalOpen, setMissingModalOpen] = useState(false);
 
+  // Member Directory Search & Filter (by department & approved/pending status)
+  const [dirSearch, setDirSearch] = useState('');
+  const [dirDeptFilter, setDirDeptFilter] = useState<'all' | DeptId>('all');
+  const [dirStatusFilter, setDirStatusFilter] = useState<'all' | 'approved' | 'pending'>('all');
+
   const fellowships = useMemo(
     () => departments.filter((d) => d.category !== 'education'),
     [departments]
@@ -247,6 +253,197 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
       setSelectedDeptId(allowedDeptIds[0]);
     }
   }, [allowedDeptIds, selectedDeptId]);
+
+  const filteredDirectoryRows = useMemo(() => {
+    const allowedSet = new Set(allowedDeptIds);
+    const memberById = new Map<string, Member>();
+    if (isAdminView) {
+      members.forEach((m) => memberById.set(m.id, m));
+    }
+    const q = dirSearch.trim().toLowerCase();
+    const rows: Array<{
+      id: string;
+      deptId: DeptId;
+      deptName: string;
+      fullName: string;
+      status: 'approved' | 'pending';
+      rosterAbsences: number;
+      phone?: string;
+      badgeCode?: string;
+    }> = [];
+
+    departments.forEach((dept) => {
+      if (!allowedSet.has(dept.id)) return;
+      if (dirDeptFilter !== 'all' && dept.id !== dirDeptFilter) return;
+      const list = deptRoster[dept.id] || [];
+      list.forEach((r) => {
+        if (r.status !== 'approved' && r.status !== 'pending') return;
+        if (dirStatusFilter !== 'all' && r.status !== dirStatusFilter) return;
+        const full = memberById.get(r.memberId);
+        const matchQuery =
+          !q ||
+          r.fullName.toLowerCase().includes(q) ||
+          dept.name.toLowerCase().includes(q) ||
+          (isAdminView && full?.badgeCode && full.badgeCode.toLowerCase().includes(q)) ||
+          (isAdminView && full?.phone && full.phone.toLowerCase().includes(q));
+        if (!matchQuery) return;
+        rows.push({
+          id: r.memberId,
+          deptId: dept.id,
+          deptName: dept.name,
+          fullName: r.fullName,
+          status: r.status,
+          rosterAbsences: Number(r.absences || 0),
+          phone: isAdminView ? full?.phone : undefined,
+          badgeCode: isAdminView ? full?.badgeCode : undefined,
+        });
+      });
+    });
+
+    return rows.sort((a, b) => {
+      if (a.status !== b.status) return a.status === 'pending' ? -1 : 1;
+      return a.fullName.localeCompare(b.fullName);
+    });
+  }, [allowedDeptIds, departments, deptRoster, dirDeptFilter, dirSearch, dirStatusFilter, isAdminView, members]);
+
+  const renderMemberFilterPanel = () => {
+    const allowedDepts = departments.filter((d) => allowedDeptIds.includes(d.id));
+    if (allowedDepts.length === 0) return null;
+    const approvedCount = filteredDirectoryRows.filter((r) => r.status === 'approved').length;
+    const pendingCount = filteredDirectoryRows.filter((r) => r.status === 'pending').length;
+
+    return (
+      <section className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Search className="w-4 h-4 text-[#8ef0d6]" />
+              የአባላት ፍለጋ እና ማጣሪያ (በዘርፍ እና በሁኔታ)
+            </h3>
+            <p className="text-[11px] text-white/62 mt-0.5">
+              የተገኙ፦ <span className="font-mono-num text-white font-semibold">{filteredDirectoryRows.length}</span>{' '}
+              (የጸደቁ {approvedCount} · በመጠባበቅ {pendingCount})
+            </p>
+          </div>
+          {(dirSearch || dirDeptFilter !== 'all' || dirStatusFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setDirSearch('');
+                setDirDeptFilter('all');
+                setDirStatusFilter('all');
+              }}
+              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white/85"
+            >
+              ማጣሪያ አጽዳ
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div className="relative md:col-span-5">
+            <Search className="w-4 h-4 text-white/55 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={dirSearch}
+              onChange={(e) => setDirSearch(e.target.value)}
+              placeholder={
+                isAdminView
+                  ? 'በስም፣ በዘርፍ፣ በባጅ ወይም ስልክ ይፈልጉ...'
+                  : 'በስም ወይም በዘርፍ ይፈልጉ...'
+              }
+              className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl ecms-input text-base sm:text-xs"
+            />
+          </div>
+          <div className="md:col-span-4">
+            <select
+              value={dirDeptFilter}
+              onChange={(e) => setDirDeptFilter(e.target.value as 'all' | DeptId)}
+              aria-label="በዘርፍ ማጣሪያ"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl ecms-input text-base sm:text-xs"
+            >
+              <option value="all">ሁሉም ዘርፎች ({allowedDepts.length})</option>
+              {allowedDepts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                  {pendingCountByDept[d.id] ? ` (${pendingCountByDept[d.id]} በመጠባበቅ)` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="md:col-span-3">
+            <select
+              value={dirStatusFilter}
+              onChange={(e) =>
+                setDirStatusFilter(e.target.value as 'all' | 'approved' | 'pending')
+              }
+              aria-label="በሁኔታ ማጣሪያ"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl ecms-input text-base sm:text-xs"
+            >
+              <option value="all">ሁሉም ሁኔታ (Approved + Pending)</option>
+              <option value="approved">የጸደቁ ብቻ (Approved)</option>
+              <option value="pending">በመጠባበቅ ላይ (Pending)</option>
+            </select>
+          </div>
+        </div>
+
+        {filteredDirectoryRows.length === 0 ? (
+          <p className="py-6 text-center text-xs text-white/62">
+            ከተመረጠው ማጣሪያ ጋር የሚዛመድ አባል አልተገኘም።
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+            {filteredDirectoryRows.map((row) => {
+              const rowKey = `${row.id}-${row.deptId}`;
+              return (
+                <div
+                  key={rowKey}
+                  className="p-3 rounded-xl bg-white/[0.06] border border-white/12 flex items-center justify-between gap-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-white truncate">{row.fullName}</p>
+                    <p className="text-[11px] text-white/65 truncate">
+                      {row.deptName}
+                      {isAdminView && row.badgeCode ? ` · ${row.badgeCode}` : ''}
+                      {isAdminView && row.phone ? ` · ${row.phone}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {row.status === 'pending' ? (
+                      <>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-bold">
+                          Pending
+                        </span>
+                        <button
+                          type="button"
+                          disabled={decidingKey === rowKey}
+                          onClick={async () => {
+                            setDecidingKey(rowKey);
+                            try {
+                              await onDecideMemberJoin(row, row.deptId, 'approved');
+                            } finally {
+                              setDecidingKey(null);
+                            }
+                          }}
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg spatial-mint-btn disabled:opacity-60 text-[11px] font-semibold"
+                        >
+                          አጽድቅ
+                        </button>
+                      </>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#8ef0d6] text-[10px] font-bold">
+                        Approved
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  };
 
   const handleLeaderLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -390,8 +587,9 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
     const hasAssignedDept = isSuperAdmin || allowedDeptIds.length > 0;
 
     return (
-      <div className="max-w-md mx-auto py-4">
-        <div className="glass-panel rounded-3xl overflow-hidden">
+      <div className="space-y-6 py-4">
+        <div className="max-w-md mx-auto">
+          <div className="glass-panel rounded-3xl overflow-hidden">
           <div className="glass-hero-banner p-6 text-white text-center border-b border-white/15">
             <div className="w-12 h-12 rounded-[24px] bg-white/12 border border-white/20 flex items-center justify-center mx-auto mb-3">
               <ShieldCheck className="w-6 h-6 text-[#8ef0d6]" />
@@ -480,6 +678,8 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
             )}
           </form>
         </div>
+        </div>
+        {hasAssignedDept && renderMemberFilterPanel()}
       </div>
     );
   }
@@ -550,6 +750,9 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
           </button>
         </div>
       </div>
+
+      {/* CROSS-DEPARTMENT SEARCH & STATUS FILTER */}
+      {renderMemberFilterPanel()}
 
       {/* ROW 1: PENDING JOIN REQUESTS + PRIVATE MINISTRY ANNOUNCEMENTS */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

@@ -697,28 +697,38 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
             <section className="lg:col-span-7 glass-panel rounded-[24px] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-[#f472b6]" />
+                  <Heart className="w-4 h-4 text-[#f472b6] fill-[#f472b6]/30" />
                   የምዕመናን የጸሎት ርዕሶች ({filteredPrayers.length})
+                  {prayers.filter((p) => !p.prayed).length > 0 && (
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                      {prayers.filter((p) => !p.prayed).length}
+                    </span>
+                  )}
                 </h3>
                 <div className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.09]">
                   {(
                     [
-                      ['all', 'ሁሉም'],
-                      ['pastor', 'ሚስጥር'],
-                      ['public', 'የጋራ'],
+                      ['all', 'ሁሉም', prayers.filter((p) => !p.prayed).length],
+                      ['pastor', 'ሚስጥር', prayers.filter((p) => p.visibility === 'pastor' && !p.prayed).length],
+                      ['public', 'የጋራ', prayers.filter((p) => p.visibility === 'public' && !p.prayed).length],
                     ] as const
-                  ).map(([k, lbl]) => (
+                  ).map(([k, lbl, unprayedCnt]) => (
                     <button
                       key={k}
                       type="button"
                       onClick={() => setPrayerFilter(k)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1 ${
                         prayerFilter === k
                           ? 'bg-white text-[#0c2b27] shadow-sm'
                           : 'text-white/62'
                       }`}
                     >
-                      {lbl}
+                      <span>{lbl}</span>
+                      {unprayedCnt > 0 && (
+                        <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
+                          {unprayedCnt}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -744,6 +754,15 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                           <span className={p.visibility === 'pastor' ? 'text-[#f472b6] font-semibold' : ''}>
                             {p.visibility === 'pastor' ? 'ለመጋቢው ብቻ' : 'የጋራ'}
                           </span>
+                          {p.visibility === 'public' && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 text-rose-300 font-mono-num">
+                                <Heart className="w-3 h-3 fill-rose-400 text-rose-400" />
+                                {Math.max(0, Number(p.amenCount || 0))}
+                              </span>
+                            </>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span>{formatTimestamp(p.createdAt)}</span>
                         </div>

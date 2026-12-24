@@ -370,10 +370,18 @@ service cloud.firestore {
         (data.memberDepts.size() == 0 || isDeptId(data.memberDepts[0])) &&
         data.text is string && data.text.size() >= 3 && data.text.size() <= 1000 &&
         data.visibility is string && data.visibility in ['public', 'pastor'] &&
-        data.amenCount is int && data.amenCount >= 1 && data.amenCount <= 100000 &&
+        data.amenCount is int && data.amenCount >= 0 && data.amenCount <= 100000 &&
         data.prayed is bool &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidPrayerAmen(data) {
+      return data.keys().hasAll(['prayerId', 'uid', 'createdAt']) &&
+        data.keys().hasOnly(['prayerId', 'uid', 'createdAt']) &&
+        isValidId(data.prayerId) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.createdAt is timestamp;
     }
 
     function isValidReceipt(data) {
@@ -805,7 +813,7 @@ service cloud.firestore {
         ((isActiveMember() || isAdmin()) && resource.data.authorUid == request.auth.uid);
       allow create: if (isActiveMember() || isAdmin()) && isValidId(prayerId) && isValidPrayer(incoming()) &&
         incoming().authorUid == request.auth.uid &&
-        incoming().amenCount == 1 &&
+        incoming().amenCount in [0, 1] &&
         incoming().prayed == false &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
@@ -815,10 +823,39 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           (isPastorRole() && incoming().diff(existing()).affectedKeys().hasOnly(['prayed', 'updatedAt'])) ||
           (existing().visibility == 'public' &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['amenCount', 'updatedAt']) &&
-           incoming().amenCount == existing().amenCount + 1)
+           incoming().diff(existing()).affectedKeys().hasOnly(['amenCount', 'updatedAt']) && (
+             (incoming().amenCount == existing().amenCount + 1 &&
+              !exists(/databases/$(database)/documents/prayers/$(prayerId)/amens/$(request.auth.uid)) &&
+              existsAfter(/databases/$(database)/documents/prayers/$(prayerId)/amens/$(request.auth.uid))) ||
+             (incoming().amenCount == existing().amenCount - 1 &&
+              incoming().amenCount >= 0 &&
+              exists(/databases/$(database)/documents/prayers/$(prayerId)/amens/$(request.auth.uid)) &&
+              !existsAfter(/databases/$(database)/documents/prayers/$(prayerId)/amens/$(request.auth.uid)))
+           ))
         );
       allow delete: if isPastorRole() && isValidId(prayerId);
+
+      // Atomic 1-vote-per-member Amen markers (prevents repeated spam liking on the prayer wall)
+      match /amens/{uid} {
+        allow get: if isValidId(prayerId) && isValidId(uid) && (isOwner(uid) || isPastorRole());
+        allow list: if isValidId(prayerId) && isPastorRole() && request.query.limit <= 200;
+        allow create: if (isActiveMember() || isAdmin()) && isValidId(prayerId) && isValidId(uid) && isOwner(uid) &&
+          isValidPrayerAmen(incoming()) &&
+          incoming().prayerId == prayerId &&
+          incoming().uid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/prayers/$(prayerId)) &&
+          get(/databases/$(database)/documents/prayers/$(prayerId)).data.visibility == 'public' &&
+          !exists(/databases/$(database)/documents/prayers/$(prayerId)/amens/$(uid)) &&
+          getAfter(/databases/$(database)/documents/prayers/$(prayerId)).data.amenCount ==
+            get(/databases/$(database)/documents/prayers/$(prayerId)).data.amenCount + 1;
+        allow update: if false;
+        allow delete: if (isActiveMember() || isAdmin()) && isValidId(prayerId) && isValidId(uid) && isOwner(uid) &&
+          exists(/databases/$(database)/documents/prayers/$(prayerId)) &&
+          exists(/databases/$(database)/documents/prayers/$(prayerId)/amens/$(uid)) &&
+          getAfter(/databases/$(database)/documents/prayers/$(prayerId)).data.amenCount ==
+            get(/databases/$(database)/documents/prayers/$(prayerId)).data.amenCount - 1;
+      }
     }
 
     // 11. Tithe & Offering Receipts (STRICT: Finance Admin or active member owner ONLY; NO 'm_' bypass)
