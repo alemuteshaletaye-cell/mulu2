@@ -205,15 +205,16 @@ export async function clearMustChangePasswordFlag(memberDocId: string): Promise<
     });
   } catch (err) {
     const code = getFirebaseErrorCode(err);
+    const raw = err instanceof Error ? err.message : String(err || '');
+    console.error('clearMustChangePasswordFlag failed:', { memberDocId, code, raw, err });
     if (code === 'permission-denied') {
       throw new PasswordChangeError(
-        'አዲሱ ፓስወርድዎ በተሳካ ሁኔታ ተቀይሯል! ነገር ግን "mustChangePassword"ን በዳታቤዝ ላይ ለማዘመን የአሁኑ የFirestore ህግ (rules) ገና አልፈቀደም። በሚቀጥለው ጊዜ በአዲሱ ፓስወርድዎ ይግቡ፤ አስተዳዳሪውም አዲሱን ህግ ሲያትም ይህ መልእክት ይጠፋል።',
+        `አዲሱ ፓስወርድዎ ተቀይሯል! ነገር ግን "mustChangePassword"ን ዳታቤዝ ላይ ማዘመን ተከልክሏል (${raw || code})። በሚቀጥለው ጊዜ በአዲሱ ፓስወርድ ይግቡ።`,
         { code, step: 'firestore', passwordAlreadyChanged: true }
       );
     }
-    const fallback = err instanceof Error ? err.message : 'ሁኔታውን ማዘመን አልተቻለም።';
     throw new PasswordChangeError(
-      `አዲሱ ፓስወርድዎ ተቀይሯል፣ ነገር ግን ዳታቤዝ ላይ ማዘመን አልተቻለም፡ ${fallback}`,
+      `አዲሱ ፓስወርድዎ ተቀይሯል፣ ነገር ግን ዳታቤዝ ላይ ማዘመን አልተቻለም፡ ${raw || code || 'unknown'}`,
       { code: code || 'firestore/unknown', step: 'firestore', passwordAlreadyChanged: true }
     );
   }

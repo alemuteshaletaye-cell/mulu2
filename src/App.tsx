@@ -1253,8 +1253,12 @@ function AppContent() {
     setCurrentMember(null);
     setPreviewMemberId(null);
     setAdminPreviewMemberActive(false);
-    if (user) {
-      await signOut(auth);
+    try {
+      if (auth.currentUser) {
+        await signOut(auth);
+      }
+    } catch (err) {
+      console.warn('Sign out warning:', err);
     }
     showToast('ከሲስተሙ ወጥተዋል።');
     window.location.hash = '';
@@ -1374,12 +1378,7 @@ function AppContent() {
       const existingSnap = await getDoc(rosterRef).catch(() => null);
       if (existingSnap && existingSnap.exists()) {
         await updateDoc(rosterRef, {
-          fullName: safeName,
           status: 'pending',
-          absences: Math.min(
-            500,
-            Math.max(0, Math.floor(Number((existingSnap.data() as Partial<DepartmentRosterEntry>).absences || 0)))
-          ),
           updatedAt: serverTimestamp(),
         });
       } else {
