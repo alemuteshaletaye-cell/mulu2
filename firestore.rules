@@ -796,6 +796,14 @@ service cloud.firestore {
         incoming().mustChangePassword is bool &&
         incoming().updatedAt == request.time;
 
+      // Admin / Secretariat: surgical update of official fullName (name correction approval not blocked by legacy fields)
+      allow update: if isValidId(memberId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'updatedAt']) &&
+        incoming().fullName is string &&
+        incoming().fullName.size() >= 2 &&
+        incoming().fullName.size() <= 120 &&
+        incoming().updatedAt == request.time;
+
       allow update: if isValidId(memberId) && isValidMember(incoming()) &&
         (!('id' in existing()) || incoming().id == existing().id) &&
         (!('badgeCode' in existing()) || incoming().badgeCode == existing().badgeCode) &&
