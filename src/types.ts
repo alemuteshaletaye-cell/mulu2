@@ -128,10 +128,16 @@ export type EventCategory =
 export interface ChurchEvent {
   id: string;
   title: string;
+  programType?: 'weekly' | 'special';
   category: EventCategory;
   dateLabel: string;
   location: string;
   speaker?: string;
+  wordMinister?: string;
+  programLeader?: string;
+  prayerLeader?: string;
+  worshipTeam?: string;
+  specialService?: string;
   description?: string;
   allowRsvp?: boolean;
   rsvpCount: number;

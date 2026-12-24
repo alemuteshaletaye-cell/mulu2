@@ -71,10 +71,11 @@ export function useSeenTimestamp(storageKey: string): [number, (ts?: number) => 
 
   const markSeen = useCallback(
     (ts?: number) => {
-      const candidate = ts ?? Date.now();
+      const candidate = Math.max(Date.now(), typeof ts === 'number' && Number.isFinite(ts) ? ts + 1 : 0);
       setSeenAt((prev) => {
         const stored = readKey(storageKey);
         const next = Math.max(prev, stored, candidate);
+        if (next === prev && stored === next) return prev;
         try {
           localStorage.setItem(storageKey, String(next));
         } catch {

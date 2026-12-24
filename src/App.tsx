@@ -95,6 +95,7 @@ import {
   isSyntheticMemberEmail,
   signInMemberWithId,
 } from './utils/firebaseMemberAuth';
+import { RETENTION_MS, isExpired, useNowTick } from './utils/retention';
 import {
   deriveMemberLoginKey,
   generateMemberDocId,
@@ -1491,7 +1492,7 @@ function AppContent() {
       console.error(`Firestore ${opType} failed (${path}):`, err);
       if (code === 'permission-denied' || rawMsg.toLowerCase().includes('permission')) {
         showToast(
-          `${actionLabel} አልተቻለም — ፈቃድ ተከልክሏል። የዘመነው firestore.rules በ Firebase Console Publish መደረጉን ያረጋግጡ።`,
+          `${actionLabel} አልተቻለም — ፈቃድ ተከልክሏል። የተጠቃሚ ሚናዎን ወይም የመረጃውን መስክ ያረጋግጡ። (${path})`,
           true
         );
       } else if (code === 'unavailable' || rawMsg.toLowerCase().includes('offline')) {
@@ -1608,20 +1609,27 @@ function AppContent() {
 
   const handleCreateEvent = async (payload: {
     title: string;
+    programType?: 'weekly' | 'special';
     category: EventCategory;
     dateLabel: string;
     location: string;
     speaker?: string;
+    wordMinister?: string;
+    programLeader?: string;
+    prayerLeader?: string;
+    worshipTeam?: string;
+    specialService?: string;
     description?: string;
     allowRsvp?: boolean;
   }) => {
     if (!user) return;
     try {
       const eventData: Record<string, unknown> = {
-        title: payload.title.trim(),
+        title: payload.title.trim().slice(0, 160),
+        programType: payload.programType === 'weekly' ? 'weekly' : 'special',
         category: payload.category,
-        dateLabel: payload.dateLabel.trim(),
-        location: payload.location.trim(),
+        dateLabel: payload.dateLabel.trim().slice(0, 120),
+        location: (payload.location.trim() || 'ዋናው አዳራሽ — ቦሌ').slice(0, 160),
         rsvpCount: 0,
         declinedCount: 0,
         allowRsvp: payload.allowRsvp !== false,
@@ -1629,12 +1637,13 @@ function AppContent() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
-      if (payload.speaker?.trim()) {
-        eventData.speaker = payload.speaker.trim();
-      }
-      if (payload.description?.trim()) {
-        eventData.description = payload.description.trim().slice(0, 600);
-      }
+      if (payload.speaker?.trim()) eventData.speaker = payload.speaker.trim().slice(0, 120);
+      if (payload.wordMinister?.trim()) eventData.wordMinister = payload.wordMinister.trim().slice(0, 120);
+      if (payload.programLeader?.trim()) eventData.programLeader = payload.programLeader.trim().slice(0, 120);
+      if (payload.prayerLeader?.trim()) eventData.prayerLeader = payload.prayerLeader.trim().slice(0, 120);
+      if (payload.worshipTeam?.trim()) eventData.worshipTeam = payload.worshipTeam.trim().slice(0, 120);
+      if (payload.specialService?.trim()) eventData.specialService = payload.specialService.trim().slice(0, 160);
+      if (payload.description?.trim()) eventData.description = payload.description.trim().slice(0, 600);
       await addDoc(collection(db, 'church_events'), eventData);
       showToast(`አዲሱ ፕሮግራም "${payload.title}" ለምዕመናን ታትሟል!`);
     } catch (err) {
@@ -2086,13 +2095,21 @@ function AppContent() {
   };
 
   const handleSendDirectMessage = async (member: Member, text: string) => {
-    if (!user) return;
+    if (!user) {
+      showToast('መልዕክት ለመላክ እባክዎ በመጋቢ/አስተዳዳሪ መለያዎ ይግቡ።', true);
+      return;
+    }
+    const cleanText = text.trim().slice(0, 1500);
+    if (!cleanText) {
+      showToast('እባክዎ የሚላከውን መልዕክት ይጻፉ።', true);
+      return;
+    }
     try {
       await addDoc(collection(db, 'members', member.id, 'direct_messages'), {
         memberId: member.id,
         senderUid: user.uid,
         senderName: 'ዋና መጋቢ (Senior Pastor)',
-        text,
+        text: cleanText,
         read: false,
         createdAt: serverTimestamp(),
       });
@@ -2112,10 +2129,24 @@ function AppContent() {
     careStatus: CareStatus,
     pastoralNotes: string
   ) => {
+    if (!user) {
+      showToast('የእረኝነት ማስታወሻ ለማስቀመጥ እባክዎ በመጋቢ/አስተዳዳሪ መለያዎ ይግቡ።', true);
+      return;
+    }
+    const allowedStatuses: CareStatus[] = [
+      'none',
+      'illness',
+      'bereavement',
+      'new_birth',
+      'wedding',
+      'follow_up',
+    ];
+    const safeStatus: CareStatus = allowedStatuses.includes(careStatus) ? careStatus : 'none';
+    const safeNotes = pastoralNotes.trim().slice(0, 1000);
     try {
       await updateDoc(doc(db, 'members', member.id), {
-        careStatus,
-        pastoralNotes: pastoralNotes.trim(),
+        careStatus: safeStatus,
+        pastoralNotes: safeNotes,
         updatedAt: serverTimestamp(),
       });
       showToast(`የ${member.fullName} የእረኝነት ክትትል ሁኔታ ተዘምኗል።`);
@@ -2123,6 +2154,69 @@ function AppContent() {
       reportMutationError(err, OperationType.UPDATE, `members/${member.id}`, 'የእረኝነት ክትትል ማዘመን');
     }
   };
+
+  const handleCleanupExpiredData = useCallback(async () => {
+    if (!user || (!isPastor && !isAnyAdmin)) return;
+    const now = Date.now();
+    let deletedCount = 0;
+    try {
+      // 1. Expired prayers (24h retention) + their amens subcollection (bounded batch of 25)
+      const expiredPrayers = prayers
+        .filter((p) => isExpired(p.createdAt, RETENTION_MS.prayer, now))
+        .slice(0, 25);
+      for (const p of expiredPrayers) {
+        try {
+          const amenSnap = await getDocs(query(collection(db, 'prayers', p.id, 'amens'), limit(40)));
+          await Promise.all(amenSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+          await deleteDoc(doc(db, 'prayers', p.id));
+          deletedCount += 1;
+        } catch {
+          // skip individual unauthorized doc
+        }
+      }
+
+      // 2. Expired group chat messages (30 min retention, bounded to 30)
+      try {
+        const chatSnap = await getDocs(
+          query(collection(db, 'chat_group_messages'), where('roomId', '==', 'main'), limit(50))
+        );
+        const expiredChats = chatSnap.docs
+          .filter((d) => isExpired(d.data().createdAt, RETENTION_MS.groupChat, now))
+          .slice(0, 30);
+        await Promise.all(
+          expiredChats.map(async (d) => {
+            await deleteDoc(d.ref).catch(() => {});
+            deletedCount += 1;
+          })
+        );
+      } catch {
+        // chat cleanup skipped if unavailable
+      }
+
+      // 3. Expired department messages (24h retention, bounded per dept)
+      for (const deptId of Object.keys(deptMessages) as DeptId[]) {
+        const expiredMsgs = (deptMessages[deptId] || [])
+          .filter((m) => isExpired(m.createdAt, RETENTION_MS.departmentMessage, now))
+          .slice(0, 10);
+        for (const m of expiredMsgs) {
+          try {
+            await deleteDoc(doc(db, 'departments', deptId, 'messages', m.id));
+            deletedCount += 1;
+          } catch {
+            // skip individual unauthorized doc
+          }
+        }
+      }
+
+      if (deletedCount === 0) {
+        showToast('በአሁኑ ጊዜ ጊዜያቸው ያለፈባቸው መልዕክቶች የሉም — ዳታቤዙ ንጹህ ነው!');
+      } else {
+        showToast(`${deletedCount} ጊዜያቸው ያለፈባቸው መልዕክቶች/ጸሎቶች ተጸድተዋል!`);
+      }
+    } catch (err) {
+      reportMutationError(err, OperationType.DELETE, 'expired_cleanup', 'ጊዜ ያለፈባቸውን መልዕክቶች ማጽዳት');
+    }
+  }, [deptMessages, isAnyAdmin, isPastor, prayers, reportMutationError, showToast, user]);
 
   const handleSubmitMinistryReport = async (payload: {
     deptId: DeptId;
@@ -3871,14 +3965,23 @@ function AppContent() {
     [nameRequests]
   );
 
+  const nowTick = useNowTick(60000);
+
   const memberUnreadDmCount = useMemo(
-    () => directMessages.filter((m) => !m.read).length,
-    [directMessages]
+    () =>
+      directMessages.filter(
+        (m) => !m.read && !isExpired(m.createdAt, RETENTION_MS.directMessage, nowTick)
+      ).length,
+    [directMessages, nowTick]
   );
 
   const publicPrayers = useMemo(
-    () => prayers.filter((p) => p.visibility !== 'pastor'),
-    [prayers]
+    () =>
+      prayers.filter(
+        (p) =>
+          p.visibility !== 'pastor' && !isExpired(p.createdAt, RETENTION_MS.prayer, nowTick)
+      ),
+    [nowTick, prayers]
   );
 
   // Hydrate per-member Amen vote state once per visible public prayer (quota-efficient)
@@ -4457,6 +4560,7 @@ function AppContent() {
                   onDecideExpense={handleDecideExpense}
                   onOpenPrintSheet={() => setPrintSheetOpen(true)}
                   onOpenBadge={(m) => setBadgeMember(m)}
+                  onCleanupExpiredData={handleCleanupExpiredData}
                   onNotify={showToast}
                 />
               ) : (

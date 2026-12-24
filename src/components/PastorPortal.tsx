@@ -58,6 +58,13 @@ import {
   formatTimestamp,
 } from '../types';
 import { exportToCsv } from '../utils/exportCsv';
+import { exportToWord } from '../utils/exportWord';
+import {
+  RETENTION_MS,
+  formatRemainingTime,
+  isExpired,
+  useNowTick,
+} from '../utils/retention';
 import { AnimatedCounter } from './AnimatedCounter';
 
 interface PastorPortalProps {
@@ -74,10 +81,16 @@ interface PastorPortalProps {
   onPublishPastorPost: (post: Omit<PastorPost, 'updatedBy' | 'updatedAt'>) => Promise<void>;
   onCreateEvent: (payload: {
     title: string;
+    programType?: 'weekly' | 'special';
     category: EventCategory;
     dateLabel: string;
     location: string;
     speaker?: string;
+    wordMinister?: string;
+    programLeader?: string;
+    prayerLeader?: string;
+    worshipTeam?: string;
+    specialService?: string;
     description?: string;
     allowRsvp?: boolean;
   }) => Promise<void>;
@@ -102,6 +115,7 @@ interface PastorPortalProps {
   onDecideExpense: (expense: ChurchExpense, status: 'approved' | 'rejected') => Promise<void>;
   onOpenPrintSheet: () => void;
   onOpenBadge: (member: Member) => void;
+  onCleanupExpiredData?: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -130,8 +144,11 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   onDecideExpense,
   onOpenPrintSheet,
   onOpenBadge,
+  onCleanupExpiredData,
   onNotify,
 }) => {
+  const nowTick = useNowTick(60000);
+  const [cleaningExpired, setCleaningExpired] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'studio' | 'reports' | 'leaders'>('overview');
 
   // Pastor Post Editor State
@@ -146,12 +163,18 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   const [prayerFocus, setPrayerFocus] = useState(pastorPost.prayer);
   const [savingPost, setSavingPost] = useState(false);
 
-  // Upcoming Events Creator State
+  // Upcoming & Weekly Programs Creator State
   const [evtTitle, setEvtTitle] = useState('');
+  const [evtProgramType, setEvtProgramType] = useState<'weekly' | 'special'>('weekly');
   const [evtCategory, setEvtCategory] = useState<EventCategory>('አምልኮ (Worship)');
   const [evtDateLabel, setEvtDateLabel] = useState('');
   const [evtLocation, setEvtLocation] = useState('ዋናው አዳራሽ — ቦሌ');
   const [evtSpeaker, setEvtSpeaker] = useState('');
+  const [evtWordMinister, setEvtWordMinister] = useState('');
+  const [evtProgramLeader, setEvtProgramLeader] = useState('');
+  const [evtPrayerLeader, setEvtPrayerLeader] = useState('');
+  const [evtWorshipTeam, setEvtWorshipTeam] = useState('');
+  const [evtSpecialService, setEvtSpecialService] = useState('');
   const [evtDescription, setEvtDescription] = useState('');
   const [evtAllowRsvp, setEvtAllowRsvp] = useState(true);
   const [savingEvent, setSavingEvent] = useState(false);
@@ -305,10 +328,17 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
     });
   }, [dirDept, dirPhoneFilter, dirSearch, members]);
 
+  const activePrayers = useMemo(
+    () => prayers.filter((p) => !isExpired(p.createdAt, RETENTION_MS.prayer, nowTick)),
+    [nowTick, prayers]
+  );
+
+  const expiredPrayerCount = prayers.length - activePrayers.length;
+
   const filteredPrayers = useMemo(() => {
-    if (prayerFilter === 'all') return prayers;
-    return prayers.filter((p) => p.visibility === prayerFilter);
-  }, [prayerFilter, prayers]);
+    if (prayerFilter === 'all') return activePrayers;
+    return activePrayers.filter((p) => p.visibility === prayerFilter);
+  }, [activePrayers, prayerFilter]);
 
   const handleSavePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,16 +371,27 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
     try {
       await onCreateEvent({
         title: evtTitle.trim().slice(0, VALIDATION_LIMITS.eventTitleMax),
+        programType: evtProgramType,
         category: evtCategory,
         dateLabel: evtDateLabel.trim(),
         location: evtLocation.trim() || 'ዋናው አዳራሽ — ቦሌ',
-        speaker: evtSpeaker.trim(),
+        speaker: evtSpeaker.trim() || evtWordMinister.trim(),
+        wordMinister: evtWordMinister.trim(),
+        programLeader: evtProgramLeader.trim(),
+        prayerLeader: evtPrayerLeader.trim(),
+        worshipTeam: evtWorshipTeam.trim(),
+        specialService: evtSpecialService.trim(),
         description: evtDescription.trim().slice(0, 600),
         allowRsvp: evtAllowRsvp,
       });
       setEvtTitle('');
       setEvtDateLabel('');
       setEvtSpeaker('');
+      setEvtWordMinister('');
+      setEvtProgramLeader('');
+      setEvtPrayerLeader('');
+      setEvtWorshipTeam('');
+      setEvtSpecialService('');
       setEvtDescription('');
       setEvtAllowRsvp(true);
     } finally {
@@ -435,7 +476,31 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
           .join(' / ') || 'አጠቃላይ ምዕመን',
       ])
     );
-    onNotify('የአባላት ዝርዝር በCSV ወርዷል!');
+    onNotify('የአባላት ዝርዝር በExcel/CSV ወርዷል!');
+  };
+
+  const handleExportMembersWord = () => {
+    exportToWord({
+      filename: `bole-ecms-members-${new Date().toISOString().slice(0, 10)}.doc`,
+      title: 'የአባላት ሙሉ መዝገብ እና የእረኝነት ክትትል',
+      subtitle: 'የዋና መጋቢ ጽ/ቤት ሪፖርት',
+      headers: ['መለያ ባጅ', 'ሙሉ ስም', 'ስልክ ቁጥር', 'ስማርት ስልክ', 'ቀጠና', 'የእረኝነት ሁኔታ', 'ዘርፎች'],
+      rows: filteredDirectory.map((m) => [
+        m.badgeCode,
+        m.fullName,
+        m.phone,
+        m.hasSmartphone === false ? 'የለውም' : 'አለው',
+        m.zone || m.address,
+        CARE_STATUS_LABELS[m.careStatus || 'none'],
+        departments
+          .filter((d) => m.deptStatus?.[d.id] === 'approved')
+          .map((d) => d.name)
+          .join(' / ') || 'አጠቃላይ ምዕመን',
+      ]),
+      summaryText: `ጠቅላላ አባላት፡ ${filteredDirectory.length}`,
+      orientation: 'landscape',
+    });
+    onNotify('የአባላት ዝርዝር በWord (.doc) ወርዷል!');
   };
 
   return (
@@ -699,38 +764,62 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Heart className="w-4 h-4 text-[#f472b6] fill-[#f472b6]/30" />
                   የምዕመናን የጸሎት ርዕሶች ({filteredPrayers.length})
-                  {prayers.filter((p) => !p.prayed).length > 0 && (
+                  {activePrayers.filter((p) => !p.prayed).length > 0 && (
                     <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
-                      {prayers.filter((p) => !p.prayed).length}
+                      {activePrayers.filter((p) => !p.prayed).length}
                     </span>
                   )}
                 </h3>
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.09]">
-                  {(
-                    [
-                      ['all', 'ሁሉም', prayers.filter((p) => !p.prayed).length],
-                      ['pastor', 'ሚስጥር', prayers.filter((p) => p.visibility === 'pastor' && !p.prayed).length],
-                      ['public', 'የጋራ', prayers.filter((p) => p.visibility === 'public' && !p.prayed).length],
-                    ] as const
-                  ).map(([k, lbl, unprayedCnt]) => (
+                <div className="flex flex-wrap items-center gap-2">
+                  {onCleanupExpiredData && (
                     <button
-                      key={k}
                       type="button"
-                      onClick={() => setPrayerFilter(k)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1 ${
-                        prayerFilter === k
-                          ? 'bg-white text-[#0c2b27] shadow-sm'
-                          : 'text-white/62'
-                      }`}
+                      disabled={cleaningExpired}
+                      onClick={async () => {
+                        setCleaningExpired(true);
+                        try {
+                          await onCleanupExpiredData();
+                        } finally {
+                          setCleaningExpired(false);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-amber-200 inline-flex items-center gap-1 disabled:opacity-60"
                     >
-                      <span>{lbl}</span>
-                      {unprayedCnt > 0 && (
-                        <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
-                          {unprayedCnt}
-                        </span>
-                      )}
+                      <Trash2 className="w-3 h-3" />
+                      {cleaningExpired
+                        ? 'በማጽዳት ላይ...'
+                        : expiredPrayerCount > 0
+                        ? `ያለፈባቸውን አጽዳ (${expiredPrayerCount})`
+                        : 'ያለፈባቸውን አጽዳ'}
                     </button>
-                  ))}
+                  )}
+                  <div className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.09]">
+                    {(
+                      [
+                        ['all', 'ሁሉም', activePrayers.filter((p) => !p.prayed).length],
+                        ['pastor', 'ሚስጥር', activePrayers.filter((p) => p.visibility === 'pastor' && !p.prayed).length],
+                        ['public', 'የጋራ', activePrayers.filter((p) => p.visibility === 'public' && !p.prayed).length],
+                      ] as const
+                    ).map(([k, lbl, unprayedCnt]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setPrayerFilter(k)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1 ${
+                          prayerFilter === k
+                            ? 'bg-white text-[#0c2b27] shadow-sm'
+                            : 'text-white/62'
+                        }`}
+                      >
+                        <span>{lbl}</span>
+                        {unprayedCnt > 0 && (
+                          <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
+                            {unprayedCnt}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -956,16 +1045,26 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
             </div>
 
             <form onSubmit={handleCreateEventSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-white/[0.06] border border-white/14">
-              <div className="md:col-span-5">
+              <div className="md:col-span-4">
                 <input
                   type="text"
                   required
                   maxLength={160}
                   value={evtTitle}
                   onChange={(e) => setEvtTitle(e.target.value)}
-                  placeholder="የፕሮግራሙ ርዕስ (ምሳሌ: የወጣቶች ልዩ ኮንፈረንስ)"
+                  placeholder="የፕሮግራሙ ርዕስ (ምሳሌ: የእሁድ ዋና አምልኮ)"
                   className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
                 />
+              </div>
+              <div className="md:col-span-2">
+                <select
+                  value={evtProgramType}
+                  onChange={(e) => setEvtProgramType(e.target.value as 'weekly' | 'special')}
+                  className="w-full px-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                >
+                  <option value="weekly">የሳምንቱ ፕሮግራም</option>
+                  <option value="special">ልዩ ጉባኤ</option>
+                </select>
               </div>
               <div className="md:col-span-3">
                 <select
@@ -980,17 +1079,17 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                   <option value="ህብረት (Fellowship)">ህብረት (Fellowship)</option>
                 </select>
               </div>
-              <div className="md:col-span-4">
+              <div className="md:col-span-3">
                 <input
                   type="text"
                   required
                   value={evtDateLabel}
                   onChange={(e) => setEvtDateLabel(e.target.value)}
-                  placeholder="ቀን እና ሰዓት (ምሳሌ: ቅዳሜ · 9:00 — 12:00)"
+                  placeholder="ቀን እና ሰዓት (ምሳሌ: እሁድ · 2:30 — 5:30)"
                   className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
                 />
               </div>
-              <div className="md:col-span-5">
+              <div className="md:col-span-4">
                 <input
                   type="text"
                   value={evtLocation}
@@ -1002,9 +1101,50 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
               <div className="md:col-span-4">
                 <input
                   type="text"
-                  value={evtSpeaker}
-                  onChange={(e) => setEvtSpeaker(e.target.value)}
-                  placeholder="አገልጋይ / ተጋባዥ (አማራጭ)"
+                  maxLength={120}
+                  value={evtWordMinister}
+                  onChange={(e) => setEvtWordMinister(e.target.value)}
+                  placeholder="የቃል አገልጋይ (አማራጭ)"
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={evtProgramLeader}
+                  onChange={(e) => setEvtProgramLeader(e.target.value)}
+                  placeholder="የፕሮግራም መሪ (አማራጭ)"
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={evtPrayerLeader}
+                  onChange={(e) => setEvtPrayerLeader(e.target.value)}
+                  placeholder="የጸሎት አገልጋይ (አማራጭ)"
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={evtWorshipTeam}
+                  onChange={(e) => setEvtWorshipTeam(e.target.value)}
+                  placeholder="የዝማሬ አገልጋይ / ኳየር (አማራጭ)"
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={evtSpecialService}
+                  onChange={(e) => setEvtSpecialService(e.target.value)}
+                  placeholder="ልዩ አገልግሎት (ምሳሌ: የጌታ እራት፣ ምርቃት...)"
                   className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
                 />
               </div>
@@ -1067,8 +1207,22 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                         )}
                       </div>
                       <p className="text-xs font-bold text-white leading-snug">
+                        {ev.programType === 'weekly' ? '📅 ' : ''}
                         {ev.title}
                       </p>
+                      {(ev.wordMinister ||
+                        ev.programLeader ||
+                        ev.prayerLeader ||
+                        ev.worshipTeam ||
+                        ev.specialService) && (
+                        <div className="text-[11px] text-white/78 space-y-0.5 bg-white/[0.05] rounded-lg p-2">
+                          {ev.wordMinister && <p>ቃል፡ {ev.wordMinister}</p>}
+                          {ev.programLeader && <p>መሪ፡ {ev.programLeader}</p>}
+                          {ev.prayerLeader && <p>ጸሎት፡ {ev.prayerLeader}</p>}
+                          {ev.worshipTeam && <p>ዝማሬ፡ {ev.worshipTeam}</p>}
+                          {ev.specialService && <p>ልዩ፡ {ev.specialService}</p>}
+                        </div>
+                      )}
                       {ev.description && (
                         <p className="text-[11px] text-white/75 leading-relaxed line-clamp-3">
                           {ev.description}
@@ -1457,7 +1611,15 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                   className="px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  CSV
+                  Excel/CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportMembersWord}
+                  className="px-3 py-1.5 rounded-lg bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-[#e3fbb0] text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Word (.doc)
                 </button>
                 <button
                   type="button"

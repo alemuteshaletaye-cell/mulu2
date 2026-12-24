@@ -12,6 +12,7 @@ import {
   ArrowDownCircle,
   CheckCircle2,
   Download,
+  FileText,
   Flag,
   HeartHandshake,
   PlusCircle,
@@ -29,6 +30,7 @@ import {
   formatTimestamp,
 } from '../types';
 import { exportToCsv } from '../utils/exportCsv';
+import { exportToWord } from '../utils/exportWord';
 import { AnimatedCounter } from './AnimatedCounter';
 import { FgbcLogo } from './FgbcLogo';
 
@@ -177,7 +179,29 @@ export const FinancePortal: React.FC<FinancePortalProps> = ({
         r.status,
       ])
     );
-    onNotify('የገቢ ደረሰኝ መዝገብ በCSV ወርዷል!');
+    onNotify('የገቢ ደረሰኝ መዝገብ በExcel/CSV ወርዷል!');
+  };
+
+  const handleExportIncomeWord = () => {
+    const total = filteredReceipts.reduce((s, r) => s + Number(r.amount || 0), 0);
+    exportToWord({
+      filename: `bole-ecms-income-ledger-${new Date().toISOString().slice(0, 10)}.doc`,
+      title: 'የገቢ እና የአስራት/መባ ደረሰኝ መዝገብ',
+      subtitle: 'የፋይናንስ ክፍል ሪፖርት',
+      headers: ['Reference', 'አባል', 'ስልክ', 'ዘዴ', 'ዓይነት', 'መጠን (ብር)', 'ሁኔታ'],
+      rows: filteredReceipts.map((r) => [
+        r.ref,
+        r.memberName,
+        r.phone,
+        r.method,
+        r.type,
+        r.amount,
+        r.status,
+      ]),
+      summaryText: `ጠቅላላ መጠን፡ ${total.toLocaleString()} ብር`,
+      orientation: 'landscape',
+    });
+    onNotify('የገቢ ደረሰኝ መዝገብ በWord (.doc) ወርዷል!');
   };
 
   const handleExportExpensesCsv = () => {
@@ -186,7 +210,20 @@ export const FinancePortal: React.FC<FinancePortalProps> = ({
       ['ርዕስ', 'ምድብ', 'ተቀባይ', 'መጠን (ብር)', 'ሁኔታ', 'ማስታወሻ'],
       expenses.map((e) => [e.title, e.category, e.beneficiary, e.amount, e.status, e.note || '-'])
     );
-    onNotify('የወጪ እና የርህራሄ እርዳታ ሪፖርት በCSV ወርዷል!');
+    onNotify('የወጪ እና የርህራሄ እርዳታ ሪፖርት በExcel/CSV ወርዷል!');
+  };
+
+  const handleExportExpensesWord = () => {
+    const total = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+    exportToWord({
+      filename: `bole-ecms-expenses-${new Date().toISOString().slice(0, 10)}.doc`,
+      title: 'የወጪ እና የርህራሄ እርዳታ ሪፖርት',
+      subtitle: 'የፋይናንስ ክፍል ሪፖርት',
+      headers: ['ርዕስ', 'ምድብ', 'ተቀባይ', 'መጠን (ብር)', 'ሁኔታ', 'ማስታወሻ'],
+      rows: expenses.map((e) => [e.title, e.category, e.beneficiary, e.amount, e.status, e.note || '-']),
+      summaryText: `ጠቅላላ ወጪ፡ ${total.toLocaleString()} ብር`,
+    });
+    onNotify('የወጪ እና የርህራሄ እርዳታ ሪፖርት በWord (.doc) ወርዷል!');
   };
 
   const handlePrintOfficialReceipt = () => {
@@ -370,7 +407,15 @@ export const FinancePortal: React.FC<FinancePortalProps> = ({
                 className="min-h-[40px] px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold text-white/90 inline-flex items-center gap-1"
               >
                 <Download className="w-3.5 h-3.5" />
-                CSV
+                Excel/CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleExportIncomeWord}
+                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-[#e3fbb0] text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                Word (.doc)
               </button>
             </div>
           </div>
@@ -585,14 +630,24 @@ export const FinancePortal: React.FC<FinancePortalProps> = ({
               <h3 className="text-sm font-bold text-white">
                 የወጪ እና የርህራሄ እርዳታ መዝገብ ({expenses.length})
               </h3>
-              <button
-                type="button"
-                onClick={handleExportExpensesCsv}
-                className="px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <Download className="w-3.5 h-3.5" />
-                CSV
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleExportExpensesCsv}
+                  className="px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold inline-flex items-center gap-1"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Excel/CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportExpensesWord}
+                  className="px-3 py-1.5 rounded-lg bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-[#e3fbb0] text-xs font-semibold inline-flex items-center gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Word (.doc)
+                </button>
+              </div>
             </div>
             {expenses.length === 0 ? (
               <p className="py-12 text-center text-xs text-white/62">

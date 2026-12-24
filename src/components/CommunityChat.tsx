@@ -100,7 +100,8 @@ const CHAT_MAX_CHARS = 500;
 const RATE_LIMIT_COOLDOWN_MS = 5000; // Min 5s between messages
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // Max 5 messages per minute
 const RATE_LIMIT_MAX_PER_MIN = 5;
-const MESSAGE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days for Firestore TTL policy
+const GROUP_MESSAGE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const DM_MESSAGE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 function toMillis(ts: unknown): number {
   if (!ts) return 0;
@@ -255,7 +256,7 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
             : '';
         if (code === 'permission-denied') {
           setPermError(
-            'የቻት ህጎች (firestore.rules) በ Firebase Console ላይ ገና Publish አልተደረጉም። እባክዎ አስተዳዳሪው የዘመነውን firestore.rules Publish እንዲያደርጉ ይጠይቁ።'
+            'የቻት ፍቃድ ተከልክሏል። እባክዎ በአባልነት መለያዎ እንደገና ይግቡ ወይም አስተዳዳሪውን ያነጋግሩ።'
           );
         }
       }
@@ -421,15 +422,25 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
     const map = new Map<string, GroupMessage>();
     olderGroupMsgs.forEach((m) => map.set(m.id, m));
     groupMessages.forEach((m) => map.set(m.id, m));
-    return Array.from(map.values()).sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
-  }, [olderGroupMsgs, groupMessages]);
+    return Array.from(map.values())
+      .filter((m) => {
+        const ms = toMillis(m.createdAt);
+        return ms === 0 || nowTick - ms < GROUP_MESSAGE_TTL_MS;
+      })
+      .sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+  }, [olderGroupMsgs, groupMessages, nowTick]);
 
   const displayedDmMessages = useMemo(() => {
     const map = new Map<string, DirectMsg>();
     olderDmMsgs.forEach((m) => map.set(m.id, m));
     dmMessages.forEach((m) => map.set(m.id, m));
-    return Array.from(map.values()).sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
-  }, [olderDmMsgs, dmMessages]);
+    return Array.from(map.values())
+      .filter((m) => {
+        const ms = toMillis(m.createdAt);
+        return ms === 0 || nowTick - ms < DM_MESSAGE_TTL_MS;
+      })
+      .sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+  }, [olderDmMsgs, dmMessages, nowTick]);
 
   const loadOlderGroupMessages = async () => {
     if (!groupCursor || loadingOlderGroup) return;
@@ -582,7 +593,7 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
           : '';
       if (code === 'permission-denied') {
         setPermError(
-          'የቻት ህጎች (firestore.rules) በ Firebase Console ላይ ገና Publish አልተደረጉም። እባክዎ አስተዳዳሪው Publish እንዲያደርጉ ይጠይቁ።'
+          'የቻት ፍቃድ ተከልክሏል። እባክዎ በአባልነት መለያዎ እንደገና ይግቡ ወይም አስተዳዳሪውን ያነጋግሩ።'
         );
       }
       onNotify('ቻቱን መቀላቀል አልተቻለም።', true);
@@ -634,7 +645,8 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
 
     setSending(true);
     setComposer('');
-    const expiresAt = Timestamp.fromMillis(now + MESSAGE_TTL_MS);
+    const ttlMs = activePeerId === 'group' ? GROUP_MESSAGE_TTL_MS : DM_MESSAGE_TTL_MS;
+    const expiresAt = Timestamp.fromMillis(now + ttlMs);
 
     try {
       if (activePeerId === 'group') {
@@ -1245,7 +1257,11 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
                   </button>
                 </div>
                 <div className="flex items-center justify-between px-2 text-[10px] text-white/50">
-                  <span>ከፍተኛው 5 መልእክት/ደቂቃ · ከ30 ቀን በኋላ በራስ ሰር ይጸዳል</span>
+                  <span>
+                    {activePeerId === 'group'
+                      ? 'ከፍተኛው 5 መልእክት/ደቂቃ · የጋራ ቻት ከ30 ደቂቃ በኋላ ይጸዳል'
+                      : 'ከፍተኛው 5 መልእክት/ደቂቃ · የግል ቻት ከ2 ሰዓት በኋላ ይጸዳል'}
+                  </span>
                   <span className={composer.length >= 460 ? 'text-amber-300 font-semibold' : ''}>
                     {composer.length}/{CHAT_MAX_CHARS}
                   </span>

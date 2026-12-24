@@ -14,6 +14,7 @@ import {
   Check,
   Copy,
   Download,
+  FileText,
   Home,
   KeyRound,
   Package,
@@ -48,6 +49,7 @@ import {
 } from '../types';
 import { compressSquarePhoto } from '../utils/photoCompress';
 import { exportToCsv } from '../utils/exportCsv';
+import { exportToWord } from '../utils/exportWord';
 import {
   generateOfficePassword,
   isValidUsername,
@@ -500,7 +502,28 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         m.address,
       ])
     );
-    onNotify('የአባላት መዝገብ በCSV ወርዷል!');
+    onNotify('የአባላት መዝገብ በExcel/CSV ወርዷል!');
+  };
+
+  const handleExportWord = () => {
+    exportToWord({
+      filename: `bole-ecms-secretariat-members-${new Date().toISOString().slice(0, 10)}.doc`,
+      title: 'የቤተክርስቲያን አባላት መዝገብ',
+      subtitle: 'የጽህፈት ቤት ይፋዊ ሪፖርት',
+      headers: ['መለያ ባጅ', 'ሙሉ ስም', 'ስማርት ስልክ', 'ስልክ', 'ቀጠና', 'ቤተሰብ', 'አድራሻ'],
+      rows: filteredMembers.map((m) => [
+        m.badgeCode,
+        m.fullName,
+        m.hasSmartphone === false ? 'የለውም' : 'አለው',
+        m.phone,
+        m.zone || '-',
+        m.householdName || '-',
+        m.address,
+      ]),
+      summaryText: `ጠቅላላ አባላት፡ ${filteredMembers.length}`,
+      orientation: 'landscape',
+    });
+    onNotify('የአባላት መዝገብ በWord (.doc) ወርዷል!');
   };
 
   const certMeta = CERTIFICATE_META[certType];
@@ -942,7 +965,15 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                     className="px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-semibold inline-flex items-center gap-1"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    CSV
+                    Excel/CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportWord}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-[#e3fbb0] text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Word
                   </button>
                 </div>
 
@@ -1168,21 +1199,41 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
               <h3 className="text-sm font-bold text-white">
                 የቤተክርስቲያን ቋሚ ንብረት መዝገብ ({assets.length})
               </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  exportToCsv(
-                    `bole-ecms-assets-${new Date().toISOString().slice(0, 10)}.csv`,
-                    ['ንብረት', 'ምድብ', 'ብዛት', 'ሁኔታ', 'ቦታ', 'መለያ'],
-                    assets.map((a) => [a.name, a.category, a.quantity, a.condition, a.location, a.serialOrTag || '-'])
-                  );
-                  onNotify('የንብረት መዝገብ በCSV ወርዷል!');
-                }}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold text-white/90 inline-flex items-center gap-1"
-              >
-                <Download className="w-3.5 h-3.5" />
-                CSV
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportToCsv(
+                      `bole-ecms-assets-${new Date().toISOString().slice(0, 10)}.csv`,
+                      ['ንብረት', 'ምድብ', 'ብዛት', 'ሁኔታ', 'ቦታ', 'መለያ'],
+                      assets.map((a) => [a.name, a.category, a.quantity, a.condition, a.location, a.serialOrTag || '-'])
+                    );
+                    onNotify('የንብረት መዝገብ በExcel/CSV ወርዷል!');
+                  }}
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold text-white/90 inline-flex items-center gap-1"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Excel/CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportToWord({
+                      filename: `bole-ecms-assets-${new Date().toISOString().slice(0, 10)}.doc`,
+                      title: 'የቤተክርስቲያን ቋሚ ንብረት መዝገብ',
+                      subtitle: 'የጽህፈት ቤት ንብረት ቆጠራ ሪፖርት',
+                      headers: ['ንብረት', 'ምድብ', 'ብዛት', 'ሁኔታ', 'ቦታ', 'መለያ'],
+                      rows: assets.map((a) => [a.name, a.category, a.quantity, a.condition, a.location, a.serialOrTag || '-']),
+                      summaryText: `ጠቅላላ የተመዘገቡ ንብረቶች፡ ${assets.length}`,
+                    });
+                    onNotify('የንብረት መዝገብ በWord (.doc) ወርዷል!');
+                  }}
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-[#e3fbb0] text-xs font-semibold inline-flex items-center gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Word
+                </button>
+              </div>
             </div>
             {assets.length === 0 ? (
               <p className="py-12 text-center text-xs text-white/62">

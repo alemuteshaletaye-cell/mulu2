@@ -460,12 +460,18 @@ service cloud.firestore {
 
     function isValidChurchEvent(data) {
       return data.keys().hasAll(['title', 'category', 'dateLabel', 'location', 'rsvpCount', 'createdByUid', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['title', 'category', 'dateLabel', 'location', 'speaker', 'description', 'allowRsvp', 'rsvpCount', 'declinedCount', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'programType', 'category', 'dateLabel', 'location', 'speaker', 'wordMinister', 'programLeader', 'prayerLeader', 'worshipTeam', 'specialService', 'description', 'allowRsvp', 'rsvpCount', 'declinedCount', 'createdByUid', 'createdAt', 'updatedAt']) &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        (!('programType' in data) || (data.programType is string && data.programType in ['weekly', 'special'])) &&
         data.category is string && data.category in ['አምልኮ (Worship)', 'ጸሎት (Prayer)', 'ትምህርት (Teaching)', 'ኮንፈረንስ (Conference)', 'ህብረት (Fellowship)'] &&
         data.dateLabel is string && data.dateLabel.size() >= 2 && data.dateLabel.size() <= 120 &&
         data.location is string && data.location.size() >= 2 && data.location.size() <= 160 &&
         (!('speaker' in data) || (data.speaker is string && data.speaker.size() <= 120)) &&
+        (!('wordMinister' in data) || (data.wordMinister is string && data.wordMinister.size() <= 120)) &&
+        (!('programLeader' in data) || (data.programLeader is string && data.programLeader.size() <= 120)) &&
+        (!('prayerLeader' in data) || (data.prayerLeader is string && data.prayerLeader.size() <= 120)) &&
+        (!('worshipTeam' in data) || (data.worshipTeam is string && data.worshipTeam.size() <= 120)) &&
+        (!('specialService' in data) || (data.specialService is string && data.specialService.size() <= 160)) &&
         (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
         (!('allowRsvp' in data) || data.allowRsvp is bool) &&
         data.rsvpCount is int && data.rsvpCount >= 0 && data.rsvpCount <= 1000000 &&
@@ -756,6 +762,13 @@ service cloud.firestore {
         existing().get('active', true) == true &&
         incoming().updatedAt == request.time;
 
+      // Pastor / Admin: surgical update of pastoral care status & notes (not blocked by legacy unrelated fields)
+      allow update: if isValidId(memberId) && (isAdmin() || isPastorRole()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['careStatus', 'pastoralNotes', 'updatedAt']) &&
+        (!('careStatus' in incoming()) || incoming().careStatus == null || (incoming().careStatus is string && incoming().careStatus in ['none', 'illness', 'bereavement', 'new_birth', 'wedding', 'follow_up'])) &&
+        (!('pastoralNotes' in incoming()) || incoming().pastoralNotes == null || (incoming().pastoralNotes is string && incoming().pastoralNotes.size() <= 1000)) &&
+        incoming().updatedAt == request.time;
+
       allow update: if isValidId(memberId) && isValidMember(incoming()) &&
         (!('id' in existing()) || incoming().id == existing().id) &&
         (!('badgeCode' in existing()) || incoming().badgeCode == existing().badgeCode) &&
@@ -772,15 +785,17 @@ service cloud.firestore {
         );
       allow delete: if isAdmin() && isValidId(memberId);
 
-      // Direct Pastoral Messages subcollection (strictly Admin or Firebase-Auth owner)
+      // Direct Pastoral Messages subcollection (Admin, Pastor role, or Firebase-Auth owner)
       match /direct_messages/{msgId} {
         allow get: if isValidId(memberId) && isValidId(msgId) && (
           isAdmin() ||
+          isPastorRole() ||
           isOwner(memberId)
         );
         allow list: if isAdmin() ||
+          isPastorRole() ||
           (isSignedIn() && resource.data.memberId == request.auth.uid);
-        allow create: if isAdmin() && isValidId(memberId) && isValidId(msgId) && isValidDirectMessage(incoming()) &&
+        allow create: if (isAdmin() || isPastorRole()) && isValidId(memberId) && isValidId(msgId) && isValidDirectMessage(incoming()) &&
           incoming().memberId == memberId &&
           incoming().senderUid == request.auth.uid &&
           incoming().read == false &&
@@ -793,11 +808,12 @@ service cloud.firestore {
           incoming().text == existing().text &&
           incoming().createdAt == existing().createdAt && (
             isAdmin() ||
+            isPastorRole() ||
             (isOwner(memberId) &&
              incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
              incoming().read == true)
           );
-        allow delete: if isAdmin() && isValidId(memberId) && isValidId(msgId);
+        allow delete: if (isAdmin() || isPastorRole()) && isValidId(memberId) && isValidId(msgId);
       }
     }
 

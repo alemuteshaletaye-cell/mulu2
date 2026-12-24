@@ -55,6 +55,12 @@ import {
 } from '../types';
 import { compressSquarePhoto } from '../utils/photoCompress';
 import { toMillis, useSeenTimestamp } from '../hooks/useAppNotifications';
+import {
+  RETENTION_MS,
+  formatRemainingTime,
+  isExpired,
+  useNowTick,
+} from '../utils/retention';
 import { AnimatedCounter } from './AnimatedCounter';
 import {
   BrightnessSliderPill,
@@ -166,6 +172,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [requestedName, setRequestedName] = useState('');
   const [nameReason, setNameReason] = useState('');
   const [sendingNameReq, setSendingNameReq] = useState(false);
+  const nowTick = useNowTick(60000);
   const seenScope = currentMember?.id || 'guest';
   const [wordSeenAt, markWordSeen] = useSeenTimestamp(`bole_seen_word_${seenScope}`);
   const [deptSeenAt, markDeptSeen] = useSeenTimestamp(`bole_seen_dept_${seenScope}`);
@@ -425,11 +432,47 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const approvedDepts = currentMember
     ? departments.filter((d) => currentMember.deptStatus?.[d.id] === 'approved')
     : [];
-  const approvedFeed = approvedDepts.flatMap((d) =>
-    (deptMessages[d.id] || []).map((msg) => ({ ...msg, deptName: d.name }))
+  const approvedFeed = useMemo(
+    () =>
+      approvedDepts.flatMap((d) =>
+        (deptMessages[d.id] || [])
+          .filter((msg) => !isExpired(msg.createdAt, RETENTION_MS.departmentMessage, nowTick))
+          .map((msg) => ({ ...msg, deptName: d.name }))
+      ),
+    [approvedDepts, deptMessages, nowTick]
   );
 
-  const unreadDmCount = directMessages.filter((m) => !m.read).length;
+  const activeDirectMessages = useMemo(
+    () => directMessages.filter((m) => !isExpired(m.createdAt, RETENTION_MS.directMessage, nowTick)),
+    [directMessages, nowTick]
+  );
+
+  const activePublicPrayers = useMemo(
+    () => publicPrayers.filter((p) => !isExpired(p.createdAt, RETENTION_MS.prayer, nowTick)),
+    [nowTick, publicPrayers]
+  );
+
+  const activePrivatePrayers = useMemo(
+    () => myPrivatePrayers.filter((p) => !isExpired(p.createdAt, RETENTION_MS.prayer, nowTick)),
+    [myPrivatePrayers, nowTick]
+  );
+
+  const unreadDmCount = activeDirectMessages.filter((m) => !m.read).length;
+
+  const latestDeptTs = useMemo(
+    () => approvedFeed.reduce((max, m) => Math.max(max, toMillis(m.createdAt)), 0),
+    [approvedFeed]
+  );
+
+  const latestPostTs = useMemo(() => {
+    if (!pastorPost.title || pastorPost.updatedBy === 'none') return 0;
+    return toMillis(pastorPost.updatedAt);
+  }, [pastorPost.title, pastorPost.updatedAt, pastorPost.updatedBy]);
+
+  const latestPrayerTs = useMemo(
+    () => activePublicPrayers.reduce((max, p) => Math.max(max, toMillis(p.createdAt)), 0),
+    [activePublicPrayers]
+  );
 
   const verifiedGivingTotal = useMemo(
     () =>
@@ -451,16 +494,15 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
     return 0;
   }, [approvedDepts.length, currentMember]);
 
-  const unreadDeptCount = useMemo(
-    () => approvedFeed.filter((m) => toMillis(m.createdAt) > deptSeenAt).length,
-    [approvedFeed, deptSeenAt]
-  );
+  const unreadDeptCount = useMemo(() => {
+    if (activeTab === 'ministries') return 0;
+    return approvedFeed.filter((m) => toMillis(m.createdAt) > deptSeenAt).length;
+  }, [activeTab, approvedFeed, deptSeenAt]);
 
   const hasNewPastorPost = useMemo(() => {
-    if (!pastorPost.title || pastorPost.updatedBy === 'none') return false;
-    const postTs = toMillis(pastorPost.updatedAt);
-    return postTs > 0 && postTs > wordSeenAt;
-  }, [pastorPost.title, pastorPost.updatedAt, pastorPost.updatedBy, wordSeenAt]);
+    if (activeTab === 'word') return false;
+    return latestPostTs > 0 && latestPostTs > wordSeenAt;
+  }, [activeTab, latestPostTs, wordSeenAt]);
 
   const tabItems = [
     { id: 'home' as const, label: 'መቅደስ', icon: <Home className="w-4 h-4" /> },
@@ -481,7 +523,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       id: 'prayer' as const,
       label: 'ጸሎት',
       icon: <Heart className="w-4 h-4" />,
-      badge: prayerUnreadCount,
+      badge: activeTab === 'prayer' ? 0 : prayerUnreadCount,
     },
     {
       id: 'messages' as const,
@@ -493,17 +535,31 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
   const handleSelectTab = (tab: MemberTab) => {
     setActiveTab(tab);
-    if (tab === 'word') markWordSeen();
-    if (tab === 'ministries') markDeptSeen();
+    if (tab === 'word') markWordSeen(latestPostTs);
+    if (tab === 'ministries') markDeptSeen(latestDeptTs);
     if (tab === 'prayer') onMarkPrayersSeen?.();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Continuously mark the currently open tab as seen so live incoming items
+  // never increment badges in front of the user or reappear after leaving.
+  useEffect(() => {
+    if (activeTab === 'word' && latestPostTs > wordSeenAt) {
+      markWordSeen(latestPostTs);
+    }
+  }, [activeTab, latestPostTs, markWordSeen, wordSeenAt]);
+
+  useEffect(() => {
+    if (activeTab === 'ministries' && latestDeptTs > deptSeenAt) {
+      markDeptSeen(latestDeptTs);
+    }
+  }, [activeTab, deptSeenAt, latestDeptTs, markDeptSeen]);
 
   useEffect(() => {
     if (activeTab === 'prayer') {
       onMarkPrayersSeen?.();
     }
-  }, [activeTab, publicPrayers.length, onMarkPrayersSeen]);
+  }, [activeTab, latestPrayerTs, activePublicPrayers.length, onMarkPrayersSeen]);
 
   return (
     <div className={`relative pb-6 space-y-5 ${isEvening && darkMode ? 'evening-surface' : ''}`}>
@@ -1070,7 +1126,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     ሳምንታዊ መርሐ-ግብር
                   </p>
                   <p className="text-white/72 evening-muted leading-relaxed">
-                    {pastorPost.weeklyProgram}
+                    {pastorPost.weeklyProgram?.trim()
+                      ? pastorPost.weeklyProgram
+                      : 'በመጠበቅ ላይ — ከዋና መጋቢው ሲታተም እዚህ ይታያል።'}
                   </p>
                 </div>
 
@@ -1080,8 +1138,11 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     ልዩ ፕሮግራም እና ማስታወቂያ
                   </p>
                   <p className="text-white/72 evening-muted leading-relaxed">
-                    {pastorPost.specialProgram}
-                    {pastorPost.announcement ? ` · ${pastorPost.announcement}` : ''}
+                    {pastorPost.specialProgram?.trim() || pastorPost.announcement?.trim()
+                      ? `${pastorPost.specialProgram || ''}${
+                          pastorPost.specialProgram && pastorPost.announcement ? ' · ' : ''
+                        }${pastorPost.announcement || ''}`
+                      : 'በመጠበቅ ላይ'}
                   </p>
                 </div>
               </div>
@@ -1122,15 +1183,29 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
 
             {events.length === 0 ? (
-              <p className="text-center text-xs text-white/65 py-6">
-                እስካሁን ከዋና መጋቢው የታተመ መርሐ-ግብር የለም። አዲስ መርሐ-ግብር ሲወጣ “እገኛለሁ / አልገኝም” ምርጫ ጋር እዚህ ይታያል።
-              </p>
+              <div className="text-center py-8 space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-200 text-xs font-semibold">
+                  <Clock className="w-3.5 h-3.5" />
+                  በመጠበቅ ላይ
+                </span>
+                <p className="text-xs text-white/65">
+                  የሳምንቱ ጉባኤ መርሐ-ግብራትና አገልጋዮች ከዋና መጋቢው ሲታተሙ እዚህ ይታያሉ።
+                </p>
+              </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {events.slice(0, 6).map((evt) => {
                   const choice = rsvpedIds[evt.id];
                   const responded = Boolean(choice);
                   const rsvpEnabled = evt.allowRsvp !== false;
+                  const hasServants = Boolean(
+                    evt.wordMinister ||
+                      evt.programLeader ||
+                      evt.prayerLeader ||
+                      evt.worshipTeam ||
+                      evt.specialService ||
+                      evt.speaker
+                  );
                   return (
                     <div
                       key={evt.id}
@@ -1139,6 +1214,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-semibold text-[#8ef0d6] evening-blue">
+                            {evt.programType === 'weekly' ? 'የሳምንቱ ፕሮግራም · ' : ''}
                             {evt.category}
                           </span>
                           {rsvpEnabled && (
@@ -1157,6 +1233,41 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                           <p className="text-xs text-white/80 leading-relaxed whitespace-pre-line">
                             {evt.description}
                           </p>
+                        )}
+                        {hasServants && (
+                          <div className="rounded-xl bg-white/[0.06] border border-white/12 p-2.5 space-y-1 text-[11px] text-white/85">
+                            <p className="font-bold text-[#8ef0d6]">የዕለቱ አገልጋዮች</p>
+                            {evt.wordMinister && (
+                              <p>
+                                <span className="text-white/60">ቃል፡</span> {evt.wordMinister}
+                              </p>
+                            )}
+                            {evt.programLeader && (
+                              <p>
+                                <span className="text-white/60">ፕሮግራም መሪ፡</span> {evt.programLeader}
+                              </p>
+                            )}
+                            {evt.prayerLeader && (
+                              <p>
+                                <span className="text-white/60">ጸሎት፡</span> {evt.prayerLeader}
+                              </p>
+                            )}
+                            {evt.worshipTeam && (
+                              <p>
+                                <span className="text-white/60">ዝማሬ፡</span> {evt.worshipTeam}
+                              </p>
+                            )}
+                            {evt.specialService && (
+                              <p>
+                                <span className="text-white/60">ልዩ አገልግሎት፡</span> {evt.specialService}
+                              </p>
+                            )}
+                            {!evt.wordMinister && evt.speaker && (
+                              <p>
+                                <span className="text-white/60">አገልጋይ፡</span> {evt.speaker}
+                              </p>
+                            )}
+                          </div>
                         )}
                         <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -1689,14 +1800,17 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   <span className="font-mono-num">{myPrivatePrayers.length}</span>
                 </div>
                 <div className="space-y-2">
-                  {myPrivatePrayers.map((p) => (
+                  {activePrivatePrayers.map((p) => (
                     <div
                       key={p.id}
                       className="glass-subtile rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border border-[#fda4cf]/25"
                     >
                       <div className="space-y-1 min-w-0">
                         <p className="text-[11px] text-white/60">
-                          ለመጋቢው ብቻ · {formatTimestamp(p.createdAt)}
+                          ለመጋቢው ብቻ · {formatTimestamp(p.createdAt)} ·{' '}
+                          <span className="text-amber-200/80">
+                            {formatRemainingTime(p.createdAt, RETENTION_MS.prayer, nowTick)}
+                          </span>
                         </p>
                         <p className="text-xs sm:text-sm text-white/95 leading-relaxed whitespace-pre-line">
                           {p.text}
@@ -1718,18 +1832,20 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             )}
 
             <div className="pt-1 space-y-3">
-              <div className="flex items-center justify-between text-xs text-white/62 evening-muted">
-                <span className="font-semibold">የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ</span>
-                <span className="font-mono-num">{publicPrayers.length} ርዕሶች</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/62 evening-muted">
+                <span className="font-semibold">
+                  የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ (በ24 ሰዓት ይጸዳል)
+                </span>
+                <span className="font-mono-num">{activePublicPrayers.length} ርዕሶች</span>
               </div>
 
-              {publicPrayers.length === 0 ? (
+              {activePublicPrayers.length === 0 ? (
                 <p className="text-xs text-white/72 evening-muted py-6 text-center">
                   እስካሁን የተጋራ የጸሎት ርዕስ የለም — የመጀመሪያውን ይላኩ።
                 </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {publicPrayers.map((p) => {
+                  {activePublicPrayers.map((p) => {
                     const hasLiked = Boolean(myAmenPrayerIds[p.id]);
                     const count = Math.max(0, Number(p.amenCount || 0));
                     return (
@@ -1744,7 +1860,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                             <span className="font-semibold text-white evening-heading truncate">
                               {p.sender}
                             </span>
-                            <span className="whitespace-nowrap">{formatTimestamp(p.createdAt)}</span>
+                            <span className="whitespace-nowrap text-[11px]">
+                              {formatRemainingTime(p.createdAt, RETENTION_MS.prayer, nowTick)}
+                            </span>
                           </div>
                           <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed whitespace-pre-line">
                             {p.text}
@@ -1804,7 +1922,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 ከዋና መጋቢው ለእርስዎ የተላኩ የግል መልዕክቶች
               </h3>
               <span className="text-xs font-mono-num text-brand-rose evening-rose font-semibold">
-                {unreadDmCount > 0 ? `${unreadDmCount} አዲስ` : `${directMessages.length} መልዕክት`}
+                {unreadDmCount > 0
+                  ? `${unreadDmCount} አዲስ`
+                  : `${activeDirectMessages.length} መልዕክት`}
               </span>
             </div>
 
@@ -1812,24 +1932,28 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               <p className="text-xs text-white/72 evening-muted leading-relaxed py-4 text-center">
                 የግል የእረኝነት መልዕክቶችን ለማየት እባክዎ በአባልነት መለያዎ ይግቡ ወይም ከ"መቅደስ" ትር አባል ይምረጡ።
               </p>
-            ) : directMessages.length === 0 ? (
+            ) : activeDirectMessages.length === 0 ? (
               <p className="text-xs text-white/72 evening-muted leading-relaxed py-6 text-center">
-                እስካሁን ከዋና መጋቢው የተላከ የግል የእረኝነት መልዕክት የለም። አዲስ መልዕክት ሲላክልዎ ወዲያውኑ እዚህ ይታያል።
+                እስካሁን ከዋና መጋቢው የተላከ የግል የእረኝነት መልዕክት የለም። አዲስ መልዕክት ሲላክልዎ ወዲያውኑ እዚህ ይታያል (በ24 ሰዓት ይጸዳል)።
               </p>
             ) : (
               <div className="space-y-3">
-                {directMessages.map((dm) => (
+                {activeDirectMessages.map((dm) => (
                   <div
                     key={dm.id}
                     className="glass-subtile rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
                   >
                     <div className="space-y-1.5">
-                      <div className="flex items-center gap-2 text-xs text-white/62 evening-muted">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-white/62 evening-muted">
                         <span className="font-semibold text-white evening-heading">
                           {dm.senderName}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>{formatTimestamp(dm.createdAt)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[11px] text-amber-200/80">
+                          {formatRemainingTime(dm.createdAt, RETENTION_MS.directMessage, nowTick)}
+                        </span>
                       </div>
                       <p className="text-sm text-white/95 evening-muted leading-relaxed">
                         {dm.text}
