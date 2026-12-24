@@ -38,6 +38,13 @@ html = html.replace(/href="(\.\/(?:icon\.svg|apple-touch-icon\.png))"/gi, (match
   return uri ? `href="${uri}"` : match;
 });
 
+// Strip external PWA manifest & registerSW script tags (single-file HTML cannot load sibling SW files)
+html = html.replace(/<link\s+[^>]*rel="manifest"[^>]*>\s*/gi, '');
+html = html.replace(
+  /<script\s+[^>]*id="vite-plugin-pwa:register-sw"[^>]*><\/script>\s*/gi,
+  ''
+);
+
 // Inline stylesheet link tags from dist/assets
 html = html.replace(
   /<link\s+[^>]*rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/gi,

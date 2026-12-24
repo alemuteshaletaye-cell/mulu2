@@ -1,14 +1,17 @@
 import QRCode from 'qrcode';
 import { Department, Member } from '../types';
 
-const FGBC_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
-  <circle cx="100" cy="100" r="92" fill="white" stroke="#1B6CA8" stroke-width="5.5"/>
-  <path d="M63 108V91C50 93 36 86 26 73C41 72 52 66 59 54C57 44 63 35 73 35C79 35 84 38 87 42L95 43L88 49C88 57 93 64 103 66C112 68 122 65 130 60" stroke="#1B6CA8" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M75 91V106" stroke="#1B6CA8" stroke-width="4.8" stroke-linecap="round"/>
-  <circle cx="72" cy="44" r="3.2" fill="#1B6CA8"/>
-  <path d="M46 112C63 104 83 106 100 116C117 106 137 104 154 112V156C137 148 117 150 100 158C83 150 63 148 46 156V112Z" fill="white" stroke="#1B6CA8" stroke-width="4.8" stroke-linejoin="round"/>
-  <path d="M100 116V158" stroke="#1B6CA8" stroke-width="4.2"/>
-  <path d="M132 24H146V64H180V78H146V172H132V78H98V64H132V24Z" fill="#D14B72"/>
+export const FGBC_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
+  <circle cx="100" cy="100" r="95" fill="#FFFFFF" stroke="#0E76BC" stroke-width="4.2"/>
+  <path d="M58 104 L57 90 C54 84 49 76 46 69 C41 66 37 68 31 74 C24 81 18 88 15 92 C12 95 16 97 22 93 C28 89 34 83 39 79 C42 77 45 79 47 83 C49 87 50 94 50 105" fill="#FFFFFF" stroke="#0E76BC" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M72 103 L73 91 C77 86 83 80 87 74 C90 69 94 69 99 72 C106 76 116 83 128 86 L128 82 C119 76 116 64 109 55 C103 48 94 47 85 50 C80 52 77 50 75 46 C74 43 75 40 78 37 L86 33 C82 32 76 32 72 32 C66 28 59 29 56 35 C53 40 53 45 50 47 C46 50 38 48 31 53 C24 58 21 67 17 75 C14 82 11 88 15 92" fill="#FFFFFF" stroke="#0E76BC" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M52 103 C53 96 58 92 63 92 C67 92 70 96 71 102" fill="#FFFFFF" stroke="#0E76BC" stroke-width="3.4" stroke-linecap="round"/>
+  <circle cx="67.5" cy="40.5" r="3.4" fill="#0E76BC"/>
+  <path d="M44 166 C62 159 83 160 100 168 C117 160 138 159 156 166 L156 171 C138 164 117 165 100 173 C83 165 62 164 44 171 Z" fill="#FFFFFF" stroke="#0E76BC" stroke-width="3.4" stroke-linejoin="round"/>
+  <line x1="44" y1="171" x2="156" y2="171" stroke="#0E76BC" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M44 113 C61 101 82 101 100 112 C118 101 139 101 156 113 V166 C139 157 118 157 100 167 C82 157 61 157 44 166 Z" fill="#FFFFFF" stroke="#0E76BC" stroke-width="3.8" stroke-linejoin="round"/>
+  <path d="M100 112 V167" stroke="#0E76BC" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M129.5 23.5 H145.5 V62.5 H179.5 V78.5 H145.5 V176.5 H129.5 V78.5 H96.5 V62.5 H129.5 Z" fill="#DB437A"/>
 </svg>`;
 
 export function getBadgeUrl(memberId: string): string {
@@ -51,16 +54,18 @@ function wrapText(
 }
 
 /**
- * Generates a crisp standalone digital ID badge image (PNG data URL)
- * containing the official logo, member photo, name, code, phone, zone, departments, and QR code.
+ * Generates a high-resolution, print-ready digital ID badge PNG data URL.
+ * Uses aspect-preserving portrait-safe cropping (`naturalWidth` / `naturalHeight`)
+ * so member photos are NEVER stretched or distorted, plus dynamic vertical spacing
+ * so long Amharic names never collide with the QR frame.
  */
 export async function renderBadgeDataUrl(
   member: Member,
   departments: Department[],
   badgeUrl = getBadgeUrl(member.id)
 ): Promise<string> {
-  const width = 720;
-  const height = 1040;
+  const width = 760;
+  const height = 1120;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -81,37 +86,58 @@ export async function renderBadgeDataUrl(
     // proceed with system fallback font
   }
 
-  // Soft card background
+  // Outer card background with crisp border
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
   ctx.roundRect(0, 0, width, height, 36);
   ctx.fill();
 
-  // Header gradient banner
-  const grad = ctx.createLinearGradient(0, 0, width, 260);
-  grad.addColorStop(0, '#092334');
-  grad.addColorStop(0.55, '#0f3c5c');
-  grad.addColorStop(1, '#1a7a78');
+  // Subtle geometric guilloché-style bottom paper tint
+  const bgTint = ctx.createLinearGradient(0, 270, 0, height - 56);
+  bgTint.addColorStop(0, '#FFFFFF');
+  bgTint.addColorStop(0.65, '#F8FAFC');
+  bgTint.addColorStop(1, '#EFF6FF');
+  ctx.fillStyle = bgTint;
+  ctx.fillRect(0, 270, width, height - 326);
+
+  // Subtle inner gold-blue double border frame around white area
+  ctx.strokeStyle = 'rgba(14, 118, 188, 0.14)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(20, 20, width - 40, height - 40, 26);
+  ctx.stroke();
+
+  // Royal blue & teal gradient header banner
+  const grad = ctx.createLinearGradient(0, 0, width, 285);
+  grad.addColorStop(0, '#07223B');
+  grad.addColorStop(0.5, '#0E4E82');
+  grad.addColorStop(1, '#0F766E');
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.roundRect(0, 0, width, 258, [36, 36, 0, 0]);
+  ctx.roundRect(0, 0, width, 278, [36, 36, 0, 0]);
   ctx.fill();
 
-  // Accent gold-mint bottom ribbon under header
-  const ribbon = ctx.createLinearGradient(0, 0, width, 0);
-  ribbon.addColorStop(0, '#3cc4b4');
-  ribbon.addColorStop(0.5, '#8ef0d6');
-  ribbon.addColorStop(1, '#3cc4b4');
-  ctx.fillStyle = ribbon;
-  ctx.fillRect(0, 252, width, 8);
-
-  // Subtle decorative glow circle in header
+  // Soft ornamental arcs in header
   ctx.save();
-  ctx.fillStyle = 'rgba(142, 240, 214, 0.12)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(width - 90, 40, 120, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(width - 40, 30, 175, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(40, 250, 145, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
+
+  // Gold + magenta accent ribbon beneath header
+  const ribbon = ctx.createLinearGradient(0, 0, width, 0);
+  ribbon.addColorStop(0, '#C89B3C');
+  ribbon.addColorStop(0.32, '#F4D58D');
+  ribbon.addColorStop(0.5, '#DB437A');
+  ribbon.addColorStop(0.68, '#F4D58D');
+  ribbon.addColorStop(1, '#C89B3C');
+  ctx.fillStyle = ribbon;
+  ctx.fillRect(0, 272, width, 8);
 
   // Load logo, member photo, and QR code in parallel
   const logoDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(FGBC_LOGO_SVG)}`;
@@ -119,80 +145,102 @@ export async function renderBadgeDataUrl(
     loadImage(logoDataUri),
     member.photoUrl ? loadImage(member.photoUrl) : Promise.resolve(null),
     QRCode.toDataURL(badgeUrl, {
-      width: 240,
+      width: 260,
       margin: 1,
-      color: { dark: '#002347', light: '#FFFFFF' },
+      color: { dark: '#07223B', light: '#FFFFFF' },
       errorCorrectionLevel: 'M',
     }).catch(() => ''),
   ]);
   const qrImg = qrDataUrl ? await loadImage(qrDataUrl) : null;
 
-  // Header logo circle
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.arc(width / 2, 74, 46, 0, Math.PI * 2);
-  ctx.fill();
+  // Faint centered watermark emblem behind content
   if (logoImg) {
-    ctx.drawImage(logoImg, width / 2 - 40, 34, 80, 80);
+    ctx.save();
+    ctx.globalAlpha = 0.045;
+    ctx.drawImage(logoImg, width / 2 - 175, 495, 350, 350);
+    ctx.restore();
   }
 
-  // Header text
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 23px "Noto Sans Ethiopic", "Manrope", sans-serif';
-  ctx.fillText('ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ', width / 2, 158);
-
-  ctx.fillStyle = '#8ef0d6';
-  ctx.font = '700 18px "Noto Sans Ethiopic", "Manrope", sans-serif';
-  ctx.fillText('ኦፊሴላዊ የአባልነት ዲጂታል ባጅ', width / 2, 194);
-
-  ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.font = '500 14px "Noto Sans Ethiopic", "Manrope", sans-serif';
-  ctx.fillText('“ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።” · ዕብ 13፡8', width / 2, 228);
-
-  // Member photo (rounded square overlapping slightly clean below header)
-  const photoSize = 152;
-  const photoX = (width - photoSize) / 2;
-  const photoY = 286;
-
+  // Header official logo ring
   ctx.save();
-  ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 6;
+  ctx.shadowColor = 'rgba(0,0,0,0.28)';
+  ctx.shadowBlur = 16;
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.roundRect(photoX - 6, photoY - 6, photoSize + 12, photoSize + 12, 30);
+  ctx.arc(width / 2, 76, 48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  if (logoImg) {
+    ctx.drawImage(logoImg, width / 2 - 44, 32, 88, 88);
+  }
+
+  // Header typography
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 24px "Noto Sans Ethiopic", "Manrope", sans-serif';
+  ctx.fillText('ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ', width / 2, 162);
+
+  ctx.fillStyle = '#F4D58D';
+  ctx.font = '700 17px "Noto Sans Ethiopic", "Manrope", sans-serif';
+  ctx.fillText('ኦፊሴላዊ የአባልነት ዲጂታል መታወቂያ ባጅ', width / 2, 198);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.84)';
+  ctx.font = '500 13.5px "Noto Sans Ethiopic", "Manrope", sans-serif';
+  ctx.fillText('“ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።” · ዕብ 13፡8', width / 2, 232);
+
+  // Member photo frame (strictly square 1:1 with portrait-safe center-upper crop — zero distortion!)
+  const photoSize = 180;
+  const photoX = (width - photoSize) / 2;
+  const photoY = 250; // slight stylish overlap across the header ribbon
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(7, 34, 59, 0.2)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.roundRect(photoX - 7, photoY - 7, photoSize + 14, photoSize + 14, 32);
   ctx.fill();
   ctx.restore();
 
-  if (photoImg) {
+  ctx.strokeStyle = '#0E76BC';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(photoX - 4, photoY - 4, photoSize + 8, photoSize + 8, 29);
+  ctx.stroke();
+
+  if (photoImg && photoImg.naturalWidth > 0 && photoImg.naturalHeight > 0) {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(photoX, photoY, photoSize, photoSize, 26);
     ctx.clip();
-    // Center-crop image into square
-    const aspect = photoImg.width / Math.max(1, photoImg.height);
+    // Strictly preserve natural aspect ratio using cover math with upper bias for faces
+    const srcW = photoImg.naturalWidth;
+    const srcH = photoImg.naturalHeight;
+    const aspect = srcW / srcH;
     let sx = 0;
     let sy = 0;
-    let sw = photoImg.width;
-    let sh = photoImg.height;
+    let sw = srcW;
+    let sh = srcH;
     if (aspect > 1) {
-      sw = photoImg.height;
-      sx = (photoImg.width - sw) / 2;
+      // Landscape: crop sides equally
+      sw = srcH;
+      sx = (srcW - sw) / 2;
     } else if (aspect < 1) {
-      sh = photoImg.width;
-      sy = (photoImg.height - sh) / 2;
+      // Portrait: bias slightly upward so heads/eyes are perfectly centered
+      sh = srcW;
+      sy = Math.max(0, (srcH - sh) * 0.18);
     }
     ctx.drawImage(photoImg, sx, sy, sw, sh, photoX, photoY, photoSize, photoSize);
     ctx.restore();
   } else {
-    ctx.fillStyle = '#ECFEFF';
+    const phGrad = ctx.createLinearGradient(photoX, photoY, photoX + photoSize, photoY + photoSize);
+    phGrad.addColorStop(0, '#E0F2FE');
+    phGrad.addColorStop(1, '#CCFBF1');
+    ctx.fillStyle = phGrad;
     ctx.beginPath();
     ctx.roundRect(photoX, photoY, photoSize, photoSize, 26);
     ctx.fill();
-    ctx.strokeStyle = '#99F6E4';
-    ctx.lineWidth = 3;
-    ctx.stroke();
 
     const initials = member.fullName
       .trim()
@@ -200,95 +248,133 @@ export async function renderBadgeDataUrl(
       .slice(0, 2)
       .map((w) => w.charAt(0))
       .join('');
-    ctx.fillStyle = '#0F4C5C';
-    ctx.font = 'bold 46px "Noto Sans Ethiopic", "Manrope", sans-serif';
-    ctx.fillText(initials || 'FGBC', width / 2, photoY + 94);
+    ctx.fillStyle = '#07223B';
+    ctx.font = 'bold 52px "Noto Sans Ethiopic", "Manrope", sans-serif';
+    ctx.fillText(initials || 'FGBC', width / 2, photoY + 108);
   }
 
-  // Verified badge label
-  ctx.fillStyle = '#0F766E';
-  ctx.font = '700 15px "Noto Sans Ethiopic", "Manrope", sans-serif';
+  // Verified ribbon pill
   const regLabel = member.registrationType
-    ? `የተረጋገጠ አባል · ${member.registrationType}`
-    : 'የተረጋገጠ የቦሌ አጥቢያ አባል';
-  ctx.fillText(regLabel, width / 2, 476);
+    ? `✓ የተረጋገጠ አባል · ${member.registrationType}`
+    : '✓ የተረጋገጠ የቦሌ አጥቢያ አባል';
+  ctx.font = '700 14.5px "Noto Sans Ethiopic", "Manrope", sans-serif';
+  const pillW = Math.min(width - 120, Math.max(260, ctx.measureText(regLabel).width + 44));
+  const pillX = (width - pillW) / 2;
+  const pillY = photoY + photoSize + 24;
+  ctx.fillStyle = '#ECFDF5';
+  ctx.strokeStyle = '#6EE7B7';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, 34, 17);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#047857';
+  ctx.fillText(regLabel, width / 2, pillY + 23);
 
-  // Full name (wrapped safely if very long)
-  ctx.fillStyle = '#0F172A';
+  // Full name (wrapped safely for long Ethiopian names)
+  ctx.fillStyle = '#07223B';
   ctx.font = 'bold 34px "Noto Sans Ethiopic", "Manrope", sans-serif';
-  const nameLines = wrapText(ctx, member.fullName, width - 84);
+  const nameLines = wrapText(ctx, member.fullName, width - 88);
+  const nameStartY = pillY + 78;
   nameLines.forEach((line, idx) => {
-    ctx.fillText(line, width / 2, 522 + idx * 40);
+    ctx.fillText(line, width / 2, nameStartY + idx * 42);
   });
-  const afterNameY = 522 + (nameLines.length - 1) * 40;
+  let cursorY = nameStartY + (nameLines.length - 1) * 42;
 
-  // Badge code + Phone
-  ctx.fillStyle = '#334155';
-  ctx.font = '700 20px "JetBrains Mono", monospace';
+  // Badge code + phone line
+  cursorY += 40;
+  ctx.fillStyle = '#1E293B';
+  ctx.font = '700 19px "JetBrains Mono", monospace';
   const codeLine = [member.badgeCode, member.phone].filter(Boolean).join('  ·  ');
-  ctx.fillText(codeLine, width / 2, afterNameY + 42);
+  ctx.fillText(codeLine, width / 2, cursorY);
 
   // Zone / Address / Household
   const locationParts = [member.zone || member.address];
   if (member.householdName) locationParts.push(`ቤተሰብ፡ ${member.householdName}`);
-  ctx.fillStyle = '#475569';
-  ctx.font = '500 16px "Noto Sans Ethiopic", "Manrope", sans-serif';
-  ctx.fillText(locationParts.filter(Boolean).join('  ·  '), width / 2, afterNameY + 76);
+  const locText = locationParts.filter(Boolean).join('  ·  ');
+  if (locText) {
+    cursorY += 34;
+    ctx.fillStyle = '#475569';
+    ctx.font = '500 16px "Noto Sans Ethiopic", "Manrope", sans-serif';
+    ctx.fillText(locText, width / 2, cursorY);
+  }
 
-  // Departments
+  // Departments / Spiritual stage
   const approvedDepts = departments.filter((d) => member.deptStatus?.[d.id] === 'approved');
   const deptText =
     approvedDepts.length > 0
       ? approvedDepts.map((d) => d.name).join(' · ')
       : member.spiritualStage || 'የቦሌ አጥቢያ ምዕመን';
-  ctx.fillStyle = '#1B6CA8';
+  ctx.fillStyle = '#0E76BC';
   ctx.font = '700 16px "Noto Sans Ethiopic", "Manrope", sans-serif';
-  const deptLines = wrapText(ctx, deptText, width - 96);
+  const deptLines = wrapText(ctx, deptText, width - 104);
+  cursorY += 34;
   deptLines.forEach((line, idx) => {
-    ctx.fillText(line, width / 2, afterNameY + 108 + idx * 24);
+    ctx.fillText(line, width / 2, cursorY + idx * 24);
   });
+  cursorY += (deptLines.length - 1) * 24;
 
-  // Subtle divider line
-  ctx.strokeStyle = '#E2E8F0';
+  // Dynamic divider (guarantees zero overlap with text even for 2-line names + 2-line departments)
+  const dividerY = Math.max(708, Math.min(765, cursorY + 28));
+  const divGrad = ctx.createLinearGradient(88, dividerY, width - 88, dividerY);
+  divGrad.addColorStop(0, 'rgba(14,118,188,0)');
+  divGrad.addColorStop(0.5, 'rgba(14,118,188,0.4)');
+  divGrad.addColorStop(1, 'rgba(14,118,188,0)');
+  ctx.strokeStyle = divGrad;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(84, 678);
-  ctx.lineTo(width - 84, 678);
+  ctx.moveTo(88, dividerY);
+  ctx.lineTo(width - 88, dividerY);
   ctx.stroke();
 
-  // QR Frame
-  const qrFrameSize = 216;
+  // QR Frame + centered emblem scan label
+  const qrFrameSize = 236;
   const qrFrameX = (width - qrFrameSize) / 2;
-  const qrFrameY = 706;
+  const qrFrameY = Math.min(height - 322, dividerY + 26);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(7, 34, 59, 0.08)';
+  ctx.shadowBlur = 16;
   ctx.fillStyle = '#FFFFFF';
-  ctx.strokeStyle = '#CBD5E1';
+  ctx.strokeStyle = '#93C5FD';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(qrFrameX, qrFrameY, qrFrameSize, qrFrameSize, 22);
+  ctx.roundRect(qrFrameX, qrFrameY, qrFrameSize, qrFrameSize, 24);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
 
   if (qrImg) {
-    ctx.drawImage(qrImg, qrFrameX + 12, qrFrameY + 12, qrFrameSize - 24, qrFrameSize - 24);
+    ctx.drawImage(qrImg, qrFrameX + 14, qrFrameY + 14, qrFrameSize - 28, qrFrameSize - 28);
   }
 
-  // Footer instructions
-  ctx.fillStyle = '#64748B';
-  ctx.font = '500 15px "Noto Sans Ethiopic", "Manrope", sans-serif';
-  ctx.fillText('ለህብረት ስብሰባዎች፣ ኮንፈረንሶች እና የመገኘት (Attendance) ክትትል', width / 2, 962);
+  // Footer instructions above bottom bar
+  ctx.fillStyle = '#475569';
+  ctx.font = '600 14px "Noto Sans Ethiopic", "Manrope", sans-serif';
+  ctx.fillText('QR ስካን ሲደረግ ባጁ በፒኤንጂ (PNG) መልክ ብቻ ይከፈታል', width / 2, qrFrameY + qrFrameSize + 30);
 
   // Bottom bar
-  ctx.fillStyle = '#0F172A';
+  const bottomGrad = ctx.createLinearGradient(0, height - 56, width, height);
+  bottomGrad.addColorStop(0, '#07223B');
+  bottomGrad.addColorStop(1, '#0F766E');
+  ctx.fillStyle = bottomGrad;
   ctx.beginPath();
-  ctx.roundRect(0, height - 48, width, 48, [0, 0, 36, 36]);
+  ctx.roundRect(0, height - 56, width, 56, [0, 0, 36, 36]);
   ctx.fill();
-  ctx.fillStyle = '#8ef0d6';
-  ctx.font = '600 14px "Noto Sans Ethiopic", "Manrope", sans-serif';
+  ctx.fillStyle = '#FDE68A';
+  ctx.font = '700 14px "Noto Sans Ethiopic", "Manrope", sans-serif';
   ctx.fillText(
-    member.active === false ? 'ሁኔታ፡ ቦዝኗል' : 'ሁኔታ፡ ንቁ የተረጋገጠ አባል  ·  Bole FGBC ECMS',
+    member.active === false ? 'ሁኔታ፡ ቦዝኗል' : 'ሁኔታ፡ ንቁ የተረጋገጠ አባል  ·  Bole FGBC Official ID',
     width / 2,
-    height - 19
+    height - 22
   );
+
+  // Clean outer rounded stroke
+  ctx.strokeStyle = '#0E76BC';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(1.5, 1.5, width - 3, height - 3, 36);
+  ctx.stroke();
 
   return canvas.toDataURL('image/png');
 }

@@ -78,6 +78,8 @@ interface PastorPortalProps {
     dateLabel: string;
     location: string;
     speaker?: string;
+    description?: string;
+    allowRsvp?: boolean;
   }) => Promise<void>;
   onDeleteEvent: (eventId: string) => Promise<void>;
   onCreateWorshipSong?: (payload: {
@@ -150,6 +152,8 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   const [evtDateLabel, setEvtDateLabel] = useState('');
   const [evtLocation, setEvtLocation] = useState('ዋናው አዳራሽ — ቦሌ');
   const [evtSpeaker, setEvtSpeaker] = useState('');
+  const [evtDescription, setEvtDescription] = useState('');
+  const [evtAllowRsvp, setEvtAllowRsvp] = useState(true);
   const [savingEvent, setSavingEvent] = useState(false);
   const [seedingStarter, setSeedingStarter] = useState(false);
 
@@ -341,10 +345,14 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
         dateLabel: evtDateLabel.trim(),
         location: evtLocation.trim() || 'ዋናው አዳራሽ — ቦሌ',
         speaker: evtSpeaker.trim(),
+        description: evtDescription.trim().slice(0, 600),
+        allowRsvp: evtAllowRsvp,
       });
       setEvtTitle('');
       setEvtDateLabel('');
       setEvtSpeaker('');
+      setEvtDescription('');
+      setEvtAllowRsvp(true);
     } finally {
       setSavingEvent(false);
     }
@@ -531,23 +539,28 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
         <div className="flex items-center gap-1 p-1 rounded-[24px] bg-white/[0.08] border border-white/12 overflow-x-auto no-scrollbar max-w-full">
           {(
             [
-              ['overview', 'ትንታኔ እና ጸሎቶች'],
-              ['studio', 'የዕለት ቃል እና ፕሮግራሞች'],
-              ['reports', `ሪፖርቶች እና ወጪ (${pendingReportsCount + pendingExpenses.length})`],
-              ['leaders', `የ10 ዘርፎች መሪዎች (${departments.length})`],
+              ['overview', 'ትንታኔ እና ጸሎቶች', prayers.filter((p) => !p.prayed).length],
+              ['studio', 'የዕለት ቃል እና ፕሮግራሞች', 0],
+              ['reports', 'ሪፖርቶች እና ወጪ', pendingReportsCount + pendingExpenses.length],
+              ['leaders', `የ10 ዘርፎች መሪዎች (${departments.length})`, 0],
             ] as const
-          ).map(([id, label]) => (
+          ).map(([id, label, badgeCount]) => (
             <button
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                 activeTab === id
                   ? 'bg-white text-[#0c2b27] shadow-sm'
                   : 'text-white/72 hover:text-white'
               }`}
             >
-              {label}
+              <span>{label}</span>
+              {badgeCount > 0 && (
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+                  {badgeCount > 99 ? '99+' : badgeCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -976,6 +989,28 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                   className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
                 />
               </div>
+              <div className="md:col-span-12">
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  value={evtDescription}
+                  onChange={(e) => setEvtDescription(e.target.value)}
+                  placeholder="ዝርዝር መልዕክት / ማሳሰቢያ ለምዕመናን (አማራጭ — ምሳሌ: ምሳ ይዘጋጃል፣ በሰዓቱ ይገኙ...)"
+                  className="w-full px-3.5 py-2 rounded-xl ecms-input text-base sm:text-xs"
+                />
+              </div>
+              <div className="md:col-span-9 flex items-center gap-2 text-xs text-white/85">
+                <input
+                  id="evt-allow-rsvp"
+                  type="checkbox"
+                  checked={evtAllowRsvp}
+                  onChange={(e) => setEvtAllowRsvp(e.target.checked)}
+                  className="w-4 h-4 accent-[#3cc4b4] rounded"
+                />
+                <label htmlFor="evt-allow-rsvp" className="cursor-pointer">
+                  ምዕመናን “እገኛለሁ / አልገኝም” ብለው ምላሽ መስጠት ይችሉ (RSVP)
+                </label>
+              </div>
               <div className="md:col-span-3">
                 <button
                   type="submit"
@@ -988,39 +1023,56 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
               </div>
             </form>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {events.map((ev) => (
-                <div
-                  key={ev.id}
-                  className="p-4 rounded-xl bg-white/[0.07] border border-white/14 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-bold text-[#8ef0d6]">{ev.category}</span>
-                      <span className="font-mono-num font-semibold text-[#8ef0d6]">
-                        {ev.rsvpCount} እገኛለሁ
-                      </span>
+            {events.length === 0 ? (
+              <p className="text-center text-xs text-white/60 py-6">
+                እስካሁን የታተመ ፕሮግራም የለም። ከላይ ያለውን ቅጽ በመሙላት አዲስ ፕሮግራም እና የ“እገኛለሁ / አልገኝም” ጥያቄ ያውጡ።
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {events.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="p-4 rounded-xl bg-white/[0.07] border border-white/14 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-[#8ef0d6]">{ev.category}</span>
+                        {ev.allowRsvp !== false ? (
+                          <span className="font-mono-num font-semibold text-white/85">
+                            <span className="text-[#8ef0d6]">{ev.rsvpCount} እገኛለሁ</span>
+                            <span className="mx-1 text-white/40">·</span>
+                            <span className="text-[#fda4cf]">{ev.declinedCount || 0} አልገኝም</span>
+                          </span>
+                        ) : (
+                          <span className="text-white/50">ማስታወቂያ ብቻ</span>
+                        )}
+                      </div>
+                      <p className="text-xs font-bold text-white leading-snug">
+                        {ev.title}
+                      </p>
+                      {ev.description && (
+                        <p className="text-[11px] text-white/75 leading-relaxed line-clamp-3">
+                          {ev.description}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-white/65">
+                        {ev.dateLabel} · {ev.location}
+                      </p>
                     </div>
-                    <p className="text-xs font-bold text-white leading-snug">
-                      {ev.title}
-                    </p>
-                    <p className="text-[11px] text-white/72">
-                      {ev.dateLabel} · {ev.location}
-                    </p>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => onDeleteEvent(ev.id)}
+                        className="min-h-[36px] px-2.5 py-1 rounded-lg text-[#fda4cf] hover:bg-rose-500/20 text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        አጥፋ
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => onDeleteEvent(ev.id)}
-                      className="min-h-[36px] px-2.5 py-1 rounded-lg text-[#fda4cf] hover:bg-rose-500/20 text-xs font-semibold inline-flex items-center gap-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      አጥፋ
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* PASTOR-MANAGED DAILY WORSHIP SONGS MANAGER */}

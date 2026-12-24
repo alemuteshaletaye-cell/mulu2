@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import sanctuaryHeroImg from '../../assets/images/bole_sanctuary_hero_1797402533852.jpg';
+import sanctuaryHeroImg from '../../assets/images/bole_sanctuary_real.jpg';
 import worshipFellowshipImg from '../../assets/images/bole_worship_fellowship_1797402533465.jpg';
 import { AmbianceTheme } from '../../types';
 

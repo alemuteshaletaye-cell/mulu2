@@ -40,10 +40,13 @@ import {
   Department,
   DeptId,
   Member,
+  NameCorrectionRequest,
   SPIRITUAL_STAGES,
   SpiritualStage,
   VALIDATION_LIMITS,
+  formatTimestamp,
 } from '../types';
+import { compressSquarePhoto } from '../utils/photoCompress';
 import { exportToCsv } from '../utils/exportCsv';
 import {
   generateOfficePassword,
@@ -67,6 +70,7 @@ interface MembershipAdminPortalProps {
   members: Member[];
   departments: Department[];
   assets: ChurchAsset[];
+  nameRequests?: NameCorrectionRequest[];
   onSeedStarterData?: () => Promise<void>;
   onRegisterOfficeMember: (payload: {
     fullName: string;
@@ -114,6 +118,11 @@ interface MembershipAdminPortalProps {
     serialOrTag: string;
   }) => Promise<void>;
   onDeleteChurchAsset: (assetId: string) => Promise<void>;
+  onDecideNameRequest?: (
+    req: NameCorrectionRequest,
+    decision: 'approved' | 'rejected',
+    note?: string
+  ) => Promise<void>;
   onOpenBadge: (member: Member) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -156,6 +165,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   members,
   departments,
   assets,
+  nameRequests = [],
   onSeedStarterData,
   onRegisterOfficeMember,
   registrationError,
@@ -165,10 +175,16 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   onDeleteMember,
   onAddChurchAsset,
   onDeleteChurchAsset,
+  onDecideNameRequest,
   onOpenBadge,
   onNotify,
 }) => {
-  const [deskTab, setDeskTab] = useState<'registry' | 'assets' | 'certificates'>('registry');
+  const [deskTab, setDeskTab] = useState<'registry' | 'requests' | 'assets' | 'certificates'>('registry');
+  const [decidingReqId, setDecidingReqId] = useState<string | null>(null);
+  const pendingNameRequests = useMemo(
+    () => nameRequests.filter((r) => r.status === 'pending'),
+    [nameRequests]
+  );
   const [seedingStarter, setSeedingStarter] = useState(false);
 
   // New member registration state
@@ -295,44 +311,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     }
     setProcessingPhoto(true);
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const targetSize = 320;
-            const canvas = document.createElement('canvas');
-            canvas.width = targetSize;
-            canvas.height = targetSize;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-              reject(new Error('ምስሉን ማዘጋጀት አልተቻለም።'));
-              return;
-            }
-            // Center-crop square avatar for crisp badge display
-            const minSide = Math.min(img.width, img.height);
-            const sx = Math.floor((img.width - minSide) / 2);
-            const sy = Math.floor((img.height - minSide) / 2);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, targetSize, targetSize);
-            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
-
-            let compressed = canvas.toDataURL('image/jpeg', 0.78);
-            if (compressed.length > VALIDATION_LIMITS.photoUrlMax) {
-              compressed = canvas.toDataURL('image/jpeg', 0.55);
-            }
-            if (compressed.length > VALIDATION_LIMITS.photoUrlMax) {
-              reject(new Error('ፎቶው በጣም ትልቅ ነው፤ እባክዎ ትንሽ መጠን ያለው ፎቶ ይምረጡ።'));
-              return;
-            }
-            resolve(compressed);
-          };
-          img.onerror = () => reject(new Error('ፎቶውን ማንበብ አልተቻለም።'));
-          img.src = String(reader.result || '');
-        };
-        reader.onerror = () => reject(new Error('ፋይሉን መክፈት አልተቻለም።'));
-        reader.readAsDataURL(file);
-      });
+      const dataUrl = await compressSquarePhoto(file, 320, 0.82);
       setPhotoUrl(dataUrl);
       onNotify('ፎቶው ተዘጋጅቷል! ምዝገባውን ሲያጠናቅቁ አብሮ ይቀመጣል።');
     } catch (err) {
@@ -604,26 +583,32 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         </div>
       </div>
 
-      {/* CLEAN 3-TAB SECRETARIAT SWITCHER */}
+      {/* CLEAN SECRETARIAT SWITCHER WITH NUMERIC BADGE */}
       <div className="flex items-center gap-1 p-1 rounded-[24px] bg-white/[0.08] border border-white/12 w-full sm:w-fit overflow-x-auto no-scrollbar">
         {(
           [
-            ['registry', 'የአባላት ምዝገባ እና ቀጠና'],
-            ['assets', `የቤተክርስቲያን ንብረት (${assets.length})`],
-            ['certificates', 'የምስክር ወረቀቶች እና ደብዳቤዎች'],
+            ['registry', 'የአባላት ምዝገባ እና ቀጠና', 0],
+            ['requests', 'የስም ማስተካከያ ጥያቄዎች', pendingNameRequests.length],
+            ['assets', `የቤተክርስቲያን ንብረት (${assets.length})`, 0],
+            ['certificates', 'የምስክር ወረቀቶች እና ደብዳቤዎች', 0],
           ] as const
-        ).map(([id, label]) => (
+        ).map(([id, label, badgeCount]) => (
           <button
             key={id}
             type="button"
             onClick={() => setDeskTab(id)}
-            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
               deskTab === id
-                ? 'bg-white/10 text-white shadow-2xs'
+                ? 'bg-white text-[#0c2b27] shadow-sm'
                 : 'text-white/72 hover:text-white'
             }`}
           >
-            {label}
+            <span>{label}</span>
+            {badgeCount > 0 && (
+              <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+                {badgeCount > 99 ? '99+' : badgeCount}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -680,7 +665,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                       <img
                         src={photoUrl}
                         alt="የአባሉ ፎቶ ቅድመ-ዕይታ"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover object-top"
                       />
                     ) : (
                       <Camera className="w-6 h-6 text-[#8ef0d6]/80" />
@@ -978,7 +963,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                               <img
                                 src={m.photoUrl}
                                 alt={m.fullName}
-                                className="w-full h-full object-cover"
+                                className="w-full h-full object-cover object-top"
                               />
                             ) : (
                               <User className="w-4 h-4 text-[#8ef0d6]/80" />
@@ -1387,67 +1372,215 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             </button>
           </section>
 
-          {/* Live Printable Certificate Preview (7 cols) */}
+          {/* Live Printable Certificate Preview (7 cols) — Upgraded Graphic Design */}
           <div className="lg:col-span-7">
             <div
               id="printable-certificate-area"
-              className="bg-white text-[#0F172A] rounded-2xl border-2 border-[#1B6CA8]/35 p-8 sm:p-10 shadow-sm space-y-6"
+              className="relative bg-gradient-to-b from-[#FFFEFA] via-white to-[#F6FAFF] text-[#07223B] rounded-2xl border-[3px] border-[#0E76BC] p-3 sm:p-4 shadow-xl overflow-hidden"
             >
-              <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-5">
-                <div className="flex items-center gap-3.5">
-                  <FgbcLogo size={58} />
-                  <div>
-                    <p className="text-sm sm:text-base font-bold text-[#0F172A]">
-                      ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ
-                    </p>
-                    <p className="text-xs font-semibold text-[#1B6CA8]">
-                      ጽህፈት ቤት · Addis Ababa, Ethiopia
-                    </p>
+              {/* Ornate Inner Double Gold Frame */}
+              <div className="relative border-2 border-[#C89B3C] rounded-xl p-6 sm:p-9 space-y-6">
+                {/* Corner Ornamental Accents */}
+                <div className="pointer-events-none absolute top-2 left-2 w-7 h-7 border-t-[3px] border-l-[3px] border-[#0E76BC] rounded-tl-md" />
+                <div className="pointer-events-none absolute top-2 right-2 w-7 h-7 border-t-[3px] border-r-[3px] border-[#0E76BC] rounded-tr-md" />
+                <div className="pointer-events-none absolute bottom-2 left-2 w-7 h-7 border-b-[3px] border-l-[3px] border-[#0E76BC] rounded-bl-md" />
+                <div className="pointer-events-none absolute bottom-2 right-2 w-7 h-7 border-b-[3px] border-r-[3px] border-[#0E76BC] rounded-br-md" />
+
+                {/* Faint Centered Emblem Watermark */}
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.045]">
+                  <FgbcLogo size={260} />
+                </div>
+
+                {/* Official Header */}
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-[#C89B3C]/45 pb-5">
+                  <div className="flex items-center gap-4">
+                    <div className="p-1 rounded-full bg-white shadow-sm border border-[#0E76BC]/25">
+                      <FgbcLogo size={66} />
+                    </div>
+                    <div>
+                      <p className="text-base sm:text-lg font-extrabold text-[#07223B] tracking-tight">
+                        ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ
+                      </p>
+                      <p className="text-[11px] font-bold text-[#0E76BC] tracking-wide uppercase">
+                        Ethiopian Full Gospel Believers&apos; Church · Bole Local Church
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        ጽህፈት ቤት · Addis Ababa, Ethiopia
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-left sm:text-right text-[11px] font-mono-num text-slate-600 bg-[#F8FAFC] border border-slate-200 rounded-lg px-3 py-2 shrink-0">
+                    <p>ቁጥር: <strong className="text-[#07223B]">{certRef}</strong></p>
+                    <p>ቀን: <strong className="text-[#07223B]">{certDate}</strong></p>
                   </div>
                 </div>
-                <div className="text-right text-[11px] font-mono-num text-slate-500">
-                  <p>ቁጥር: {certRef}</p>
-                  <p>ቀን: {certDate}</p>
-                </div>
-              </div>
 
-              <div className="text-center space-y-1.5 py-2">
-                <h2 className="text-2xl font-bold text-[#1B6CA8]">{certMeta.title}</h2>
-                <p className="text-xs font-semibold text-[#D14B72]">{certMeta.subtitle}</p>
-              </div>
-
-              <div className="space-y-4 text-center max-w-xl mx-auto">
-                <p className="text-sm text-slate-700 leading-relaxed">{certMeta.bodyIntro}</p>
-                <div className="py-3 border-y border-slate-200 space-y-1">
-                  <p className="text-xl font-bold text-[#0F172A]">
-                    {certRecipient || '___________________________'}
+                {/* Title Banner */}
+                <div className="relative z-10 text-center space-y-2 py-2">
+                  <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#0E76BC]/10 border border-[#0E76BC]/25 text-[10px] font-bold text-[#0E76BC] tracking-wider uppercase">
+                    Official Church Certificate
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-[#07223B] tracking-tight">
+                    {certMeta.title}
+                  </h2>
+                  <p className="text-xs font-bold text-[#DB437A] tracking-wide">
+                    {certMeta.subtitle}
                   </p>
-                  {certSecondary && (
-                    <p className="text-xs font-semibold text-slate-600">
-                      {certMeta.secondaryLabel}: {certSecondary}
+                  <div className="w-28 h-[3px] mx-auto rounded-full bg-gradient-to-r from-[#0E76BC] via-[#C89B3C] to-[#DB437A]" />
+                </div>
+
+                {/* Recipient Body */}
+                <div className="relative z-10 space-y-4 text-center max-w-xl mx-auto">
+                  <p className="text-sm text-slate-700 leading-relaxed font-medium">
+                    {certMeta.bodyIntro}
+                  </p>
+                  <div className="py-4 px-5 rounded-xl bg-gradient-to-r from-[#0E76BC]/[0.04] via-[#C89B3C]/[0.07] to-[#0E76BC]/[0.04] border-y-2 border-[#C89B3C]/60 space-y-1.5">
+                    <p className="text-xl sm:text-2xl font-extrabold text-[#07223B]">
+                      {certRecipient || '___________________________'}
+                    </p>
+                    {certSecondary && (
+                      <p className="text-xs font-bold text-[#0E76BC]">
+                        {certMeta.secondaryLabel}: {certSecondary}
+                      </p>
+                    )}
+                  </div>
+                  {certNotes && (
+                    <p className="text-xs text-slate-600 italic leading-relaxed px-2">
+                      “{certNotes}”
                     </p>
                   )}
                 </div>
-                {certNotes && (
-                  <p className="text-xs text-slate-600 italic leading-relaxed">{certNotes}</p>
-                )}
-              </div>
 
-              <div className="grid grid-cols-2 gap-8 pt-10 text-xs text-center">
-                <div className="space-y-2">
-                  <div className="border-b border-slate-400 h-8" />
-                  <p className="font-bold text-slate-800">ዋና መጋቢ (Senior Pastor)</p>
-                  <p className="text-[11px] text-slate-500">ፊርማ እና ማኅተም</p>
+                {/* Official Seal + Signature Row */}
+                <div className="relative z-10 grid grid-cols-3 gap-4 items-end pt-8 text-xs text-center">
+                  <div className="space-y-2">
+                    <div className="border-b-2 border-[#07223B]/60 h-8" />
+                    <p className="font-bold text-[#07223B]">ዋና መጋቢ</p>
+                    <p className="text-[10px] text-slate-500">Senior Pastor · ፊርማ</p>
+                  </div>
+                  <div className="flex flex-col items-center justify-center">
+                    <div className="w-16 h-16 rounded-full border-2 border-dashed border-[#C89B3C] bg-[#FFFDF2] flex flex-col items-center justify-center text-[9px] font-bold text-[#9A7223] leading-tight shadow-inner">
+                      <Award className="w-4 h-4 text-[#C89B3C] mb-0.5" />
+                      <span>ኦፊሴላዊ</span>
+                      <span>ማኅተም</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="border-b-2 border-[#07223B]/60 h-8" />
+                    <p className="font-bold text-[#07223B]">የጽህፈት ቤት ኃላፊ</p>
+                    <p className="text-[10px] text-slate-500">Secretariat · ፊርማ እና ቀን</p>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <div className="border-b border-slate-400 h-8" />
-                  <p className="font-bold text-slate-800">የጽህፈት ቤት ኃላፊ (Secretariat)</p>
-                  <p className="text-[11px] text-slate-500">ፊርማ እና ቀን</p>
-                </div>
+
+                <p className="relative z-10 text-center text-[10px] font-semibold text-slate-500 pt-2 border-t border-slate-200/80">
+                  “ኢየሱስ ክርስቶስ ትናንትና ዛሬ እስከ ለዘላለምም ያው ነው።” · ዕብራውያን 13፡8
+                </p>
               </div>
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB 2B: MEMBER NAME CORRECTION REQUESTS (SUBMITTED BY MEMBERS) */}
+      {deskTab === 'requests' && (
+        <section className="glass-panel rounded-[24px] p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/12">
+            <div>
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-[#fde68a]" />
+                የአባላት ስም ማስተካከያ ጥያቄዎች
+              </h2>
+              <p className="text-xs text-white/65 mt-0.5">
+                አባላት በስማቸው ላይ የፊደል ስህተት ሲያገኙ የላኩትን ጥያቄ እዚህ ያጽድቁ ወይም ውድቅ ያድርጉ።
+              </p>
+            </div>
+            <span className="text-xs font-mono-num font-bold text-[#fde68a]">
+              {pendingNameRequests.length} በመጠባበቅ ላይ
+            </span>
+          </div>
+
+          {nameRequests.length === 0 ? (
+            <p className="py-10 text-center text-xs text-white/60">
+              እስካሁን የቀረበ የስም ማስተካከያ ጥያቄ የለም።
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {nameRequests.map((req) => (
+                <div
+                  key={req.id}
+                  className="p-4 rounded-2xl bg-white/[0.06] border border-white/14 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="text-white/65 line-through">{req.currentFullName}</span>
+                      <span className="text-[#8ef0d6]">→</span>
+                      <span className="font-bold text-white">{req.requestedFullName}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          req.status === 'approved'
+                            ? 'bg-emerald-500/20 text-[#8ef0d6]'
+                            : req.status === 'rejected'
+                            ? 'bg-rose-500/20 text-[#fda4cf]'
+                            : 'bg-amber-500/20 text-[#fde68a]'
+                        }`}
+                      >
+                        {req.status === 'approved'
+                          ? 'ጸድቋል'
+                          : req.status === 'rejected'
+                          ? 'ውድቅ ተደርጓል'
+                          : 'አዲስ ጥያቄ'}
+                      </span>
+                    </div>
+                    {req.reason && (
+                      <p className="text-xs text-white/75 leading-relaxed">ምክንያት፡ {req.reason}</p>
+                    )}
+                    <p className="text-[11px] text-white/55 font-mono-num">
+                      {formatTimestamp(req.createdAt)}
+                      {req.reviewedByEmail ? ` · ገምጋሚ፡ ${req.reviewedByEmail}` : ''}
+                    </p>
+                  </div>
+
+                  {req.status === 'pending' && onDecideNameRequest && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={decidingReqId === req.id}
+                        onClick={async () => {
+                          setDecidingReqId(req.id);
+                          try {
+                            await onDecideNameRequest(req, 'approved');
+                          } finally {
+                            setDecidingReqId(null);
+                          }
+                        }}
+                        className="min-h-[38px] px-3.5 py-1.5 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-1 disabled:opacity-60"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        አጽድቅ
+                      </button>
+                      <button
+                        type="button"
+                        disabled={decidingReqId === req.id}
+                        onClick={async () => {
+                          setDecidingReqId(req.id);
+                          try {
+                            await onDecideNameRequest(req, 'rejected');
+                          } finally {
+                            setDecidingReqId(null);
+                          }
+                        }}
+                        className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-300/30 text-rose-200 text-xs font-bold inline-flex items-center gap-1 disabled:opacity-60"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        ውድቅ
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* ONE-TIME CREDENTIAL HANDOFF SLIP MODAL */}
@@ -1633,7 +1766,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                   <img
                     src={editPhotoUrl}
                     alt={editFullName}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover object-top"
                   />
                 ) : (
                   <User className="w-6 h-6 text-[#8ef0d6]" />
@@ -1653,38 +1786,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                       if (!file || !file.type.startsWith('image/')) return;
                       setEditProcessingPhoto(true);
                       try {
-                        const dataUrl = await new Promise<string>((resolve, reject) => {
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            const img = new Image();
-                            img.onload = () => {
-                              const targetSize = 320;
-                              const canvas = document.createElement('canvas');
-                              canvas.width = targetSize;
-                              canvas.height = targetSize;
-                              const ctx = canvas.getContext('2d');
-                              if (!ctx) {
-                                reject(new Error('ምስሉን ማዘጋጀት አልተቻለም።'));
-                                return;
-                              }
-                              const minSide = Math.min(img.width, img.height);
-                              const sx = Math.floor((img.width - minSide) / 2);
-                              const sy = Math.floor((img.height - minSide) / 2);
-                              ctx.fillStyle = '#ffffff';
-                              ctx.fillRect(0, 0, targetSize, targetSize);
-                              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
-                              let compressed = canvas.toDataURL('image/jpeg', 0.78);
-                              if (compressed.length > VALIDATION_LIMITS.photoUrlMax) {
-                                compressed = canvas.toDataURL('image/jpeg', 0.55);
-                              }
-                              resolve(compressed);
-                            };
-                            img.onerror = () => reject(new Error('ፎቶውን ማንበብ አልተቻለም።'));
-                            img.src = String(reader.result || '');
-                          };
-                          reader.onerror = () => reject(new Error('ፋይሉን መክፈት አልተቻለም።'));
-                          reader.readAsDataURL(file);
-                        });
+                        const dataUrl = await compressSquarePhoto(file, 320, 0.82);
                         setEditPhotoUrl(dataUrl);
                       } catch (err) {
                         onNotify(err instanceof Error ? err.message : 'ፎቶ መቀየር አልተቻለም።', true);

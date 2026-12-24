@@ -17,7 +17,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import sanctuaryHeroImg from '../../assets/images/bole_sanctuary_hero_1797402533852.jpg';
+import sanctuaryHeroImg from '../../assets/images/bole_sanctuary_real.jpg';
 import worshipFellowshipImg from '../../assets/images/bole_worship_fellowship_1797402533465.jpg';
 import { WorshipSong } from '../../types';
 
@@ -28,6 +28,7 @@ export interface SpatialTabItem<T extends string> {
   id: T;
   label: string;
   icon: React.ReactNode;
+  badge?: number;
 }
 
 interface SpatialPillTabsProps<T extends string> {
@@ -105,6 +106,11 @@ export function SpatialPillTabs<T extends string>({
           >
             <span className="shrink-0">{item.icon}</span>
             <span>{item.label}</span>
+            {typeof item.badge === 'number' && item.badge > 0 && (
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center shadow-sm">
+                {item.badge > 99 ? '99+' : item.badge}
+              </span>
+            )}
           </button>
         );
       })}

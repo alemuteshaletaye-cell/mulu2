@@ -306,7 +306,10 @@
         "dateLabel": { "type": "string", "maxLength": 120 },
         "location": { "type": "string", "maxLength": 160 },
         "speaker": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "allowRsvp": { "type": "boolean" },
         "rsvpCount": { "type": "integer", "minimum": 0 },
+        "declinedCount": { "type": "integer", "minimum": 0 },
         "createdByUid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -391,6 +394,24 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["threadId", "senderId", "senderName", "text", "createdAt"]
+    },
+    "NameCorrectionRequest": {
+      "title": "NameCorrectionRequest",
+      "description": "Active member request to correct a typo in their official fullName, reviewed by Secretariat.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128 },
+        "requesterUid": { "type": "string", "maxLength": 128 },
+        "currentFullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "requestedFullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reason": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewedByEmail": { "type": "string", "maxLength": 200 },
+        "reviewNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "requesterUid", "currentFullName", "requestedFullName", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -417,6 +438,7 @@
     "/chat_profiles/{chatId}": { "schema": "ChatProfile", "description": "Opt-in fellowship chat directory with online presence" },
     "/chat_group_messages/{msgId}": { "schema": "ChatGroupMessage", "description": "Shared group chat room messages" },
     "/chat_threads/{threadId}": { "schema": "ChatThread", "description": "Private 1-to-1 chat threads between opted-in users" },
-    "/chat_threads/{threadId}/messages/{msgId}": { "schema": "ChatDirectMessage", "description": "Private 1-to-1 chat messages" }
+    "/chat_threads/{threadId}/messages/{msgId}": { "schema": "ChatDirectMessage", "description": "Private 1-to-1 chat messages" },
+    "/name_correction_requests/{reqId}": { "schema": "NameCorrectionRequest", "description": "Member requests to fix name typos, reviewed by Secretariat" }
   }
 }

@@ -8,10 +8,12 @@ import {
   BookOpen,
   CalendarCheck,
   CalendarDays,
+  Camera,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  Edit3,
   Eye,
   ExternalLink,
   Flame,
@@ -27,6 +29,7 @@ import {
   Send,
   Share2,
   Sparkles,
+  Upload,
   User,
   Users,
   Wallet,
@@ -41,6 +44,7 @@ import {
   DeptId,
   DirectMessage,
   Member,
+  NameCorrectionRequest,
   PastorPost,
   PrayerRequest,
   SPIRITUAL_STAGES,
@@ -49,6 +53,8 @@ import {
   WorshipSong,
   formatTimestamp,
 } from '../types';
+import { compressSquarePhoto } from '../utils/photoCompress';
+import { toMillis, useSeenTimestamp } from '../hooks/useAppNotifications';
 import { AnimatedCounter } from './AnimatedCounter';
 import {
   BrightnessSliderPill,
@@ -84,9 +90,10 @@ interface MemberPortalProps {
   directMessages: DirectMessage[];
   myReceipts: TitheReceipt[];
   publicPrayers: PrayerRequest[];
+  myNameRequests?: NameCorrectionRequest[];
   onRequestJoinDept: (deptId: DeptId) => Promise<boolean | void>;
   onPrayDailyTopic: () => Promise<void>;
-  onRsvpEvent: (event: ChurchEvent) => Promise<void>;
+  onRsvpEvent: (event: ChurchEvent, response: 'attending' | 'declined') => Promise<void>;
   onSubmitTithe: (payload: {
     type: TitheReceipt['type'];
     amount: number;
@@ -99,6 +106,8 @@ interface MemberPortalProps {
   }) => Promise<void>;
   onJoinPrayer: (prayer: PrayerRequest) => Promise<void>;
   onMarkDirectMessageRead: (msgId: string) => Promise<void>;
+  onUpdateMyPhoto?: (photoUrl: string) => Promise<boolean>;
+  onRequestNameCorrection?: (requestedFullName: string, reason: string) => Promise<boolean>;
   onOpenBadge: (member: Member) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -129,6 +138,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   directMessages,
   myReceipts,
   publicPrayers,
+  myNameRequests = [],
   onRequestJoinDept,
   onPrayDailyTopic,
   onRsvpEvent,
@@ -136,11 +146,20 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   onSubmitPrayer,
   onJoinPrayer,
   onMarkDirectMessageRead,
+  onUpdateMyPhoto,
+  onRequestNameCorrection,
   onOpenBadge,
   onNotify,
 }) => {
   type MemberTab = 'home' | 'word' | 'ministries' | 'giving' | 'prayer' | 'messages';
   const [activeTab, setActiveTab] = useState<MemberTab>('home');
+  const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [requestedName, setRequestedName] = useState('');
+  const [nameReason, setNameReason] = useState('');
+  const [sendingNameReq, setSendingNameReq] = useState(false);
+  const [wordSeenAt, markWordSeen] = useSeenTimestamp('bole_seen_word_ts');
+  const [deptSeenAt, markDeptSeen] = useSeenTimestamp('bole_seen_dept_ts');
   const [ministryTab, setMinistryTab] = useState<'fellowship' | 'education'>('fellowship');
   const [joiningDeptId, setJoiningDeptId] = useState<DeptId | null>(null);
   const [cameraFeed, setCameraFeed] = useState<'sanctuary' | 'fellowship'>('sanctuary');
@@ -175,10 +194,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [prayingDaily, setPrayingDaily] = useState(false);
 
   // Event RSVP state
-  const [rsvpedIds, setRsvpedIds] = useState<Record<string, boolean>>(() => {
+  const [rsvpedIds, setRsvpedIds] = useState<Record<string, 'attending' | 'declined' | boolean>>(() => {
     try {
       const raw = localStorage.getItem('bole_rsvp_events');
-      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+      return raw ? (JSON.parse(raw) as Record<string, 'attending' | 'declined' | boolean>) : {};
     } catch {
       return {};
     }
@@ -263,15 +282,58 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
     }
   };
 
-  const handleEventRsvp = async (evt: ChurchEvent) => {
+  const handleEventRsvp = async (evt: ChurchEvent, response: 'attending' | 'declined' = 'attending') => {
     if (rsvpedIds[evt.id]) return;
-    await onRsvpEvent(evt);
-    const next = { ...rsvpedIds, [evt.id]: true };
+    await onRsvpEvent(evt, response);
+    const next = { ...rsvpedIds, [evt.id]: response };
     setRsvpedIds(next);
     try {
       localStorage.setItem('bole_rsvp_events', JSON.stringify(next));
     } catch {
       // ignore
+    }
+  };
+
+  const handleMyPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onUpdateMyPhoto) return;
+    if (!file.type.startsWith('image/')) {
+      onNotify('እባክዎ ትክክለኛ የምስል ፋይል (JPG/PNG) ይምረጡ።', true);
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const compressed = await compressSquarePhoto(file, 320, 0.82);
+      await onUpdateMyPhoto(compressed);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'ፎቶውን ማዘመን አልተቻለም።', true);
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleNameReqSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onRequestNameCorrection || !currentMember) return;
+    const clean = requestedName.trim();
+    if (clean.length < 2) {
+      onNotify('እባክዎ ትክክለኛውን ሙሉ ስም ያስገቡ።', true);
+      return;
+    }
+    if (clean === currentMember.fullName.trim()) {
+      onNotify('ያስገቡት ስም ከአሁኑ ስም ጋር ተመሳሳይ ነው።', true);
+      return;
+    }
+    setSendingNameReq(true);
+    try {
+      const ok = await onRequestNameCorrection(clean, nameReason.trim());
+      if (ok) {
+        setRequestedName('');
+        setNameReason('');
+      }
+    } finally {
+      setSendingNameReq(false);
     }
   };
 
@@ -380,21 +442,45 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
     return 0;
   }, [approvedDepts.length, currentMember]);
 
+  const unreadDeptCount = useMemo(
+    () => approvedFeed.filter((m) => toMillis(m.createdAt) > deptSeenAt).length,
+    [approvedFeed, deptSeenAt]
+  );
+
+  const hasNewPastorPost = useMemo(() => {
+    if (!pastorPost.title || pastorPost.updatedBy === 'none') return false;
+    const postTs = toMillis(pastorPost.updatedAt);
+    return postTs > 0 && postTs > wordSeenAt;
+  }, [pastorPost.title, pastorPost.updatedAt, pastorPost.updatedBy, wordSeenAt]);
+
   const tabItems = [
     { id: 'home' as const, label: 'መቅደስ', icon: <Home className="w-4 h-4" /> },
-    { id: 'word' as const, label: 'የዕለቱ ቃል', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'ministries' as const, label: 'ህብረቶች', icon: <Users className="w-4 h-4" /> },
+    {
+      id: 'word' as const,
+      label: 'የዕለቱ ቃል',
+      icon: <BookOpen className="w-4 h-4" />,
+      badge: hasNewPastorPost ? 1 : 0,
+    },
+    {
+      id: 'ministries' as const,
+      label: 'ህብረቶች',
+      icon: <Users className="w-4 h-4" />,
+      badge: unreadDeptCount,
+    },
     { id: 'giving' as const, label: 'አስራት/መባ', icon: <Wallet className="w-4 h-4" /> },
     { id: 'prayer' as const, label: 'ጸሎት', icon: <Heart className="w-4 h-4" /> },
     {
       id: 'messages' as const,
-      label: unreadDmCount > 0 ? `መልዕክቶች (${unreadDmCount})` : 'መልዕክቶች',
+      label: 'መልዕክቶች',
       icon: <Mail className="w-4 h-4" />,
+      badge: unreadDmCount,
     },
   ];
 
   const handleSelectTab = (tab: MemberTab) => {
     setActiveTab(tab);
+    if (tab === 'word') markWordSeen();
+    if (tab === 'ministries') markDeptSeen();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -490,7 +576,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                           src={currentMember.photoUrl}
                           alt={currentMember.fullName}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover object-top"
                         />
                       ) : (
                         <User className="w-7 h-7 text-[#e3fbb0]" />
@@ -632,6 +718,113 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
           </div>
 
+          {/* MEMBER SELF-SERVICE: EDIT PHOTO & REQUEST NAME CORRECTION */}
+          {currentMember && !isStaffPreview && (onUpdateMyPhoto || onRequestNameCorrection) && (
+            <section className="glass-panel rounded-[28px] p-4 sm:p-5 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white">
+                  <Camera className="w-4 h-4 text-[#8ef0d6]" />
+                  <span>የግል ፎቶ እና ስም ማስተካከያ</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {onUpdateMyPhoto && (
+                    <label className="min-h-[38px] px-3.5 py-1.5 rounded-full spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      {uploadingPhoto ? 'በመጫን ላይ...' : currentMember.photoUrl ? 'ፎቶ ቀይር' : 'ፎቶ ስቀል'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingPhoto}
+                        onChange={handleMyPhotoChange}
+                        className="sr-only"
+                      />
+                    </label>
+                  )}
+                  {onRequestNameCorrection && (
+                    <button
+                      type="button"
+                      onClick={() => setProfileEditOpen((v) => !v)}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/18 text-xs font-semibold text-white inline-flex items-center gap-1.5"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-[#fde68a]" />
+                      {profileEditOpen ? 'ዝጋ' : 'የስም ስህተት አስተካክል'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {profileEditOpen && onRequestNameCorrection && (
+                <form
+                  onSubmit={handleNameReqSubmit}
+                  className="p-4 rounded-2xl bg-white/[0.06] border border-white/14 space-y-3"
+                >
+                  <p className="text-xs text-white/78 leading-relaxed">
+                    የተመዘገበው ስምዎ፡ <strong className="text-white">{currentMember.fullName}</strong> — የፊደል ስህተት ካለ ወደ ጽህፈት ቤት ማስተካከያ ጥያቄ ይላኩ።
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      required
+                      maxLength={VALIDATION_LIMITS.fullNameMax}
+                      value={requestedName}
+                      onChange={(e) => setRequestedName(e.target.value)}
+                      placeholder="ትክክለኛው ሙሉ ስም"
+                      className="ecms-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-xs"
+                    />
+                    <input
+                      type="text"
+                      maxLength={400}
+                      value={nameReason}
+                      onChange={(e) => setNameReason(e.target.value)}
+                      placeholder="ምክንያት / ማብራሪያ (አማራጭ)"
+                      className="ecms-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-xs"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={sendingNameReq}
+                      className="min-h-[40px] px-5 py-2 rounded-full spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {sendingNameReq ? 'በመላክ ላይ...' : 'ወደ ጽህፈት ቤት ላክ'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {myNameRequests.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {myNameRequests.slice(0, 3).map((req) => (
+                    <div
+                      key={req.id}
+                      className="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/12 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="text-white/85">
+                        የስም ጥያቄ፡ <strong className="text-white">{req.requestedFullName}</strong>
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          req.status === 'approved'
+                            ? 'text-[#8ef0d6]'
+                            : req.status === 'rejected'
+                            ? 'text-[#fda4cf]'
+                            : 'text-[#fde68a]'
+                        }`}
+                      >
+                        {req.status === 'approved'
+                          ? 'ጸድቋል ✓'
+                          : req.status === 'rejected'
+                          ? `ውድቅ ተደርጓል${req.reviewNote ? ` (${req.reviewNote})` : ''}`
+                          : 'በጽህፈት ቤት እየታየ ነው'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
           {/* Collapsible Sanctuary Live View & Dimmer Controls */}
           <section className="glass rounded-[32px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -713,7 +906,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                       onToggle={onToggleLights}
                     />
                     <ReadingPlanToggleCard
-                      title={pastorPost.bibleReading || 'መዝሙረ ዳዊት 91'}
+                      title={pastorPost.bibleReading || 'የዕለቱ ንባብ አልተለጠፈም'}
                       streak={readingStreak}
                       onComplete={() => {
                         if (!bibleReadToday) {
@@ -761,15 +954,18 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <div className="p-5 sm:p-7 space-y-5">
               <div className="space-y-1.5">
                 <h2 className="text-xl sm:text-2xl font-bold text-white evening-heading leading-snug">
-                  {pastorPost.title}
+                  {pastorPost.title || 'መጋቢው እስካሁን የዕለቱን ቃል አልለጠፉም'}
                 </h2>
-                <p className="text-xs sm:text-sm font-bold text-brand-rose evening-rose">
-                  {pastorPost.verse}
-                </p>
+                {pastorPost.verse && (
+                  <p className="text-xs sm:text-sm font-bold text-brand-rose evening-rose">
+                    {pastorPost.verse}
+                  </p>
+                )}
               </div>
 
               <p className="text-sm sm:text-[15px] text-white/85 evening-muted leading-relaxed whitespace-pre-line">
-                {pastorPost.body}
+                {pastorPost.body ||
+                  'ዋና መጋቢው አዲስ የዕለቱ መልዕክት፣ ማስታወቂያ ወይም የጸሎት ርዕስ ሲለጥፉ ወዲያውኑ እዚህ ይታያል።'}
               </p>
 
               {/* DAILY BIBLE READING + STREAK & DAILY PRAYER */}
@@ -789,7 +985,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                       )}
                     </div>
                     <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed">
-                      {pastorPost.bibleReading || 'መዝሙረ ዳዊት 91፡1-16'}
+                      {pastorPost.bibleReading || 'መጋቢው የዕለቱን የንባብ ክፍል ሲያስገቡ እዚህ ይታያል።'}
                     </p>
                   </div>
                   <button
@@ -822,7 +1018,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-white/95 evening-muted leading-relaxed">
-                      {pastorPost.prayer}
+                      {pastorPost.prayer || 'መጋቢው የዕለቱን የጸሎት ርዕስ ሲያስገቡ እዚህ ይታያል።'}
                     </p>
                   </div>
                   <button
@@ -904,52 +1100,83 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {events.slice(0, 4).map((evt) => {
-                const joined = Boolean(rsvpedIds[evt.id]);
-                return (
-                  <div
-                    key={evt.id}
-                    className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#8ef0d6] evening-blue">
-                          {evt.category}
-                        </span>
-                        <span className="font-mono-num font-semibold text-brand-rose evening-rose">
-                          {evt.rsvpCount} ተሳታፊ
-                        </span>
-                      </div>
-                      <p className="text-sm font-bold text-white evening-heading leading-snug">
-                        {evt.title}
-                      </p>
-                      <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                        {evt.dateLabel}
-                      </p>
-                      <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 shrink-0" />
-                        {evt.location}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={joined}
-                      onClick={() => handleEventRsvp(evt)}
-                      className={`w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                        joined
-                          ? 'bg-[#3cc4b4]/30 border border-[#7ee8d0]/45 text-[#e3fbb0]'
-                          : 'spatial-mint-btn text-white'
-                      }`}
+            {events.length === 0 ? (
+              <p className="text-center text-xs text-white/65 py-6">
+                እስካሁን ከዋና መጋቢው የታተመ መርሐ-ግብር የለም። አዲስ መርሐ-ግብር ሲወጣ “እገኛለሁ / አልገኝም” ምርጫ ጋር እዚህ ይታያል።
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {events.slice(0, 6).map((evt) => {
+                  const choice = rsvpedIds[evt.id];
+                  const responded = Boolean(choice);
+                  const rsvpEnabled = evt.allowRsvp !== false;
+                  return (
+                    <div
+                      key={evt.id}
+                      className="glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
                     >
-                      <CalendarCheck className="w-4 h-4" />
-                      {joined ? 'እገኛለሁ ብለዋል ✓' : 'እገኛለሁ ብዬ ልመዝገብ'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-[#8ef0d6] evening-blue">
+                            {evt.category}
+                          </span>
+                          {rsvpEnabled && (
+                            <span className="font-mono-num font-semibold text-white/80">
+                              <span className="text-[#8ef0d6]">{evt.rsvpCount} እገኛለሁ</span>
+                              {Number(evt.declinedCount || 0) > 0 && (
+                                <span className="text-brand-rose"> · {evt.declinedCount} አልገኝም</span>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm font-bold text-white evening-heading leading-snug">
+                          {evt.title}
+                        </p>
+                        {evt.description && (
+                          <p className="text-xs text-white/80 leading-relaxed whitespace-pre-line">
+                            {evt.description}
+                          </p>
+                        )}
+                        <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 shrink-0" />
+                          {evt.dateLabel}
+                        </p>
+                        <p className="text-xs text-white/72 evening-muted flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 shrink-0" />
+                          {evt.location}
+                        </p>
+                      </div>
+                      {rsvpEnabled && (
+                        responded ? (
+                          <div className="w-full min-h-[42px] py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 bg-[#3cc4b4]/25 border border-[#7ee8d0]/40 text-[#e3fbb0]">
+                            <CalendarCheck className="w-4 h-4" />
+                            {choice === 'declined' ? 'አልገኝም ብለዋል' : 'እገኛለሁ ብለዋል ✓'}
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleEventRsvp(evt, 'attending')}
+                              className="min-h-[42px] py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 spatial-mint-btn text-white"
+                            >
+                              <CalendarCheck className="w-4 h-4" />
+                              እገኛለሁ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleEventRsvp(evt, 'declined')}
+                              className="min-h-[42px] py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/18 border border-white/18 text-white/90 transition-colors"
+                            >
+                              አልገኝም
+                            </button>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
       )}

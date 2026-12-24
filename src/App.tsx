@@ -71,9 +71,12 @@ import {
   MemberLoginDoc,
   MemberSession,
   MinistryReport,
+  NameCorrectionRequest,
   PastorPost,
   PortalRoute,
   PrayerRequest,
+  SAMPLE_CHURCH_EVENTS,
+  SAMPLE_PASTOR_POST,
   SpiritualStage,
   TitheReceipt,
   VALIDATION_LIMITS,
@@ -117,6 +120,7 @@ import { SpatialBackdrop } from './components/spatial/SpatialBackdrop';
 import { SpatialToast } from './components/spatial/SpatialWidgets';
 import { StandaloneBadgeView } from './components/StandaloneBadgeView';
 import { CommunityChat } from './components/CommunityChat';
+import { toMillis, useAppIconBadge, useSeenTimestamp } from './hooks/useAppNotifications';
 
 const VALID_ROUTES: PortalRoute[] = [
   'member',
@@ -265,6 +269,13 @@ function AppContent() {
   const [churchAssets, setChurchAssets] = useState<ChurchAsset[]>([]);
   const [churchExpenses, setChurchExpenses] = useState<ChurchExpense[]>([]);
   const [worshipSongs, setWorshipSongs] = useState<WorshipSong[]>([]);
+  const [nameRequests, setNameRequests] = useState<NameCorrectionRequest[]>([]);
+  const [myNameRequests, setMyNameRequests] = useState<NameCorrectionRequest[]>([]);
+  const [chatUnreadTimestamps, setChatUnreadTimestamps] = useState<{
+    group: number[];
+    dmA: number[];
+    dmB: number[];
+  }>({ group: [], dmA: [], dmB: [] });
   const [blockedFraudCount, setBlockedFraudCount] = useState(0);
 
   const lastSyncedStatsRef = useRef<string>('');
@@ -522,16 +533,6 @@ function AppContent() {
 
     async function bootstrapChurchDefaults() {
       try {
-        const postRef = doc(db, 'church_content', 'pastor_post');
-        const postSnap = await getDoc(postRef);
-        if (!cancelled && !postSnap.exists()) {
-          await setDoc(postRef, {
-            ...DEFAULT_PASTOR_POST,
-            updatedBy: user!.uid,
-            updatedAt: serverTimestamp(),
-          });
-        }
-
         const statsRef = doc(db, 'church_stats', 'public');
         const statsSnap = await getDoc(statsRef);
         if (!cancelled && !statsSnap.exists()) {
@@ -607,6 +608,8 @@ function AppContent() {
         (snap) => {
           if (snap.exists()) {
             setPastorPost({ ...DEFAULT_PASTOR_POST, ...(snap.data() as PastorPost) });
+          } else {
+            setPastorPost(DEFAULT_PASTOR_POST);
           }
         },
         (err) => console.warn('Pastor post read skipped:', err.message)
@@ -684,6 +687,9 @@ function AppContent() {
       setMinistryReports([]);
       setChurchAssets([]);
       setChurchExpenses([]);
+      setNameRequests([]);
+      setMyNameRequests([]);
+      setChatUnreadTimestamps({ group: [], dmA: [], dmB: [] });
       setLeaderDeptIds([]);
       return;
     }
@@ -739,6 +745,26 @@ function AppContent() {
           (err) => console.warn('Member receipts read skipped:', err.message)
         )
       );
+
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'name_correction_requests'),
+            where('requesterUid', '==', activeMemberId),
+            limit(20)
+          ),
+          (snap) => {
+            const list: NameCorrectionRequest[] = [];
+            snap.forEach((d) =>
+              list.push({ ...(d.data() as NameCorrectionRequest), id: d.id })
+            );
+            setMyNameRequests(sortDescByCreatedAt(list));
+          },
+          (err) => console.warn('My name requests read skipped:', err.message)
+        )
+      );
+    } else {
+      setMyNameRequests([]);
     }
 
     // 2. Prayers (Admins see all; Members see public prayer wall)
@@ -880,6 +906,20 @@ function AppContent() {
           (err) => console.warn('Church expenses read skipped:', err.message)
         )
       );
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'name_correction_requests'), limit(100)),
+          (snap) => {
+            const list: NameCorrectionRequest[] = [];
+            snap.forEach((d) =>
+              list.push({ ...(d.data() as NameCorrectionRequest), id: d.id })
+            );
+            setNameRequests(sortDescByCreatedAt(list));
+          },
+          (err) => console.warn('Name correction requests read skipped:', err.message)
+        )
+      );
     } else if (user?.emailVerified && user.email) {
       const normalizedEmail = user.email.trim().toLowerCase();
       unsubs.push(
@@ -907,6 +947,66 @@ function AppContent() {
       );
     } else {
       setLeaderDeptIds([]);
+    }
+
+    // Lightweight unread chat watcher (respects firestore.rules limits & participant checks)
+    const chatUid = user ? user.uid : activeMemberId;
+    if (chatUid) {
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'chat_group_messages'),
+            where('roomId', '==', 'main'),
+            limit(25)
+          ),
+          (snap) => {
+            const groupTs: number[] = [];
+            snap.forEach((d) => {
+              const data = d.data() as { senderId?: string; createdAt?: unknown };
+              if (data.senderId && data.senderId !== chatUid) {
+                const ms = toMillis(data.createdAt);
+                if (ms > 0) groupTs.push(ms);
+              }
+            });
+            setChatUnreadTimestamps((prev) => ({ ...prev, group: groupTs }));
+          },
+          (err) => console.warn('Chat group badge read skipped:', err.message)
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'chat_threads'), where('idA', '==', chatUid), limit(25)),
+          (snap) => {
+            const ts: number[] = [];
+            snap.forEach((d) => {
+              const data = d.data() as { lastSenderId?: string; updatedAt?: unknown };
+              if (data.lastSenderId && data.lastSenderId !== chatUid) {
+                const ms = toMillis(data.updatedAt);
+                if (ms > 0) ts.push(ms);
+              }
+            });
+            setChatUnreadTimestamps((prev) => ({ ...prev, dmA: ts }));
+          },
+          (err) => console.warn('Chat dmA badge read skipped:', err.message)
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'chat_threads'), where('idB', '==', chatUid), limit(25)),
+          (snap) => {
+            const ts: number[] = [];
+            snap.forEach((d) => {
+              const data = d.data() as { lastSenderId?: string; updatedAt?: unknown };
+              if (data.lastSenderId && data.lastSenderId !== chatUid) {
+                const ms = toMillis(data.updatedAt);
+                if (ms > 0) ts.push(ms);
+              }
+            });
+            setChatUnreadTimestamps((prev) => ({ ...prev, dmB: ts }));
+          },
+          (err) => console.warn('Chat dmB badge read skipped:', err.message)
+        )
+      );
     }
 
     return () => {
@@ -1421,23 +1521,40 @@ function AppContent() {
     }
   };
 
-  const handleRsvpEvent = async (event: ChurchEvent) => {
+  const handleRsvpEvent = async (
+    event: ChurchEvent,
+    response: 'attending' | 'declined' = 'attending'
+  ) => {
+    const field = response === 'declined' ? 'declinedCount' : 'rsvpCount';
+    const toastMsg =
+      response === 'declined'
+        ? `ለ"${event.title}" አልገኝም የሚል ምላሽዎ ተመዝግቧል።`
+        : `ለ"${event.title}" መገኘትዎ ተመዝግቧል! እንኳን ደህና መጡ።`;
     if (firestoreEventIds.includes(event.id)) {
       try {
         await updateDoc(doc(db, 'church_events', event.id), {
-          rsvpCount: increment(1),
+          [field]: increment(1),
           updatedAt: serverTimestamp(),
         });
-        showToast(`ለ"${event.title}" መገኘትዎ ተመዝግቧል! እንኳን ደህና መጡ።`);
+        showToast(toastMsg);
       } catch (err) {
         reportMutationError(err, OperationType.UPDATE, `church_events/${event.id}`, 'የመገኘት ምዝገባ');
       }
       return;
     }
     setChurchEvents((prev) =>
-      prev.map((ev) => (ev.id === event.id ? { ...ev, rsvpCount: ev.rsvpCount + 1 } : ev))
+      prev.map((ev) =>
+        ev.id === event.id
+          ? {
+              ...ev,
+              rsvpCount: response === 'attending' ? ev.rsvpCount + 1 : ev.rsvpCount,
+              declinedCount:
+                response === 'declined' ? Number(ev.declinedCount || 0) + 1 : Number(ev.declinedCount || 0),
+            }
+          : ev
+      )
     );
-    showToast(`ለ"${event.title}" መገኘትዎ ተመዝግቧል!`);
+    showToast(toastMsg);
   };
 
   const handleCreateEvent = async (payload: {
@@ -1446,6 +1563,8 @@ function AppContent() {
     dateLabel: string;
     location: string;
     speaker?: string;
+    description?: string;
+    allowRsvp?: boolean;
   }) => {
     if (!user) return;
     try {
@@ -1455,12 +1574,17 @@ function AppContent() {
         dateLabel: payload.dateLabel.trim(),
         location: payload.location.trim(),
         rsvpCount: 0,
+        declinedCount: 0,
+        allowRsvp: payload.allowRsvp !== false,
         createdByUid: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
       if (payload.speaker?.trim()) {
         eventData.speaker = payload.speaker.trim();
+      }
+      if (payload.description?.trim()) {
+        eventData.description = payload.description.trim().slice(0, 600);
       }
       await addDoc(collection(db, 'church_events'), eventData);
       showToast(`አዲሱ ፕሮግራም "${payload.title}" ለምዕመናን ታትሟል!`);
@@ -1630,6 +1754,128 @@ function AppContent() {
         OperationType.UPDATE,
         `members/${effectiveMember.id}/direct_messages/${msgId}`,
         'መልዕክት ምልክት ማድረግ'
+      );
+    }
+  };
+
+  const handleUpdateMyPhoto = async (photoUrl: string): Promise<boolean> => {
+    if (!memberSession || !currentMember) {
+      showToast('ፎቶ ለመቀየር እባክዎ በአባልነት መለያዎ ይግቡ።', true);
+      return false;
+    }
+    try {
+      await updateDoc(doc(db, 'members', memberSession.memberId), {
+        photoUrl,
+        updatedAt: serverTimestamp(),
+      });
+      setCurrentMember((prev) => (prev ? { ...prev, photoUrl } : prev));
+      showToast('የመገለጫ ፎቶዎ በተሳካ ሁኔታ ተዘምኗል!');
+      return true;
+    } catch (err) {
+      reportMutationError(
+        err,
+        OperationType.UPDATE,
+        `members/${memberSession.memberId}`,
+        'ፎቶ ማዘመን'
+      );
+      return false;
+    }
+  };
+
+  const handleRequestNameCorrection = async (
+    requestedFullName: string,
+    reason: string
+  ): Promise<boolean> => {
+    if (!memberSession || !currentMember) {
+      showToast('የስም ማስተካከያ ጥያቄ ለመላክ በአባልነት መለያዎ ይግቡ።', true);
+      return false;
+    }
+    const cleanName = requestedFullName.trim().slice(0, VALIDATION_LIMITS.fullNameMax);
+    if (cleanName.length < 2) {
+      showToast('እባክዎ ትክክለኛውን ሙሉ ስም ያስገቡ።', true);
+      return false;
+    }
+    if (cleanName === currentMember.fullName.trim()) {
+      showToast('ያስገቡት ስም ከነባሩ ስም ጋር ተመሳሳይ ነው።', true);
+      return false;
+    }
+    const cleanReason = reason.trim().slice(0, 300);
+    try {
+      const reqPayload: Record<string, unknown> = {
+        memberId: memberSession.memberId,
+        requesterUid: memberSession.memberId,
+        currentFullName: currentMember.fullName.trim().slice(0, 120),
+        requestedFullName: cleanName,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (cleanReason) {
+        reqPayload.reason = cleanReason;
+      }
+      await addDoc(collection(db, 'name_correction_requests'), reqPayload);
+      showToast('የስም ማስተካከያ ጥያቄዎ ወደ ጽህፈት ቤት ተልኳል!');
+      return true;
+    } catch (err) {
+      reportMutationError(
+        err,
+        OperationType.CREATE,
+        'name_correction_requests',
+        'የስም ማስተካከያ ጥያቄ'
+      );
+      return false;
+    }
+  };
+
+  const handleDecideNameRequest = async (
+    req: NameCorrectionRequest,
+    decision: 'approved' | 'rejected',
+    note?: string
+  ) => {
+    if (!user || !isMembershipAdmin) return;
+    const cleanNote = (note || '').trim().slice(0, 300);
+    try {
+      if (decision === 'approved') {
+        const targetMember = members.find((m) => m.id === req.memberId);
+        await updateDoc(doc(db, 'members', req.memberId), {
+          fullName: req.requestedFullName.trim().slice(0, 120),
+          updatedAt: serverTimestamp(),
+        });
+        const safeName = req.requestedFullName.trim().slice(0, 120);
+        for (const deptId of ALL_DEPT_IDS) {
+          const st = targetMember?.deptStatus?.[deptId];
+          if (st === 'approved' || st === 'pending') {
+            await updateDoc(doc(db, 'departments', deptId, 'roster', req.memberId), {
+              fullName: safeName,
+              updatedAt: serverTimestamp(),
+            }).catch(() => {});
+          }
+        }
+        setMembers((prev) =>
+          prev.map((m) => (m.id === req.memberId ? { ...m, fullName: safeName } : m))
+        );
+      }
+
+      const updatePayload: Record<string, unknown> = {
+        status: decision,
+        reviewedByEmail: (user.email || '').trim().toLowerCase(),
+        updatedAt: serverTimestamp(),
+      };
+      if (cleanNote) {
+        updatePayload.reviewNote = cleanNote;
+      }
+      await updateDoc(doc(db, 'name_correction_requests', req.id), updatePayload);
+      showToast(
+        decision === 'approved'
+          ? `የስም ማስተካከያ ጥያቄው ጸድቆ ወደ "${req.requestedFullName}" ተቀይሯል!`
+          : 'የስም ማስተካከያ ጥያቄው ውድቅ ተደርጓል።'
+      );
+    } catch (err) {
+      reportMutationError(
+        err,
+        OperationType.UPDATE,
+        `name_correction_requests/${req.id}`,
+        'የስም ማስተካከያ ውሳኔ'
       );
     }
   };
@@ -2837,19 +3083,19 @@ function AppContent() {
       const postRef = doc(db, 'church_content', 'pastor_post');
       try {
         await setDoc(postRef, {
-          ...DEFAULT_PASTOR_POST,
+          ...SAMPLE_PASTOR_POST,
           updatedBy: user.uid,
           updatedAt: serverTimestamp(),
         });
       } catch {
         await setDoc(postRef, {
-          title: DEFAULT_PASTOR_POST.title,
-          verse: DEFAULT_PASTOR_POST.verse,
-          body: DEFAULT_PASTOR_POST.body,
-          weeklyProgram: DEFAULT_PASTOR_POST.weeklyProgram,
-          specialProgram: DEFAULT_PASTOR_POST.specialProgram,
-          announcement: DEFAULT_PASTOR_POST.announcement,
-          prayer: DEFAULT_PASTOR_POST.prayer,
+          title: SAMPLE_PASTOR_POST.title,
+          verse: SAMPLE_PASTOR_POST.verse,
+          body: SAMPLE_PASTOR_POST.body,
+          weeklyProgram: SAMPLE_PASTOR_POST.weeklyProgram,
+          specialProgram: SAMPLE_PASTOR_POST.specialProgram,
+          announcement: SAMPLE_PASTOR_POST.announcement,
+          prayer: SAMPLE_PASTOR_POST.prayer,
           updatedBy: user.uid,
           updatedAt: serverTimestamp(),
         });
@@ -2858,7 +3104,7 @@ function AppContent() {
 
     // 2. Upcoming church events
     await safeSeed('church_events', async () => {
-      for (const ev of DEFAULT_CHURCH_EVENTS) {
+      for (const ev of SAMPLE_CHURCH_EVENTS) {
         const evRef = doc(db, 'church_events', ev.id);
         if (!(await getDoc(evRef)).exists()) {
           await setDoc(evRef, {
@@ -2867,7 +3113,10 @@ function AppContent() {
             dateLabel: ev.dateLabel,
             location: ev.location,
             speaker: ev.speaker || '',
+            description: ev.description || '',
+            allowRsvp: ev.allowRsvp !== false,
             rsvpCount: ev.rsvpCount,
+            declinedCount: ev.declinedCount || 0,
             createdByUid: user.uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -3327,6 +3576,7 @@ function AppContent() {
         'church_expenses',
         'church_events',
         'church_songs',
+        'name_correction_requests',
       ];
       for (const colName of collectionsToWipe) {
         await safeRun(colName, () => deleteCollectionDocs(colName));
@@ -3361,40 +3611,9 @@ function AppContent() {
         }
       });
 
-      // 7. Reset pastor_post dailyPrayerCount to 0 (with core-field fallback for legacy rules)
+      // 7. Delete pastor_post so the system returns cleanly to 0 / empty state
       await safeRun('pastor_post', async () => {
-        const safeBody =
-          (pastorPost.body || DEFAULT_PASTOR_POST.body).length >= 5
-            ? pastorPost.body || DEFAULT_PASTOR_POST.body
-            : DEFAULT_PASTOR_POST.body;
-        try {
-          await setDoc(doc(db, 'church_content', 'pastor_post'), {
-            title: pastorPost.title || DEFAULT_PASTOR_POST.title,
-            verse: pastorPost.verse || DEFAULT_PASTOR_POST.verse,
-            body: safeBody,
-            bibleReading: pastorPost.bibleReading || '',
-            urgentAnnouncement: '',
-            dailyPrayerCount: 0,
-            weeklyProgram: pastorPost.weeklyProgram || DEFAULT_PASTOR_POST.weeklyProgram,
-            specialProgram: pastorPost.specialProgram || DEFAULT_PASTOR_POST.specialProgram,
-            announcement: pastorPost.announcement || '',
-            prayer: pastorPost.prayer || DEFAULT_PASTOR_POST.prayer,
-            updatedBy: user.uid,
-            updatedAt: serverTimestamp(),
-          });
-        } catch {
-          await setDoc(doc(db, 'church_content', 'pastor_post'), {
-            title: pastorPost.title || DEFAULT_PASTOR_POST.title,
-            verse: pastorPost.verse || DEFAULT_PASTOR_POST.verse,
-            body: safeBody,
-            weeklyProgram: pastorPost.weeklyProgram || DEFAULT_PASTOR_POST.weeklyProgram,
-            specialProgram: pastorPost.specialProgram || DEFAULT_PASTOR_POST.specialProgram,
-            announcement: pastorPost.announcement || '',
-            prayer: pastorPost.prayer || DEFAULT_PASTOR_POST.prayer,
-            updatedBy: user.uid,
-            updatedAt: serverTimestamp(),
-          });
-        }
+        await deleteDoc(doc(db, 'church_content', 'pastor_post')).catch(() => {});
       });
 
       // 8. Clear local reading streak / RSVP flags
@@ -3423,6 +3642,10 @@ function AppContent() {
       setChurchEvents(DEFAULT_CHURCH_EVENTS);
       setFirestoreEventIds([]);
       setWorshipSongs([]);
+      setPastorPost(DEFAULT_PASTOR_POST);
+      setNameRequests([]);
+      setMyNameRequests([]);
+      setChatUnreadTimestamps({ group: [], dmA: [], dmB: [] });
       setDeptMessages(
         ALL_DEPT_IDS.reduce(
           (acc, id) => {
@@ -3454,26 +3677,134 @@ function AppContent() {
   // Per user instruction: Admin portal tabs (መጋቢ, ህብረት መሪ, ፋይናንስ, ጽህፈት ቤት, መቆጣጠሪያ)
   // appear EXCLUSIVELY on the Control page (`route === 'all-admin'`), NEVER on other pages.
   // The Member portal (#/member) is intentionally NOT linked from Control and strictly requires member login.
+  const activeChatUid = user ? user.uid : memberSession?.memberId || '';
+  const [chatSeenAt, markChatSeen] = useSeenTimestamp(
+    activeChatUid ? `bole_chat_seen_${activeChatUid}` : 'bole_chat_seen_guest'
+  );
+
+  useEffect(() => {
+    if (chatOpen) {
+      markChatSeen();
+    }
+  }, [chatOpen, markChatSeen]);
+
+  const chatUnreadCount = useMemo(() => {
+    if (!isAuthenticated || chatOpen) return 0;
+    const allTs = [
+      ...chatUnreadTimestamps.group,
+      ...chatUnreadTimestamps.dmA,
+      ...chatUnreadTimestamps.dmB,
+    ];
+    return allTs.filter((ms) => ms > chatSeenAt).length;
+  }, [chatOpen, chatSeenAt, chatUnreadTimestamps, isAuthenticated]);
+
+  const pastorBadgeCount = useMemo(
+    () =>
+      prayers.filter((p) => !p.prayed).length +
+      ministryReports.filter((r) => !r.acknowledged).length +
+      churchExpenses.filter((e) => e.status === 'pending_pastor').length,
+    [churchExpenses, ministryReports, prayers]
+  );
+
+  const leaderBadgeCount = useMemo(
+    () =>
+      ALL_DEPT_IDS.reduce(
+        (sum, id) => sum + (deptRoster[id] || []).filter((r) => r.status === 'pending').length,
+        0
+      ),
+    [deptRoster]
+  );
+
+  const financeBadgeCount = useMemo(
+    () =>
+      receipts.filter((r) => r.status === 'pending').length +
+      churchExpenses.filter((e) => e.status === 'pending_pastor').length,
+    [churchExpenses, receipts]
+  );
+
+  const secretariatBadgeCount = useMemo(
+    () => nameRequests.filter((r) => r.status === 'pending').length,
+    [nameRequests]
+  );
+
+  const memberUnreadDmCount = useMemo(
+    () => directMessages.filter((m) => !m.read).length,
+    [directMessages]
+  );
+
+  const totalAppBadgeCount = useMemo(() => {
+    if (!isAuthenticated) return 0;
+    if (memberSession && !user) {
+      return memberUnreadDmCount + chatUnreadCount;
+    }
+    let total = chatUnreadCount;
+    if (isPastor) total += pastorBadgeCount;
+    if (isFinance) total += financeBadgeCount;
+    if (isMembershipAdmin) total += secretariatBadgeCount;
+    if (isAnyAdmin || isDeptLeader) total += leaderBadgeCount;
+    return total;
+  }, [
+    chatUnreadCount,
+    financeBadgeCount,
+    isAnyAdmin,
+    isAuthenticated,
+    isDeptLeader,
+    isFinance,
+    isMembershipAdmin,
+    isPastor,
+    leaderBadgeCount,
+    memberSession,
+    memberUnreadDmCount,
+    pastorBadgeCount,
+    secretariatBadgeCount,
+    user,
+  ]);
+
+  useAppIconBadge(totalAppBadgeCount);
+
   const showControlPortalLinks = route === 'all-admin' && isBootstrappedAdmin;
 
   const controlPortalNavItems = useMemo(() => {
     if (!showControlPortalLinks) return [];
     return [
-      { id: 'pastor' as PortalRoute, label: 'መጋቢ', icon: <ShieldCheck className="w-4 h-4" /> },
-      { id: 'leader' as PortalRoute, label: 'ህብረት መሪ', icon: <Users className="w-4 h-4" /> },
-      { id: 'finance' as PortalRoute, label: 'ፋይናንስ', icon: <Wallet className="w-4 h-4" /> },
+      {
+        id: 'pastor' as PortalRoute,
+        label: 'መጋቢ',
+        icon: <ShieldCheck className="w-4 h-4" />,
+        badge: pastorBadgeCount,
+      },
+      {
+        id: 'leader' as PortalRoute,
+        label: 'ህብረት መሪ',
+        icon: <Users className="w-4 h-4" />,
+        badge: leaderBadgeCount,
+      },
+      {
+        id: 'finance' as PortalRoute,
+        label: 'ፋይናንስ',
+        icon: <Wallet className="w-4 h-4" />,
+        badge: financeBadgeCount,
+      },
       {
         id: 'membership-admin' as PortalRoute,
         label: 'ጽህፈት ቤት',
         icon: <ClipboardList className="w-4 h-4" />,
+        badge: secretariatBadgeCount,
       },
       {
         id: 'all-admin' as PortalRoute,
         label: 'መቆጣጠሪያ',
         icon: <Settings className="w-4 h-4" />,
+        badge: 0,
       },
     ];
-  }, [showControlPortalLinks]);
+  }, [
+    financeBadgeCount,
+    leaderBadgeCount,
+    pastorBadgeCount,
+    secretariatBadgeCount,
+    showControlPortalLinks,
+  ]);
 
   const publicPrayers = useMemo(
     () => prayers.filter((p) => p.visibility !== 'pastor'),
@@ -3571,13 +3902,18 @@ function AppContent() {
                       key={item.id}
                       type="button"
                       onClick={() => navigateTo(item.id)}
-                      className={`px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 ${
+                      className={`px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                         active
                           ? 'bg-white text-[#181c18] shadow-sm'
                           : 'text-white/80 hover:text-white hover:bg-white/10'
                       }`}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      {item.badge > 0 && (
+                        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                          {item.badge > 99 ? '99+' : item.badge}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -3592,12 +3928,20 @@ function AppContent() {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setChatOpen(true)}
-                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#8ef0d6]/35 bg-[#3cc4b4]/20 text-xs font-semibold text-[#8ef0d6] hover:bg-[#3cc4b4]/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => {
+                  markChatSeen();
+                  setChatOpen(true);
+                }}
+                className="relative min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#8ef0d6]/35 bg-[#3cc4b4]/20 text-xs font-semibold text-[#8ef0d6] hover:bg-[#3cc4b4]/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 aria-label="የህብረት ቻት ክፈት"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>ቻት</span>
+                {chatUnreadCount > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                    {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -3635,7 +3979,12 @@ function AppContent() {
                     }`}
                   >
                     {item.icon}
-                    <span>{item.label}</span>
+                    <span className="flex-1 text-left">{item.label}</span>
+                    {item.badge > 0 && (
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    )}
                   </button>
                 ))}
 
@@ -3734,7 +4083,12 @@ function AppContent() {
                         }`}
                       >
                         {item.icon}
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate flex-1 text-left">{item.label}</span>
+                        {item.badge > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -3861,6 +4215,7 @@ function AppContent() {
                 directMessages={directMessages}
                 myReceipts={myReceipts}
                 publicPrayers={publicPrayers}
+                myNameRequests={myNameRequests}
                 onRequestJoinDept={handleRequestJoinDept}
                 onPrayDailyTopic={handlePrayDailyTopic}
                 onRsvpEvent={handleRsvpEvent}
@@ -3868,6 +4223,8 @@ function AppContent() {
                 onSubmitPrayer={handleSubmitPrayer}
                 onJoinPrayer={handleJoinPrayer}
                 onMarkDirectMessageRead={handleMarkDirectMessageRead}
+                onUpdateMyPhoto={handleUpdateMyPhoto}
+                onRequestNameCorrection={handleRequestNameCorrection}
                 onOpenBadge={(m) => setBadgeMember(m)}
                 onNotify={showToast}
               />
@@ -3955,6 +4312,7 @@ function AppContent() {
                   members={membersWithRoster}
                   departments={departments}
                   assets={churchAssets}
+                  nameRequests={nameRequests}
                   onSeedStarterData={handleSeedStarterData}
                   onRegisterOfficeMember={handleRegisterOfficeMember}
                   registrationError={registrationError}
@@ -3964,6 +4322,7 @@ function AppContent() {
                   onDeleteMember={handleDeleteMember}
                   onAddChurchAsset={handleAddChurchAsset}
                   onDeleteChurchAsset={handleDeleteChurchAsset}
+                  onDecideNameRequest={handleDecideNameRequest}
                   onOpenBadge={(m) => setBadgeMember(m)}
                   onNotify={showToast}
                 />
@@ -4041,7 +4400,10 @@ function AppContent() {
       {isAuthenticated && (
         <CommunityChat
           open={chatOpen}
-          onClose={() => setChatOpen(false)}
+          onClose={() => {
+            markChatSeen();
+            setChatOpen(false);
+          }}
           chatId={user ? user.uid : memberSession?.memberId || ''}
           defaultDisplayName={
             user

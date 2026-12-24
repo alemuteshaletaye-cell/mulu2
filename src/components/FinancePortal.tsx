@@ -279,29 +279,39 @@ export const FinancePortal: React.FC<FinancePortalProps> = ({
         </div>
       </section>
 
-      {/* CLEAN 2-TAB TREASURY SWITCHER */}
+      {/* CLEAN 2-TAB TREASURY SWITCHER WITH NUMERIC BADGES */}
       <div className="flex items-center gap-1 p-1 rounded-[24px] bg-white/[0.08] border border-white/12 w-full sm:w-fit overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setTab('income')}
-          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
             tab === 'income'
-              ? 'bg-white/10 text-white shadow-2xs'
-              : 'text-white/72'
+              ? 'bg-white text-[#0c2b27] shadow-sm'
+              : 'text-white/72 hover:text-white'
           }`}
         >
-          የገቢ ደረሰኞች ({receipts.length})
+          <span>የገቢ ደረሰኞች ({receipts.length})</span>
+          {receipts.filter((r) => r.status === 'pending').length > 0 && (
+            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+              {receipts.filter((r) => r.status === 'pending').length}
+            </span>
+          )}
         </button>
         <button
           type="button"
           onClick={() => setTab('expenses')}
-          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
             tab === 'expenses'
-              ? 'bg-white/10 text-white shadow-2xs'
-              : 'text-white/72'
+              ? 'bg-white text-[#0c2b27] shadow-sm'
+              : 'text-white/72 hover:text-white'
           }`}
         >
-          ወጪዎች እና የርህራሄ እርዳታ ({expenses.length})
+          <span>ወጪዎች እና የርህራሄ እርዳታ ({expenses.length})</span>
+          {expenses.filter((e) => e.status === 'pending_pastor').length > 0 && (
+            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-[#0c2b27] text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+              {expenses.filter((e) => e.status === 'pending_pastor').length}
+            </span>
+          )}
         </button>
       </div>
 

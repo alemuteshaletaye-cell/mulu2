@@ -132,8 +132,25 @@ export interface ChurchEvent {
   dateLabel: string;
   location: string;
   speaker?: string;
+  description?: string;
+  allowRsvp?: boolean;
   rsvpCount: number;
+  declinedCount?: number;
   createdByUid?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface NameCorrectionRequest {
+  id: string;
+  memberId: string;
+  requesterUid: string;
+  currentFullName: string;
+  requestedFullName: string;
+  reason?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewedByEmail?: string;
+  reviewNote?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -377,6 +394,20 @@ export const DEFAULT_CHURCH_STATS: ChurchStats = {
 };
 
 export const DEFAULT_PASTOR_POST: PastorPost = {
+  title: '',
+  verse: '',
+  body: '',
+  bibleReading: '',
+  urgentAnnouncement: '',
+  dailyPrayerCount: 0,
+  weeklyProgram: '',
+  specialProgram: '',
+  announcement: '',
+  prayer: '',
+  updatedBy: 'none',
+};
+
+export const SAMPLE_PASTOR_POST: PastorPost = {
   title: 'በጸሎት እና በአንድነት የምንጸናበት ወቅት',
   verse: '1ኛ ቆሮንቶስ 16፡13 — በእምነት ጸንታችሁ ቁሙ፤ ጎልምሱ፤ ጠንክሩ።',
   body: 'የተወደዳችሁ የቦሌ አጥቢያ ቅዱሳን፣ በዚህ ሳምንት በየቤታችን እና በየህብረታችን በአንድ ልብ ሆነን ስለ ቤተክርስቲያናችን መንፈሳዊ መነቃቃት እና ስለ ሀገራችን ሰላም እንድንጸልይ አሳስባለሁ። አርብ ምሽት 11፡30 ላይ በዋናው አዳራሽ ልዩ የጸሎት ጊዜ ይኖረናል።',
@@ -388,7 +419,7 @@ export const DEFAULT_PASTOR_POST: PastorPost = {
   specialProgram: 'የወሩ መጨረሻ ቅዳሜ ከጠዋቱ 3:00 ጀምሮ ልዩ የአገልጋዮች እና የቤተሰብ ኮንፈረንስ',
   announcement: 'የአዲስ አባላት እና የደቀ መዛሙርት ትምህርት ምዝገባ በጽህፈት ቤት እና በመተግበሪያው ተጀምሯል።',
   prayer: 'ለአዲስ አማኞች መጽናት፣ ለታመሙ ቅዱሳን ፈውስ እና ለወጣቶች መንፈሳዊ እድገት እንጸልይ።',
-  updatedBy: 'system',
+  updatedBy: 'sample',
 };
 
 export const DEFAULT_DEPARTMENTS: Department[] = [
@@ -511,7 +542,9 @@ export const SPIRITUAL_STAGES: SpiritualStage[] = [
   'አገልጋይ',
 ];
 
-export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [
+export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [];
+
+export const SAMPLE_CHURCH_EVENTS: ChurchEvent[] = [
   {
     id: 'evt_sunday_worship',
     title: 'የእሁድ ዋና የአምልኮ እና የጌታ እራት ፕሮግራም',
@@ -519,7 +552,10 @@ export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [
     dateLabel: 'እሁድ · ጠዋት 2:30 — 6:00',
     location: 'ዋናው አዳራሽ — ቦሌ መድኃኔዓለም',
     speaker: 'ዋና መጋቢ እና የኳየር ህብረት',
+    description: 'ሁሉም ምዕመናን በሰዓቱ እንድትገኙ በፍቅር እንጋብዛለን።',
+    allowRsvp: true,
     rsvpCount: 0,
+    declinedCount: 0,
   },
   {
     id: 'evt_wednesday_word',
@@ -528,7 +564,10 @@ export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [
     dateLabel: 'ረቡዕ · ምሽት 11:30 — 1:30',
     location: 'ዋናው አዳራሽ — ቦሌ',
     speaker: 'መምህር ኤፍሬም ተስፋዬ',
+    description: 'የመጽሐፍ ቅዱስ ጥናት እና የጥያቄና መልስ ጊዜ።',
+    allowRsvp: true,
     rsvpCount: 0,
+    declinedCount: 0,
   },
   {
     id: 'evt_friday_prayer',
@@ -537,7 +576,10 @@ export const DEFAULT_CHURCH_EVENTS: ChurchEvent[] = [
     dateLabel: 'አርብ · ምሽት 11:30 — 2:00',
     location: 'የጸሎት ቤት አዳራሽ',
     speaker: 'ወንድም ዮናስ ከበደ',
+    description: 'ለአጥቢያችን እና ለሀገራችን በአንድ ልብ የምንጸልይበት ምሽት።',
+    allowRsvp: true,
     rsvpCount: 0,
+    declinedCount: 0,
   },
 ];
 

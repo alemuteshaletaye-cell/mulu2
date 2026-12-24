@@ -452,14 +452,32 @@ service cloud.firestore {
 
     function isValidChurchEvent(data) {
       return data.keys().hasAll(['title', 'category', 'dateLabel', 'location', 'rsvpCount', 'createdByUid', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['title', 'category', 'dateLabel', 'location', 'speaker', 'rsvpCount', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'category', 'dateLabel', 'location', 'speaker', 'description', 'allowRsvp', 'rsvpCount', 'declinedCount', 'createdByUid', 'createdAt', 'updatedAt']) &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
         data.category is string && data.category in ['አምልኮ (Worship)', 'ጸሎት (Prayer)', 'ትምህርት (Teaching)', 'ኮንፈረንስ (Conference)', 'ህብረት (Fellowship)'] &&
         data.dateLabel is string && data.dateLabel.size() >= 2 && data.dateLabel.size() <= 120 &&
         data.location is string && data.location.size() >= 2 && data.location.size() <= 160 &&
         (!('speaker' in data) || (data.speaker is string && data.speaker.size() <= 120)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
+        (!('allowRsvp' in data) || data.allowRsvp is bool) &&
         data.rsvpCount is int && data.rsvpCount >= 0 && data.rsvpCount <= 1000000 &&
+        (!('declinedCount' in data) || (data.declinedCount is int && data.declinedCount >= 0 && data.declinedCount <= 1000000)) &&
         data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNameCorrectionRequest(data) {
+      return data.keys().hasAll(['memberId', 'requesterUid', 'currentFullName', 'requestedFullName', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['memberId', 'requesterUid', 'currentFullName', 'requestedFullName', 'reason', 'status', 'reviewedByEmail', 'reviewNote', 'createdAt', 'updatedAt']) &&
+        isValidId(data.memberId) &&
+        data.requesterUid is string && data.requesterUid.size() >= 1 && data.requesterUid.size() <= 128 &&
+        data.currentFullName is string && data.currentFullName.size() >= 2 && data.currentFullName.size() <= 120 &&
+        data.requestedFullName is string && data.requestedFullName.size() >= 2 && data.requestedFullName.size() <= 120 &&
+        (!('reason' in data) || (data.reason is string && data.reason.size() <= 400)) &&
+        data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+        (!('reviewedByEmail' in data) || (data.reviewedByEmail is string && data.reviewedByEmail.size() <= 200)) &&
+        (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 400)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -594,7 +612,7 @@ service cloud.firestore {
          incoming().diff(existing()).affectedKeys().hasOnly(['dailyPrayerCount', 'updatedAt']) &&
          incoming().dailyPrayerCount == existing().get('dailyPrayerCount', 0) + 1)
       );
-      allow delete: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(docId);
     }
 
     // 5. Legacy Member Login Lookup (Closed to unauthenticated callers; kept admin-only for migration history)
@@ -901,8 +919,12 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           isAdmin() ||
-          (incoming().diff(existing()).affectedKeys().hasOnly(['rsvpCount', 'updatedAt']) &&
-           incoming().rsvpCount == existing().rsvpCount + 1)
+          (existing().get('allowRsvp', true) == true &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['rsvpCount', 'updatedAt']) &&
+           incoming().rsvpCount == existing().rsvpCount + 1) ||
+          (existing().get('allowRsvp', true) == true &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['declinedCount', 'updatedAt']) &&
+           incoming().declinedCount == existing().get('declinedCount', 0) + 1)
         );
       allow delete: if isAdmin() && isValidId(eventId);
     }
@@ -1036,6 +1058,34 @@ service cloud.firestore {
       allow create: if isChatAdminRole() && isValidId(archiveId) && isValidChatArchiveLog(incoming()) &&
         incoming().exportedAt == request.time;
       allow update, delete: if false;
+    }
+
+    // 22. Member Name Correction Requests (Active member submits typo fix; Secretariat reviews)
+    match /name_correction_requests/{reqId} {
+      allow get: if isValidId(reqId) && (
+        isAdmin() ||
+        (isSignedIn() && resource.data.requesterUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.requesterUid == request.auth.uid &&
+        request.query.limit <= 20
+      );
+      allow create: if isActiveMember() && isValidId(reqId) && isValidNameCorrectionRequest(incoming()) &&
+        incoming().memberId == request.auth.uid &&
+        incoming().requesterUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(reqId) && isValidNameCorrectionRequest(incoming()) &&
+        incoming().memberId == existing().memberId &&
+        incoming().requesterUid == existing().requesterUid &&
+        incoming().currentFullName == existing().currentFullName &&
+        incoming().requestedFullName == existing().requestedFullName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByEmail', 'reviewNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reqId);
     }
   }
 }

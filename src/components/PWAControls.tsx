@@ -4,56 +4,62 @@ import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
 export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   if (isInstalled) return null;
 
-  if (isInstallable) {
-    return (
+  const handleClick = () => {
+    if (isInstallable) {
+      void install();
+    } else {
+      setShowGuide(true);
+    }
+  };
+
+  return (
+    <>
       <button
         type="button"
-        onClick={install}
-        className={`inline-flex items-center gap-1.5 rounded-xl bg-[#1B6CA8] hover:bg-[#145384] text-white font-semibold transition-colors whitespace-nowrap shrink-0 shadow-sm ${
-          compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-xs'
-        }`}
+        onClick={handleClick}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-full font-bold transition-all whitespace-nowrap shrink-0 shadow-sm cursor-pointer ${
+          isInstallable
+            ? 'bg-[#0E76BC] hover:bg-[#0a5d94] text-white border border-white/25'
+            : 'bg-white/12 hover:bg-white/22 text-white border border-white/22'
+        } ${compact ? 'min-h-[36px] px-3 py-1.5 text-[11px]' : 'min-h-[40px] px-4 py-2 text-xs'}`}
+        aria-label="መተግበሪያውን በስልክዎ ላይ ይጫኑ"
       >
-        <Download className="w-3.5 h-3.5" />
-        <span>አፕ ጫን (Install)</span>
+        {isIOS ? (
+          <Smartphone className="w-3.5 h-3.5 text-[#8ef0d6]" />
+        ) : (
+          <Download className="w-3.5 h-3.5 text-[#8ef0d6]" />
+        )}
+        <span>{compact ? 'አፕ ጫን' : 'አፕ አውርድ / ጫን'}</span>
       </button>
-    );
-  }
 
-  if (isIOS) {
-    return (
-      <>
-        <button
-          type="button"
-          onClick={() => setShowIOSGuide(true)}
-          className={`inline-flex items-center gap-1.5 rounded-xl spatial-btn-soft font-semibold transition-colors whitespace-nowrap shrink-0 ${
-            compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-xs'
-          }`}
+      {showGuide && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowGuide(false);
+          }}
         >
-          <Smartphone className="w-3.5 h-3.5 text-[#1B6CA8]" />
-          <span>በስልክ ላይ ጫን (iOS)</span>
-        </button>
+          <div className="w-full max-w-sm rounded-[28px] glass-strong p-6 shadow-2xl space-y-4 border border-white/22 text-white">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold">
+                {isIOS ? 'በiPhone / iPad ላይ እንደ አፕ መጫን' : 'በስልክ ወይም ኮምፒውተር ላይ መጫን'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowGuide(false)}
+                aria-label="ዝጋ"
+                className="p-1.5 rounded-full text-white/65 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-        {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4">
-            <div className="w-full max-w-sm rounded-2xl glass-strong p-6 shadow-2xl space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-bold text-white">
-                  በiPhone / iPad ላይ እንደ አፕ መጫን
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowIOSGuide(false)}
-                  aria-label="ዝጋ"
-                  className="p-1.5 rounded-lg text-white/65 hover:text-white"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <ol className="space-y-2 text-xs text-white/75 leading-relaxed list-decimal list-inside">
+            {isIOS ? (
+              <ol className="space-y-2.5 text-xs text-white/85 leading-relaxed list-decimal list-inside">
                 <li>
                   በSafari ታችኛው አሞሌ ላይ ያለውን <strong>Share</strong> (ማጋሪያ) አዝራር ይጫኑ።
                 </li>
@@ -61,24 +67,35 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
                   ወደ ታች ይሸብልሉና <strong>Add to Home Screen</strong> የሚለውን ይምረጡ።
                 </li>
                 <li>
-                  <strong>Add</strong> ሲጫኑ የቦሌ አጥቢያ ዲጂታል ሲስተም በስልክዎ ላይ እንደ አፕ ይቀመጣል።
+                  <strong>Add</strong> ሲጫኑ የቦሌ አጥቢያ መተግበሪያ በስልክዎ ላይ እንደ አፕ ይቀመጣል።
                 </li>
               </ol>
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="w-full py-2.5 rounded-xl bg-[#1B6CA8] hover:bg-[#145384] text-white text-xs font-semibold transition-colors"
-              >
-                ገባኝ / ዝጋ
-              </button>
-            </div>
-          </div>
-        )}
-      </>
-    );
-  }
+            ) : (
+              <ol className="space-y-2.5 text-xs text-white/85 leading-relaxed list-decimal list-inside">
+                <li>
+                  በChrome / Edge አሳሽዎ የላይኛው ጥግ ላይ ያለውን <strong>⋮ (Menu)</strong> ይጫኑ።
+                </li>
+                <li>
+                  <strong>Install app</strong> ወይም <strong>Add to Home screen</strong> የሚለውን ይምረጡ።
+                </li>
+                <li>
+                  አንዴ ከተጫነ ከስልክዎ ስክሪን በቀጥታ እንደ ኦፊሴላዊ መተግበሪያ ይከፈታል።
+                </li>
+              </ol>
+            )}
 
-  return null;
+            <button
+              type="button"
+              onClick={() => setShowGuide(false)}
+              className="w-full min-h-[42px] py-2.5 rounded-full spatial-mint-btn text-xs font-bold"
+            >
+              ገባኝ / ዝጋ
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
 };
 
 export const OfflineIndicator: React.FC = () => {

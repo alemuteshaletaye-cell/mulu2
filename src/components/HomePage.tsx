@@ -82,7 +82,7 @@ interface HomePageProps {
   onChangeWorshipVideoUrl: (url: string) => void;
   onMemberLogin: (username: string, password: string) => Promise<void>;
   onGoogleStaffSignIn: () => Promise<void>;
-  onRsvpEvent?: (event: ChurchEvent) => Promise<void>;
+  onRsvpEvent?: (event: ChurchEvent, response: 'attending' | 'declined') => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
   loginMode?: 'member-only' | 'staff-only' | 'both';
 }
@@ -147,10 +147,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       return 0;
     }
   });
-  const [rsvpedIds, setRsvpedIds] = useState<Record<string, boolean>>(() => {
+  const [rsvpedIds, setRsvpedIds] = useState<Record<string, 'attending' | 'declined' | boolean>>(() => {
     try {
       const raw = localStorage.getItem('bole_rsvp_events');
-      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+      return raw ? (JSON.parse(raw) as Record<string, 'attending' | 'declined' | boolean>) : {};
     } catch {
       return {};
     }
@@ -175,10 +175,10 @@ export const HomePage: React.FC<HomePageProps> = ({
     notify('የጀርባ አምልኮ ቪዲዮ ተቀምጧል');
   };
 
-  const handleRsvpClick = async (evt: ChurchEvent) => {
+  const handleRsvpClick = async (evt: ChurchEvent, response: 'attending' | 'declined' = 'attending') => {
     if (rsvpedIds[evt.id] || !onRsvpEvent) return;
-    await onRsvpEvent(evt);
-    const next = { ...rsvpedIds, [evt.id]: true };
+    await onRsvpEvent(evt, response);
+    const next = { ...rsvpedIds, [evt.id]: response };
     setRsvpedIds(next);
     try {
       localStorage.setItem('bole_rsvp_events', JSON.stringify(next));
@@ -574,13 +574,16 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                   <div className="space-y-1.5">
                     <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
-                      {pastorPost.title}
+                      {pastorPost.title || 'መጋቢው እስካሁን መልዕክት አልለጠፉም'}
                     </h2>
-                    <p className="text-sm font-semibold text-[#e3fbb0]">{pastorPost.verse}</p>
+                    {pastorPost.verse && (
+                      <p className="text-sm font-semibold text-[#e3fbb0]">{pastorPost.verse}</p>
+                    )}
                   </div>
 
                   <p className="text-sm leading-relaxed text-white/85 whitespace-pre-line">
-                    {pastorPost.body}
+                    {pastorPost.body ||
+                      'ዋና መጋቢው አዲስ የዕለቱ መልዕክት፣ ማስታወቂያ ወይም ፕሮግራም ሲያትሙ ወዲያውኑ እዚህ በቀጥታ ይታያል።'}
                   </p>
 
                   {pastorPost.bibleReading && (
@@ -596,22 +599,28 @@ export const HomePage: React.FC<HomePageProps> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-white/12 text-xs">
-                  <div className="rounded-2xl bg-white/7 border border-white/12 p-3.5 space-y-1">
-                    <p className="font-bold text-white inline-flex items-center gap-1.5">
-                      <CalendarDays className="w-3.5 h-3.5 text-[#8ef0d6]" />
-                      ሳምንታዊ መርሐ-ግብር
-                    </p>
-                    <p className="text-white/75 leading-relaxed">{pastorPost.weeklyProgram}</p>
+                {(pastorPost.weeklyProgram || pastorPost.specialProgram) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-white/12 text-xs">
+                    {pastorPost.weeklyProgram && (
+                      <div className="rounded-2xl bg-white/7 border border-white/12 p-3.5 space-y-1">
+                        <p className="font-bold text-white inline-flex items-center gap-1.5">
+                          <CalendarDays className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                          ሳምንታዊ መርሐ-ግብር
+                        </p>
+                        <p className="text-white/75 leading-relaxed">{pastorPost.weeklyProgram}</p>
+                      </div>
+                    )}
+                    {pastorPost.specialProgram && (
+                      <div className="rounded-2xl bg-white/7 border border-white/12 p-3.5 space-y-1">
+                        <p className="font-bold text-white inline-flex items-center gap-1.5">
+                          <Megaphone className="w-3.5 h-3.5 text-[#e3fbb0]" />
+                          ልዩ ፕሮግራም
+                        </p>
+                        <p className="text-white/75 leading-relaxed">{pastorPost.specialProgram}</p>
+                      </div>
+                    )}
                   </div>
-                  <div className="rounded-2xl bg-white/7 border border-white/12 p-3.5 space-y-1">
-                    <p className="font-bold text-white inline-flex items-center gap-1.5">
-                      <Megaphone className="w-3.5 h-3.5 text-[#e3fbb0]" />
-                      ልዩ ፕሮግራም
-                    </p>
-                    <p className="text-white/75 leading-relaxed">{pastorPost.specialProgram}</p>
-                  </div>
-                </div>
+                )}
               </article>
 
               <div className="lg:col-span-5 flex flex-col gap-4">
@@ -623,14 +632,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </p>
                     <span className="font-mono-num text-xs font-bold text-[#0c2b27]/80">
                       <AnimatedCounter
-                        value={Number(pastorPost.dailyPrayerCount || 24)}
+                        value={Number(pastorPost.dailyPrayerCount || 0)}
                         duration={700}
                       />{' '}
                       ጸልየዋል
                     </span>
                   </div>
                   <p className="text-sm leading-relaxed text-[#0c2b27]/90 font-medium">
-                    {pastorPost.prayer}
+                    {pastorPost.prayer || 'መጋቢው የዕለቱን የጸሎት ርዕስ ሲያስገቡ እዚህ ይታያል።'}
                   </p>
                 </div>
 
@@ -682,55 +691,89 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {events.slice(0, 6).map((evt) => {
-                  const joined = Boolean(rsvpedIds[evt.id]);
-                  return (
-                    <div
-                      key={evt.id}
-                      className="spatial-card p-5 flex flex-col justify-between gap-5"
-                    >
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-[#8ef0d6]">{evt.category}</span>
-                          <span className="font-mono-num text-white/75">
-                            <AnimatedCounter value={Number(evt.rsvpCount || 0)} duration={600} />{' '}
-                            ተሳታፊ
-                          </span>
+              {events.length === 0 ? (
+                <div className="spatial-card p-8 text-center space-y-2">
+                  <CalendarCheck className="w-8 h-8 text-white/35 mx-auto" />
+                  <p className="text-sm font-bold text-white/85">
+                    እስካሁን የታተመ መርሐ-ግብር የለም
+                  </p>
+                  <p className="text-xs text-white/60 max-w-md mx-auto leading-relaxed">
+                    ዋና መጋቢው አዲስ የአምልኮ፣ የጸሎት ወይም የኮንፈረንስ መርሐ-ግብር ሲያትሙ “እገኛለሁ / አልገኝም” ከሚል ምርጫ ጋር እዚህ ይታያል።
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {events.slice(0, 6).map((evt) => {
+                    const choice = rsvpedIds[evt.id];
+                    const responded = Boolean(choice);
+                    const rsvpEnabled = evt.allowRsvp !== false;
+                    return (
+                      <div
+                        key={evt.id}
+                        className="spatial-card p-5 flex flex-col justify-between gap-5"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-[#8ef0d6]">{evt.category}</span>
+                            {rsvpEnabled && (
+                              <span className="font-mono-num text-white/75">
+                                <AnimatedCounter value={Number(evt.rsvpCount || 0)} duration={600} /> እገኛለሁ
+                                {Number(evt.declinedCount || 0) > 0 && (
+                                  <> · {Number(evt.declinedCount || 0)} አልገኝም</>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="text-base font-bold text-white leading-snug">{evt.title}</h3>
+                          {evt.description && (
+                            <p className="text-xs text-white/80 leading-relaxed whitespace-pre-line">
+                              {evt.description}
+                            </p>
+                          )}
+                          <div className="space-y-1.5 text-xs text-white/75">
+                            <p className="flex items-center gap-2">
+                              <Clock className="w-3.5 h-3.5 text-[#8ef0d6] shrink-0" />
+                              <span>{evt.dateLabel}</span>
+                            </p>
+                            <p className="flex items-center gap-2">
+                              <MapPin className="w-3.5 h-3.5 text-white/55 shrink-0" />
+                              <span>{evt.location}</span>
+                            </p>
+                            {evt.speaker && <p>አገልጋይ፡ {evt.speaker}</p>}
+                          </div>
                         </div>
-                        <h3 className="text-base font-bold text-white leading-snug">{evt.title}</h3>
-                        <div className="space-y-1.5 text-xs text-white/75">
-                          <p className="flex items-center gap-2">
-                            <Clock className="w-3.5 h-3.5 text-[#8ef0d6] shrink-0" />
-                            <span>{evt.dateLabel}</span>
-                          </p>
-                          <p className="flex items-center gap-2">
-                            <MapPin className="w-3.5 h-3.5 text-white/55 shrink-0" />
-                            <span>{evt.location}</span>
-                          </p>
-                          {evt.speaker && <p>አገልጋይ፡ {evt.speaker}</p>}
-                        </div>
-                      </div>
 
-                      {onRsvpEvent && (
-                        <button
-                          type="button"
-                          disabled={joined}
-                          onClick={() => handleRsvpClick(evt)}
-                          className={`w-full min-h-[44px] py-2.5 px-4 rounded-full text-xs font-bold inline-flex items-center justify-center gap-2 transition-all ${
-                            joined
-                              ? 'bg-white/20 text-[#e3fbb0] border border-[#e3fbb0]/40'
-                              : 'spatial-mint-btn'
-                          }`}
-                        >
-                          <CalendarCheck className="w-4 h-4" />
-                          {joined ? 'መገኘትዎ ተመዝግቧል ✓' : 'እገኛለሁ (RSVP)'}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                        {onRsvpEvent && rsvpEnabled && (
+                          responded ? (
+                            <div className="w-full min-h-[42px] py-2 px-4 rounded-full text-xs font-bold inline-flex items-center justify-center gap-2 bg-white/15 text-[#e3fbb0] border border-[#e3fbb0]/35">
+                              <CalendarCheck className="w-4 h-4" />
+                              {choice === 'declined' ? 'መልስዎ (አልገኝም) ተመዝግቧል' : 'መገኘትዎ (እገኛለሁ) ተመዝግቧል ✓'}
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleRsvpClick(evt, 'attending')}
+                                className="min-h-[42px] py-2 px-3 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 spatial-mint-btn"
+                              >
+                                <CalendarCheck className="w-3.5 h-3.5" />
+                                እገኛለሁ
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRsvpClick(evt, 'declined')}
+                                className="min-h-[42px] py-2 px-3 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 text-white/90 border border-white/20 transition-colors"
+                              >
+                                አልገኝም
+                              </button>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -968,7 +1011,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </div>
 
                       <div className="rounded-2xl bg-white/8 border border-white/12 p-4 text-xs text-white/80 leading-relaxed">
-                        መጋቢ · ምዕመናን (ቅድመ-ዕይታ) · ህብረት መሪ · ፋይናንስ · ጽህፈት ቤት · የሲስተም መቆጣጠሪያ
+                        መጋቢ · ህብረት መሪ · ፋይናንስ · ጽህፈት ቤት · የሲስተም መቆጣጠሪያ
                       </div>
 
                       <button
