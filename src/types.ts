@@ -161,6 +161,18 @@ export interface NameCorrectionRequest {
   updatedAt?: unknown;
 }
 
+export interface PasswordResetRequest {
+  id: string;
+  fullName: string;
+  identifier: string;
+  phone: string;
+  note?: string;
+  status: 'pending' | 'resolved' | 'dismissed';
+  reviewedByEmail?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface WorshipSong {
   id: string;
   title: string;

@@ -74,6 +74,7 @@ import {
   MemberSession,
   MinistryReport,
   NameCorrectionRequest,
+  PasswordResetRequest,
   PastorPost,
   PortalRoute,
   PrayerRequest,
@@ -93,6 +94,7 @@ import {
   createMemberAccountWithoutAdminLogout,
   isPasswordChangeError,
   isSyntheticMemberEmail,
+  isValidRealEmail,
   signInMemberWithId,
 } from './utils/firebaseMemberAuth';
 import { RETENTION_MS, isExpired, useNowTick } from './utils/retention';
@@ -110,6 +112,7 @@ import { BadgeModal } from './components/BadgeModal';
 import { PrintableSheetModal } from './components/PrintableSheetModal';
 import { CommandPalette } from './components/CommandPalette';
 import { MemberPortal } from './components/MemberPortal';
+import { MemberProfileMenu } from './components/MemberProfileMenu';
 import { PastorPortal } from './components/PastorPortal';
 import { LeaderPortal } from './components/LeaderPortal';
 import { FinancePortal } from './components/FinancePortal';
@@ -273,6 +276,7 @@ function AppContent() {
   const [churchExpenses, setChurchExpenses] = useState<ChurchExpense[]>([]);
   const [worshipSongs, setWorshipSongs] = useState<WorshipSong[]>([]);
   const [nameRequests, setNameRequests] = useState<NameCorrectionRequest[]>([]);
+  const [passwordResetRequests, setPasswordResetRequests] = useState<PasswordResetRequest[]>([]);
   const [myNameRequests, setMyNameRequests] = useState<NameCorrectionRequest[]>([]);
   const [myPrivatePrayers, setMyPrivatePrayers] = useState<PrayerRequest[]>([]);
   const [myAmenPrayerIds, setMyAmenPrayerIds] = useState<Record<string, boolean>>({});
@@ -952,6 +956,20 @@ function AppContent() {
           (err) => console.warn('Name correction requests read skipped:', err.message)
         )
       );
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'password_reset_requests'), limit(100)),
+          (snap) => {
+            const list: PasswordResetRequest[] = [];
+            snap.forEach((d) =>
+              list.push({ ...(d.data() as PasswordResetRequest), id: d.id })
+            );
+            setPasswordResetRequests(sortDescByCreatedAt(list));
+          },
+          (err) => console.warn('Password reset requests read skipped:', err.message)
+        )
+      );
     } else if (user?.emailVerified && user.email) {
       const normalizedEmail = user.email.trim().toLowerCase();
       unsubs.push(
@@ -1247,17 +1265,25 @@ function AppContent() {
   }, [approvedDeptKey, authReady, isAuthenticated]);
 
   // ================= AUTH HANDLERS =================
-  const handleMemberLogin = async (rawUsername: string, rawPassword: string) => {
-    const cleanUser = normalizeUsername(rawUsername);
-    if (!isValidUsername(cleanUser) || rawPassword.length < 6) {
-      showToast('የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል ነው (ቢያንስ 6 ፊደላት/ቁጥሮች)።', true);
+  const handleMemberLogin = async (rawIdentifier: string, rawPassword: string) => {
+    const trimmed = rawIdentifier.trim();
+    const isEmailAttempt = trimmed.includes('@');
+    const cleanId = isEmailAttempt ? trimmed.toLowerCase() : normalizeUsername(trimmed);
+    const validId = isEmailAttempt ? isValidRealEmail(cleanId) : isValidUsername(cleanId);
+    if (!validId || rawPassword.length < 6) {
+      showToast(
+        isEmailAttempt
+          ? 'እባክዎ ትክክለኛ ኢሜይል እና የይለፍ ቃል (ቢያንስ 6 ፊደላት/ቁጥሮች) ያስገቡ።'
+          : 'የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል ነው (ቢያንስ 6 ፊደላት/ቁጥሮች)።',
+        true
+      );
       return;
     }
     setSigningInMember(true);
     verifyingMemberLoginRef.current = true;
     try {
-      // Authenticate via real Firebase Authentication (synthetic email mapped from member username)
-      const cred = await signInMemberWithId(cleanUser, rawPassword);
+      // Authenticate via real Firebase Authentication (either REAL email OR synthetic `<username>@members.bolefgbc.app`)
+      const cred = await signInMemberWithId(cleanId, rawPassword);
       const memberUid = cred.user.uid;
 
       let badgeCode = '';
@@ -1298,12 +1324,12 @@ function AppContent() {
 
       setMemberSession({
         memberId: memberUid,
-        username: cleanUser,
+        username: isEmailAttempt ? cleanId : cleanId,
         badgeCode,
         loginKey: 'firebase-auth',
       });
       navigateTo('member');
-      showToast(`እንኳን ደህና መጡ @${cleanUser}!`);
+      showToast(`እንኳን ደህና መጡ ${isEmailAttempt ? cleanId : `@${cleanId}`}!`);
     } catch (err) {
       const code =
         typeof err === 'object' && err !== null && 'code' in err
@@ -1987,6 +2013,93 @@ function AppContent() {
     }
   };
 
+  const handleSubmitPasswordResetRequest = async (payload: {
+    fullName: string;
+    identifier: string;
+    phone: string;
+    note?: string;
+  }): Promise<boolean> => {
+    const cleanName = payload.fullName.trim().slice(0, 120);
+    const cleanId = payload.identifier.trim().slice(0, 120);
+    const cleanPhone = payload.phone.trim().slice(0, 40);
+    const cleanNote = (payload.note || '').trim().slice(0, 300);
+    if (cleanName.length < 2 || cleanId.length < 2 || cleanPhone.length < 6) {
+      showToast('እባክዎ ሙሉ ስም፣ የተጠቃሚ ስም/ባጅ እና ስልክ ቁጥር በትክክል ያስገቡ።', true);
+      return false;
+    }
+    try {
+      const reqDoc: Record<string, unknown> = {
+        fullName: cleanName,
+        identifier: cleanId,
+        phone: cleanPhone,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (cleanNote) reqDoc.note = cleanNote;
+      await addDoc(collection(db, 'password_reset_requests'), reqDoc);
+      showToast('የፓስወርድ ዳግም ማስጀመር ጥያቄዎ ወደ ጽህፈት ቤት ተልኳል! ጽህፈት ቤቱ በስልክ ያነጋግርዎታል።');
+      return true;
+    } catch (err) {
+      reportMutationError(
+        err,
+        OperationType.CREATE,
+        'password_reset_requests',
+        'የፓስወርድ ዳግም ማስጀመር ጥያቄ'
+      );
+      return false;
+    }
+  };
+
+  const handleDecidePasswordResetRequest = async (
+    req: PasswordResetRequest,
+    status: 'resolved' | 'dismissed'
+  ) => {
+    if (!user || !isMembershipAdmin) return;
+    try {
+      await updateDoc(doc(db, 'password_reset_requests', req.id), {
+        status,
+        reviewedByEmail: (user.email || '').trim().toLowerCase(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(
+        status === 'resolved'
+          ? 'ጥያቄው እንደተስተካከለ ተመዝግቧል ✓'
+          : 'ጥያቄው ተዘግቷል።'
+      );
+    } catch (err) {
+      reportMutationError(
+        err,
+        OperationType.UPDATE,
+        `password_reset_requests/${req.id}`,
+        'የፓስወርድ ጥያቄ ሁኔታ'
+      );
+    }
+  };
+
+  const handleMarkMemberMustChangePassword = async (member: Member): Promise<boolean> => {
+    if (!user || !isMembershipAdmin) return false;
+    try {
+      await updateDoc(doc(db, 'members', member.id), {
+        mustChangePassword: true,
+        updatedAt: serverTimestamp(),
+      });
+      setMembers((prev) =>
+        prev.map((m) => (m.id === member.id ? { ...m, mustChangePassword: true } : m))
+      );
+      showToast(`${member.fullName} በሚቀጥለው ጊዜ ሲገቡ ፓስወርድ እንዲቀይሩ ተዘጋጅቷል!`);
+      return true;
+    } catch (err) {
+      reportMutationError(
+        err,
+        OperationType.UPDATE,
+        `members/${member.id}`,
+        'ፓስወርድ መቀየሪያ ማብራት'
+      );
+      return false;
+    }
+  };
+
   const handlePublishPastorPost = async (post: Omit<PastorPost, 'updatedBy' | 'updatedAt'>) => {
     if (!user) return;
     const cleanTitle = (post.title || '').trim().slice(0, 160);
@@ -2596,6 +2709,7 @@ function AppContent() {
     photoUrl?: string;
     username?: string;
     password?: string;
+    realEmail?: string;
   }): Promise<IssuedCredentialSlip | null> => {
     setRegistrationError(null);
     if (!user) {
@@ -2619,15 +2733,18 @@ function AppContent() {
     // Firebase App so the office admin is NEVER signed out.
     let memberId = generateMemberDocId();
     let ownerUid = user.uid;
+    let createdAuthEmail = '';
     if (hasDigitalAccount && payload.username && payload.password) {
       try {
         const authRes = await createMemberAccountWithoutAdminLogout(
           firebaseConfig,
           payload.username,
-          payload.password
+          payload.password,
+          payload.realEmail
         );
         memberId = authRes.uid;
         ownerUid = authRes.uid;
+        createdAuthEmail = authRes.authEmail;
       } catch (authErr) {
         const code =
           typeof authErr === 'object' && authErr !== null && 'code' in authErr
@@ -2797,6 +2914,10 @@ function AppContent() {
             badgeCode,
             username: payload.username,
             password: payload.password,
+            loginEmail:
+              createdAuthEmail && !isSyntheticMemberEmail(createdAuthEmail)
+                ? createdAuthEmail
+                : undefined,
           };
         }
 
@@ -2940,7 +3061,8 @@ function AppContent() {
   const handleResetMemberCredentials = async (
     member: Member,
     username: string,
-    password: string
+    password: string,
+    realEmail?: string
   ): Promise<IssuedCredentialSlip | null> => {
     if (!user) return null;
     const isLegacyOfficeId = member.id.startsWith('m_');
@@ -2963,15 +3085,19 @@ function AppContent() {
       return null;
     }
 
+    const wasOffline = member.hasSmartphone === false;
     let createdAuthUid = '';
+    let createdAuthEmail = '';
     try {
       const authRes = await createMemberAccountWithoutAdminLogout(
         firebaseConfig,
         username,
-        password
+        password,
+        realEmail
       );
       const newUid = authRes.uid;
       createdAuthUid = newUid;
+      createdAuthEmail = authRes.authEmail;
 
       // Build migrated document explicitly using ONLY fields allowed by firestore.rules isValidMember()
       const rawBadge = String(member.badgeCode || '')
@@ -3027,14 +3153,14 @@ function AppContent() {
         active: true,
         hasCredentials: true,
         mustChangePassword: true,
-        hasSmartphone: member.hasSmartphone !== false,
+        hasSmartphone: true,
         zone: safeZone,
         householdName: safeHousehold,
         careStatus: safeCare,
         pastoralNotes: safeNotes,
         baptized: Boolean(member.baptized),
         spiritualStage: safeStage,
-        registrationType: safeRegType,
+        registrationType: wasOffline ? 'Office (ጽህፈት ቤት)' : safeRegType,
         deptStatus: { ...EMPTY_DEPT_STATUS },
         absences: { ...ZERO_ABSENCES },
         createdAt: serverTimestamp(),
@@ -3066,14 +3192,61 @@ function AppContent() {
         )
       );
 
+      // Copy existing direct pastoral messages (bounded) from old offline record to new Auth UID
+      let transferredMsgCount = 0;
+      try {
+        const oldMsgsSnap = await getDocs(
+          query(collection(db, 'members', member.id, 'direct_messages'), limit(30))
+        );
+        if (!oldMsgsSnap.empty) {
+          await Promise.all(
+            oldMsgsSnap.docs.map((d) => {
+              const data = d.data() as DirectMessage;
+              const safeText = String(data.text || '').trim().slice(0, 1500);
+              if (!safeText) return Promise.resolve();
+              transferredMsgCount += 1;
+              return setDoc(doc(db, 'members', newUid, 'direct_messages', d.id), {
+                memberId: newUid,
+                senderUid: user.uid,
+                senderName: String(data.senderName || 'ጽህፈት ቤት').trim().slice(0, 120),
+                text: safeText,
+                read: false,
+                createdAt: serverTimestamp(),
+              }).catch((mErr) => console.warn('Direct message copy skipped:', mErr));
+            })
+          );
+        }
+      } catch (msgErr) {
+        console.warn('Direct message transfer check skipped:', msgErr);
+      }
+
+      // Mark old offline/legacy record cleanly with a transfer note (never delete historical data)
+      const transferTag = wasOffline
+        ? `[ወደ ስማርት ስልክ ተዛውሯል → @${normalizeUsername(username)}]`
+        : `[ወደ Firebase Auth ተዛውሯል → @${normalizeUsername(username)}]`;
+      const updatedOldNote = safeNotes.includes(transferTag)
+        ? safeNotes
+        : `${transferTag}${safeNotes ? ` ${safeNotes}` : ''}`.slice(0, 1000);
+      await updateDoc(doc(db, 'members', member.id), {
+        pastoralNotes: updatedOldNote,
+        updatedAt: serverTimestamp(),
+      }).catch((oldErr) => console.warn('Old record transfer tag skipped:', oldErr));
+
+      const msgNote = transferredMsgCount > 0 ? ` · ${transferredMsgCount} መልእክቶች ተላልፈዋል` : '';
       showToast(
-        `የ${member.fullName} አካውንት (@${normalizeUsername(username)}) ወደ Firebase Auth ተዛውሯል! (የድሮ መረጃ አልተሰረዘም)`
+        wasOffline
+          ? `${member.fullName} ወደ ስማርት ስልክ (@${normalizeUsername(username)}) ተዘምነዋል! ሁሉም መረጃ ተላልፏል${msgNote}።`
+          : `የ${member.fullName} አካውንት (@${normalizeUsername(username)}) ወደ Firebase Auth ተዛውሯል! (የድሮ መረጃ አልተሰረዘም)`
       );
       return {
         fullName: member.fullName,
         badgeCode: safeBadge,
         username: normalizeUsername(username),
         password,
+        loginEmail:
+          createdAuthEmail && !isSyntheticMemberEmail(createdAuthEmail)
+            ? createdAuthEmail
+            : undefined,
       };
     } catch (err) {
       const code =
@@ -3961,8 +4134,10 @@ function AppContent() {
   );
 
   const secretariatBadgeCount = useMemo(
-    () => nameRequests.filter((r) => r.status === 'pending').length,
-    [nameRequests]
+    () =>
+      nameRequests.filter((r) => r.status === 'pending').length +
+      passwordResetRequests.filter((r) => r.status === 'pending').length,
+    [nameRequests, passwordResetRequests]
   );
 
   const nowTick = useNowTick(60000);
@@ -4183,7 +4358,7 @@ function AppContent() {
               className="flex items-center gap-2.5 text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
             >
               <FgbcLogo size={28} />
-              <span className="truncate max-w-[200px] sm:max-w-[320px]">{CHURCH_OFFICIAL_NAME}</span>
+              <span className="truncate max-w-[140px] sm:max-w-[320px]">{CHURCH_OFFICIAL_NAME}</span>
             </button>
 
             {/* Zone 2: Portal Navigation Links — STRICTLY ON CONTROL PAGE ONLY */}
@@ -4259,6 +4434,16 @@ function AppContent() {
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
+              {isMemberPortalActive && currentMember && memberSession && (
+                <MemberProfileMenu
+                  member={currentMember}
+                  nameRequests={myNameRequests}
+                  onUpdateMyPhoto={handleUpdateMyPhoto}
+                  onRequestNameCorrection={handleRequestNameCorrection}
+                  onOpenBadge={(m) => setBadgeMember(m)}
+                  onNotify={showToast}
+                />
+              )}
             </div>
           </div>
 
@@ -4338,6 +4523,7 @@ function AppContent() {
           onChangeAmbiance={setAmbiance}
           onChangeWorshipVideoUrl={setWorshipVideoUrl}
           onMemberLogin={handleMemberLogin}
+          onSubmitPasswordResetRequest={handleSubmitPasswordResetRequest}
           onGoogleStaffSignIn={handleGoogleStaffSignIn}
           onRsvpEvent={handleRsvpEvent}
           onNotify={showToast}
@@ -4518,7 +4704,6 @@ function AppContent() {
                 myAmenPrayerIds={myAmenPrayerIds}
                 prayerUnreadCount={memberPrayerUnreadCount}
                 onMarkPrayersSeen={handleMarkPrayersSeen}
-                myNameRequests={myNameRequests}
                 onRequestJoinDept={handleRequestJoinDept}
                 onPrayDailyTopic={handlePrayDailyTopic}
                 onRsvpEvent={handleRsvpEvent}
@@ -4526,8 +4711,6 @@ function AppContent() {
                 onSubmitPrayer={handleSubmitPrayer}
                 onJoinPrayer={handleJoinPrayer}
                 onMarkDirectMessageRead={handleMarkDirectMessageRead}
-                onUpdateMyPhoto={handleUpdateMyPhoto}
-                onRequestNameCorrection={handleRequestNameCorrection}
                 onOpenBadge={(m) => setBadgeMember(m)}
                 onNotify={showToast}
               />
@@ -4617,6 +4800,7 @@ function AppContent() {
                   departments={departments}
                   assets={churchAssets}
                   nameRequests={nameRequests}
+                  passwordResetRequests={passwordResetRequests}
                   onSeedStarterData={handleSeedStarterData}
                   onRegisterOfficeMember={handleRegisterOfficeMember}
                   registrationError={registrationError}
@@ -4627,6 +4811,8 @@ function AppContent() {
                   onAddChurchAsset={handleAddChurchAsset}
                   onDeleteChurchAsset={handleDeleteChurchAsset}
                   onDecideNameRequest={handleDecideNameRequest}
+                  onDecidePasswordResetRequest={handleDecidePasswordResetRequest}
+                  onMarkMemberMustChangePassword={handleMarkMemberMustChangePassword}
                   onOpenBadge={(m) => setBadgeMember(m)}
                   onNotify={showToast}
                 />

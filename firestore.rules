@@ -496,6 +496,19 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPasswordResetRequest(data) {
+      return data.keys().hasAll(['fullName', 'identifier', 'phone', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['fullName', 'identifier', 'phone', 'note', 'status', 'reviewedByEmail', 'createdAt', 'updatedAt']) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.identifier is string && data.identifier.size() >= 2 && data.identifier.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 40 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        data.status is string && data.status in ['pending', 'resolved', 'dismissed'] &&
+        (!('reviewedByEmail' in data) || (data.reviewedByEmail is string && data.reviewedByEmail.size() <= 200)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidWorshipSong(data) {
       return data.keys().hasAll(['title', 'artist', 'audioUrl', 'isActive', 'createdByUid', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['title', 'artist', 'audioUrl', 'note', 'isActive', 'createdByUid', 'createdAt', 'updatedAt']) &&
@@ -767,6 +780,20 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['careStatus', 'pastoralNotes', 'updatedAt']) &&
         (!('careStatus' in incoming()) || incoming().careStatus == null || (incoming().careStatus is string && incoming().careStatus in ['none', 'illness', 'bereavement', 'new_birth', 'wedding', 'follow_up'])) &&
         (!('pastoralNotes' in incoming()) || incoming().pastoralNotes == null || (incoming().pastoralNotes is string && incoming().pastoralNotes.size() <= 1000)) &&
+        incoming().updatedAt == request.time;
+
+      // Active member: surgical self-update of profile/badge photo (not blocked by unrelated legacy fields on the doc)
+      allow update: if isValidId(memberId) &&
+        (isOwner(memberId) || ('ownerUid' in existing() && isOwner(existing().ownerUid))) &&
+        existing().get('active', true) == true &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'updatedAt']) &&
+        (incoming().photoUrl == null || (incoming().photoUrl is string && incoming().photoUrl.size() <= 250000)) &&
+        incoming().updatedAt == request.time;
+
+      // Admin / Secretariat: surgical toggle of mustChangePassword (e.g., after temporary password reset)
+      allow update: if isValidId(memberId) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['mustChangePassword', 'updatedAt']) &&
+        incoming().mustChangePassword is bool &&
         incoming().updatedAt == request.time;
 
       allow update: if isValidId(memberId) && isValidMember(incoming()) &&
@@ -1138,6 +1165,24 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByEmail', 'reviewNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reqId);
+    }
+
+    // 23. Secretariat Password Reset Requests (Logged-out email-less member submits; Admin reads/updates/deletes only)
+    match /password_reset_requests/{reqId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(reqId) && isValidPasswordResetRequest(incoming()) &&
+        incoming().status == 'pending' &&
+        !('reviewedByEmail' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(reqId) && isValidPasswordResetRequest(incoming()) &&
+        incoming().fullName == existing().fullName &&
+        incoming().identifier == existing().identifier &&
+        incoming().phone == existing().phone &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByEmail', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(reqId);
     }
   }

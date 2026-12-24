@@ -17,6 +17,7 @@ import {
   FileText,
   Home,
   KeyRound,
+  Mail,
   Package,
   Pencil,
   PhoneOff,
@@ -42,6 +43,7 @@ import {
   DeptId,
   Member,
   NameCorrectionRequest,
+  PasswordResetRequest,
   SPIRITUAL_STAGES,
   SpiritualStage,
   VALIDATION_LIMITS,
@@ -64,6 +66,7 @@ export interface IssuedCredentialSlip {
   badgeCode: string;
   username: string;
   password: string;
+  loginEmail?: string;
 }
 
 type CertificateType = 'baptism' | 'marriage' | 'dedication' | 'transfer';
@@ -73,6 +76,7 @@ interface MembershipAdminPortalProps {
   departments: Department[];
   assets: ChurchAsset[];
   nameRequests?: NameCorrectionRequest[];
+  passwordResetRequests?: PasswordResetRequest[];
   onSeedStarterData?: () => Promise<void>;
   onRegisterOfficeMember: (payload: {
     fullName: string;
@@ -87,13 +91,15 @@ interface MembershipAdminPortalProps {
     photoUrl?: string;
     username?: string;
     password?: string;
+    realEmail?: string;
   }) => Promise<IssuedCredentialSlip | null>;
   registrationError?: string | null;
   onClearRegistrationError?: () => void;
   onResetMemberCredentials: (
     member: Member,
     username: string,
-    password: string
+    password: string,
+    realEmail?: string
   ) => Promise<IssuedCredentialSlip | null>;
   onUpdateMember: (
     member: Member,
@@ -125,6 +131,11 @@ interface MembershipAdminPortalProps {
     decision: 'approved' | 'rejected',
     note?: string
   ) => Promise<void>;
+  onDecidePasswordResetRequest?: (
+    req: PasswordResetRequest,
+    status: 'resolved' | 'dismissed'
+  ) => Promise<void>;
+  onMarkMemberMustChangePassword?: (member: Member) => Promise<boolean>;
   onOpenBadge: (member: Member) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -168,6 +179,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   departments,
   assets,
   nameRequests = [],
+  passwordResetRequests = [],
   onSeedStarterData,
   onRegisterOfficeMember,
   registrationError,
@@ -178,15 +190,23 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   onAddChurchAsset,
   onDeleteChurchAsset,
   onDecideNameRequest,
+  onDecidePasswordResetRequest,
+  onMarkMemberMustChangePassword,
   onOpenBadge,
   onNotify,
 }) => {
   const [deskTab, setDeskTab] = useState<'registry' | 'requests' | 'assets' | 'certificates'>('registry');
   const [decidingReqId, setDecidingReqId] = useState<string | null>(null);
+  const [decidingResetId, setDecidingResetId] = useState<string | null>(null);
   const pendingNameRequests = useMemo(
     () => nameRequests.filter((r) => r.status === 'pending'),
     [nameRequests]
   );
+  const pendingResetRequests = useMemo(
+    () => passwordResetRequests.filter((r) => r.status === 'pending'),
+    [passwordResetRequests]
+  );
+  const totalPendingRequests = pendingNameRequests.length + pendingResetRequests.length;
   const [seedingStarter, setSeedingStarter] = useState(false);
 
   // New member registration state
@@ -203,6 +223,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   const [processingPhoto, setProcessingPhoto] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState(() => generateOfficePassword(8));
+  const [realEmail, setRealEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -214,6 +235,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   const [resetTarget, setResetTarget] = useState<Member | null>(null);
   const [resetUsername, setResetUsername] = useState('');
   const [resetPassword, setResetPassword] = useState('');
+  const [resetRealEmail, setResetRealEmail] = useState('');
   const [resetting, setResetting] = useState(false);
 
   // Edit member modal
@@ -257,25 +279,40 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   const [certRef] = useState(() => `ECMS-BL-${Math.floor(10000 + Math.random() * 90000)}`);
   const [certNotes, setCertNotes] = useState('');
 
-  const stats = useMemo(() => {
-    const smartphone = members.filter((m) => m.hasSmartphone !== false).length;
-    const offline = members.filter((m) => m.hasSmartphone === false).length;
-    const households = new Set(
-      members.map((m) => (m.householdName || '').trim()).filter(Boolean)
-    ).size;
-    return { total: members.length, smartphone, offline, households };
+  const migratedOldIds = useMemo(() => {
+    const ids = new Set<string>();
+    members.forEach((m) => {
+      if (m.migratedFromId && !m.id.startsWith('m_')) {
+        ids.add(m.migratedFromId);
+      }
+    });
+    return ids;
   }, [members]);
+
+  const activeRegistryMembers = useMemo(
+    () => members.filter((m) => !migratedOldIds.has(m.id)),
+    [members, migratedOldIds]
+  );
+
+  const stats = useMemo(() => {
+    const smartphone = activeRegistryMembers.filter((m) => m.hasSmartphone !== false).length;
+    const offline = activeRegistryMembers.filter((m) => m.hasSmartphone === false).length;
+    const households = new Set(
+      activeRegistryMembers.map((m) => (m.householdName || '').trim()).filter(Boolean)
+    ).size;
+    return { total: activeRegistryMembers.length, smartphone, offline, households };
+  }, [activeRegistryMembers]);
 
   const zoneChartData = useMemo(() => {
     return BOLE_ZONES.map((z) => {
-      const inZone = members.filter((m) => m.zone === z);
+      const inZone = activeRegistryMembers.filter((m) => m.zone === z);
       return {
         name: z.split('—')[0].trim(),
         ስማርት: inZone.filter((m) => m.hasSmartphone !== false).length,
         ስልክ_የሌለው: inZone.filter((m) => m.hasSmartphone === false).length,
       };
     });
-  }, [members]);
+  }, [activeRegistryMembers]);
 
   const filteredMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -382,6 +419,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         photoUrl: photoUrl || undefined,
         username: cleanUser,
         password: cleanPass,
+        realEmail: hasSmartphone && realEmail.trim() ? realEmail.trim().toLowerCase() : undefined,
       });
       if (slip === null) {
         // Registration failed — keep inputs intact so admin can retry
@@ -398,6 +436,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
       setDeptId('');
       setPhotoUrl('');
       setUsername('');
+      setRealEmail('');
       setPassword(generateOfficePassword(8));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'ምዝገባው አልተሳካም፤ እባክዎ ደግመው ይሞክሩ።';
@@ -422,6 +461,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     setResetTarget(m);
     setResetUsername(m.username || suggestUsername(m.fullName, suffix));
     setResetPassword(generateOfficePassword(8));
+    setResetRealEmail('');
   };
 
   const handleResetSubmit = async (e: React.FormEvent) => {
@@ -441,9 +481,15 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     }
     setResetting(true);
     try {
-      const slip = await onResetMemberCredentials(resetTarget, cleanUser, resetPassword.trim());
+      const slip = await onResetMemberCredentials(
+        resetTarget,
+        cleanUser,
+        resetPassword.trim(),
+        resetRealEmail.trim() ? resetRealEmail.trim().toLowerCase() : undefined
+      );
       if (slip) {
         setResetTarget(null);
+        setResetRealEmail('');
         setCredentialSlip(slip);
         setCopiedSlip(false);
       }
@@ -481,7 +527,8 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
   const copySlipText = () => {
     if (!credentialSlip) return;
-    const text = `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nUsername: ${credentialSlip.username}\nPassword: ${credentialSlip.password}`;
+    const emailLine = credentialSlip.loginEmail ? `\nመግቢያ ኢሜይል: ${credentialSlip.loginEmail}` : '';
+    const text = `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nUsername: ${credentialSlip.username}${emailLine}\nPassword: ${credentialSlip.password}`;
     navigator.clipboard?.writeText(text);
     setCopiedSlip(true);
     onNotify('የአባሉ የመግቢያ መረጃ ተቀድቷል!');
@@ -611,7 +658,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         {(
           [
             ['registry', 'የአባላት ምዝገባ እና ቀጠና', 0],
-            ['requests', 'የስም ማስተካከያ ጥያቄዎች', pendingNameRequests.length],
+            ['requests', 'የስም እና ፓስወርድ ጥያቄዎች', totalPendingRequests],
             ['assets', `የቤተክርስቲያን ንብረት (${assets.length})`, 0],
             ['certificates', 'የምስክር ወረቀቶች እና ደብዳቤዎች', 0],
           ] as const
@@ -844,6 +891,19 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                         className="px-3 py-2 rounded-lg ecms-input text-base sm:text-xs font-mono-num"
                       />
                     </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-white/75 flex items-center gap-1">
+                        <Mail className="w-3 h-3 text-[#8ef0d6]" />
+                        <span>እውነተኛ ኢሜይል (አማራጭ — ፓስወርድ በራስ ሪሴት እንዲያደርጉ)</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={realEmail}
+                        onChange={(e) => setRealEmail(e.target.value)}
+                        placeholder="name@gmail.com (ባዶ ከሆነ በUsername ብቻ ይገባሉ)"
+                        className="w-full px-3 py-2 rounded-lg ecms-input text-base sm:text-xs font-mono-num"
+                      />
+                    </div>
                   </div>
                 ) : (
                   <div className="p-3 rounded-xl bg-rose-500/16 border border-[#fda4cf]/30 text-xs text-[#fda4cf] leading-relaxed">
@@ -1020,26 +1080,28 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                                   ? `@${m.username}`
                                   : 'ስማርት ስልክ'}
                               </span>
-                              {m.hasSmartphone !== false && (() => {
+                              {(() => {
                                 const isLegacy = m.id.startsWith('m_');
                                 const migratedTo = isLegacy
                                   ? members.find((x) => x.migratedFromId === m.id && !x.id.startsWith('m_'))
                                   : undefined;
+                                if (migratedTo) {
+                                  return (
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md border border-sky-400/40 bg-sky-500/15 text-sky-200">
+                                      ወደ ስማርት ስልክ ተዛውሯል (@{migratedTo.username || 'Auth'}) ✓
+                                    </span>
+                                  );
+                                }
+                                if (m.hasSmartphone === false) return null;
                                 return (
                                   <span
                                     className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
-                                      migratedTo
-                                        ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
-                                        : isLegacy
+                                      isLegacy
                                         ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
                                         : 'border-[#7ee8d0]/35 bg-[#7ee8d0]/12 text-[#8ef0d6]'
                                     }`}
                                   >
-                                    {migratedTo
-                                      ? `ተዛውሯል (@${migratedTo.username || 'Auth'}) ✓`
-                                      : isLegacy
-                                      ? 'የድሮ መለያ (Auth የለውም)'
-                                      : 'Firebase Auth'}
+                                    {isLegacy ? 'የድሮ መለያ (Auth የለውም)' : 'Firebase Auth'}
                                   </span>
                                 );
                               })()}
@@ -1059,10 +1121,20 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                             <button
                               type="button"
                               onClick={() => openResetModal(m)}
-                              className="px-2.5 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                                m.id.startsWith('m_') && m.hasSmartphone === false
+                                  ? 'bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/45 text-[#8ef0d6]'
+                                  : 'border border-white/20 hover:bg-white/12'
+                              }`}
                             >
-                              <KeyRound className="w-3 h-3 text-[#8ef0d6]" />
-                              {m.id.startsWith('m_')
+                              {m.id.startsWith('m_') && m.hasSmartphone === false ? (
+                                <Smartphone className="w-3 h-3 text-[#8ef0d6]" />
+                              ) : (
+                                <KeyRound className="w-3 h-3 text-[#8ef0d6]" />
+                              )}
+                              {m.id.startsWith('m_') && m.hasSmartphone === false
+                                ? 'ወደ ስማርት ስልክ አዘምን'
+                                : m.id.startsWith('m_')
                                 ? 'ወደ Auth አዛውር'
                                 : m.username
                                 ? 'መግቢያ አድስ'
@@ -1631,6 +1703,149 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
               ))}
             </div>
           )}
+
+          {/* PASSWORD RESET REQUESTS SECTION */}
+          <div className="pt-5 border-t border-white/14 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-[#8ef0d6]" />
+                  የፓስወርድ ዳግም ማስጀመር ጥያቄዎች
+                </h2>
+                <p className="text-xs text-white/65 mt-0.5 leading-relaxed">
+                  ኢሜይል የሌላቸው አባላት ፓስወርድ ሲረሱ የሚልኩት ጥያቄ። እውነተኛ ኢሜይል ያላቸው ግን ከመግቢያ ገጹ እራሳቸው ሪሴት ያደርጋሉ።
+                </p>
+              </div>
+              <span className="text-xs font-mono-num font-bold text-[#8ef0d6]">
+                {pendingResetRequests.length} በመጠባበቅ ላይ
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-500/12 border border-amber-300/25 text-[11px] text-amber-100/90 leading-relaxed">
+              በነጻው (Spark/Starter Tier) ከብራውዘር ላይ የሌላ Firebase Auth አባል ፓስወርድ በቀጥታ መቀየር አይፈቀድም። አባሉን በስልክ አረጋግጠው ጊዜያዊ ኮድ በAdmin SDK/የራስዎ Firebase ፕሮጀክት ከሰጡት በኋላ እዚህ <strong>«የግድ ፓስወርድ ይቀይር»</strong> የሚለውን ይጫኑ፤ አባሉ ሲገባ አዲስ ፓስወርድ እንዲያስገባ ይገደዳል። (የድሮ <code className="font-mono-num">m_...</code> መለያ ከሆነ በምዝገባ ገጽ «መግቢያ ስጥ» ይጠቀሙ።)
+            </div>
+
+            {passwordResetRequests.length === 0 ? (
+              <p className="py-6 text-center text-xs text-white/60">
+                እስካሁን የቀረበ የፓስወርድ ዳግም ማስጀመር ጥያቄ የለም።
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {passwordResetRequests.map((req) => {
+                  const idLow = req.identifier.trim().toLowerCase();
+                  const matchedMember = members.find(
+                    (m) =>
+                      (m.username || '').toLowerCase() === idLow ||
+                      (m.badgeCode || '').toLowerCase() === idLow
+                  );
+                  return (
+                    <div
+                      key={req.id}
+                      className="p-4 rounded-2xl bg-white/[0.06] border border-white/14 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-bold text-white">{req.fullName}</span>
+                          <span className="font-mono-num text-[#8ef0d6]">({req.identifier})</span>
+                          <span className="font-mono-num text-white/75">· {req.phone}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              req.status === 'resolved'
+                                ? 'bg-emerald-500/20 text-[#8ef0d6]'
+                                : req.status === 'dismissed'
+                                ? 'bg-rose-500/20 text-[#fda4cf]'
+                                : 'bg-amber-500/20 text-[#fde68a]'
+                            }`}
+                          >
+                            {req.status === 'resolved'
+                              ? 'ተስተካክሏል ✓'
+                              : req.status === 'dismissed'
+                              ? 'ተዘግቷል'
+                              : 'አዲስ ጥያቄ'}
+                          </span>
+                        </div>
+                        {req.note && (
+                          <p className="text-xs text-white/75 leading-relaxed">ማብራሪያ፡ {req.note}</p>
+                        )}
+                        <p className="text-[11px] text-white/55 font-mono-num">
+                          {formatTimestamp(req.createdAt)}
+                          {matchedMember
+                            ? ` · ተዛማጅ መዝገብ፡ ${matchedMember.fullName} (${matchedMember.badgeCode})`
+                            : ' · በመዝገብ ውስጥ በትክክል አልተዛመደም'}
+                          {req.reviewedByEmail ? ` · ገምጋሚ፡ ${req.reviewedByEmail}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {matchedMember && !matchedMember.id.startsWith('m_') && onMarkMemberMustChangePassword && (
+                          <button
+                            type="button"
+                            disabled={decidingResetId === req.id}
+                            onClick={async () => {
+                              setDecidingResetId(req.id);
+                              try {
+                                await onMarkMemberMustChangePassword(matchedMember);
+                              } finally {
+                                setDecidingResetId(null);
+                              }
+                            }}
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/35 text-[#fde68a] text-[11px] font-bold disabled:opacity-60"
+                          >
+                            የግድ ፓስወርድ ይቀይር
+                          </button>
+                        )}
+                        {matchedMember && matchedMember.id.startsWith('m_') && (
+                          <button
+                            type="button"
+                            onClick={() => openResetModal(matchedMember)}
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#8ef0d6]/35 text-[#8ef0d6] text-[11px] font-bold"
+                          >
+                            መግቢያ ስጥ
+                          </button>
+                        )}
+                        {req.status === 'pending' && onDecidePasswordResetRequest && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={decidingResetId === req.id}
+                              onClick={async () => {
+                                setDecidingResetId(req.id);
+                                try {
+                                  await onDecidePasswordResetRequest(req, 'resolved');
+                                } finally {
+                                  setDecidingResetId(null);
+                                }
+                              }}
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl spatial-mint-btn text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-60"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              ተስተካክሏል
+                            </button>
+                            <button
+                              type="button"
+                              disabled={decidingResetId === req.id}
+                              onClick={async () => {
+                                setDecidingResetId(req.id);
+                                try {
+                                  await onDecidePasswordResetRequest(req, 'dismissed');
+                                } finally {
+                                  setDecidingResetId(null);
+                                }
+                              }}
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-300/30 text-rose-200 text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-60"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              ዝጋ
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </section>
       )}
 
@@ -1664,13 +1879,21 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                 <span className="text-white/62 font-sans">Username: </span>
                 <strong className="text-[#8ef0d6]">{credentialSlip.username}</strong>
               </p>
+              {credentialSlip.loginEmail && (
+                <p>
+                  <span className="text-white/62 font-sans">መግቢያ ኢሜይል፡ </span>
+                  <strong className="text-emerald-200">{credentialSlip.loginEmail}</strong>
+                </p>
+              )}
               <p>
                 <span className="text-white/62 font-sans">Password: </span>
                 <strong className="text-[#D14B72]">{credentialSlip.password}</strong>
               </p>
             </div>
             <p className="text-[11px] text-white/62 leading-relaxed">
-              የይለፍ ቃሉ በደህንነት (PBKDF2-SHA256) ስለሚቀመጥ እንደገና አይታይም፤ እባክዎ አሁን ቀድተው ለአባሉ ይስጡ።
+              {credentialSlip.loginEmail
+                ? 'አባሉ በኢሜይላቸው ገብተው ፓስወርድ ቢረሱ እራሳቸው በኢሜይል ሪሴት ማድረግ ይችላሉ። ይህንን መረጃ አሁን ቀድተው ለአባሉ ይስጡ።'
+                : 'አባሉ በUsername ይገባሉ፤ የይለፍ ቃሉ በደህንነት ስለሚቀመጥ እንደገና አይታይም። እባክዎ አሁን ቀድተው ለአባሉ ይስጡ።'}
             </p>
             <div className="flex gap-2">
               <button
@@ -1700,41 +1923,78 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             onSubmit={handleResetSubmit}
             className="glass-panel rounded-[24px] max-w-md w-full p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">
-                መግቢያ ስጥ / አድስ — {resetTarget.fullName}
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                {resetTarget.id.startsWith('m_') && resetTarget.hasSmartphone === false ? (
+                  <Smartphone className="w-4 h-4 text-[#8ef0d6]" />
+                ) : (
+                  <KeyRound className="w-4 h-4 text-[#8ef0d6]" />
+                )}
+                <span>
+                  {resetTarget.id.startsWith('m_') && resetTarget.hasSmartphone === false
+                    ? `ወደ ስማርት ስልክ አዘምን — ${resetTarget.fullName}`
+                    : `መግቢያ ስጥ / አድስ — ${resetTarget.fullName}`}
+                </span>
               </h3>
               <button
                 type="button"
                 onClick={() => setResetTarget(null)}
-                className="p-1 text-white/55"
+                className="p-1 text-white/55 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             {resetTarget.id.startsWith('m_') && (
-              <p className="text-[11px] text-amber-100 bg-amber-500/15 border border-amber-400/35 rounded-xl px-3 py-2 leading-relaxed">
-                ይህ አባል የድሮ መለያ ነው (ገና Firebase Auth የለውም)። እዚህ Username እና ቢያንስ 8 ፊደል ጊዜያዊ ፓስወርድ ሲያስቀምጡ አዲስ Firebase Auth መለያ ይፈጠራል፤ የድሮው መረጃ አይሰረዝም።
-              </p>
+              <div className="text-[11px] text-[#8ef0d6]/95 bg-[#3cc4b4]/14 border border-[#7ee8d0]/30 rounded-xl px-3.5 py-2.5 leading-relaxed space-y-1">
+                <p className="font-bold text-white">
+                  {resetTarget.hasSmartphone === false
+                    ? 'ሁሉም የድሮ መረጃዎች በንጽሕና ይተላለፋሉ!'
+                    : 'የድሮ መለያ ወደ Firebase Auth ይዛወራል'}
+                </p>
+                <p className="text-white/80">
+                  ስም፣ ስልክ፣ ቀጠና፣ ቤተሰብ፣ ፎቶ፣ ጥምቀት፣ መንፈሳዊ ደረጃ፣ ህብረቶች፣ የቀሩ ቀናት እና የእረኝነት መልእክቶች ሳይጠፉ ይተላለፋሉ። የድሮው መዝገብ <strong className="text-sky-200">«ተዛውሯል»</strong> ተብሎ ይመዘገባል፤ አባሉም መጀመሪያ ሲገቡ <strong className="text-white">የራሳቸውን ፓስወርድ እንዲፈጥሩ</strong> ይጠየቃሉ።
+                </p>
+              </div>
             )}
-            <input
-              type="text"
-              required
-              value={resetUsername}
-              onChange={(e) => setResetUsername(e.target.value)}
-              placeholder="Username"
-              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
-            />
-            <input
-              type="text"
-              required
-              minLength={8}
-              value={resetPassword}
-              onChange={(e) => setResetPassword(e.target.value)}
-              placeholder="New Password (ቢያንስ 8 ፊደል/ቁጥር)"
-              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
-            />
-            <div className="flex justify-end gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-white/75">የተጠቃሚ ስም (Username)</label>
+              <input
+                type="text"
+                required
+                value={resetUsername}
+                onChange={(e) => setResetUsername(e.target.value)}
+                placeholder="Username"
+                className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-white/75">ጊዜያዊ ፓስወርድ (መጀመሪያ ሲገቡ ይቀይሩታል)</label>
+              <input
+                type="text"
+                required
+                minLength={8}
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                placeholder="New Password (ቢያንስ 8 ፊደል/ቁጥር)"
+                className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+              />
+            </div>
+            {resetTarget.id.startsWith('m_') && (
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-white/75 flex items-center gap-1">
+                  <Mail className="w-3 h-3 text-[#8ef0d6]" />
+                  <span>እውነተኛ ኢሜይል (አማራጭ — በራስ ሪሴት እንዲያደርጉ)</span>
+                </label>
+                <input
+                  type="email"
+                  value={resetRealEmail}
+                  onChange={(e) => setResetRealEmail(e.target.value)}
+                  placeholder="name@gmail.com (ባዶ ከሆነ በUsername ብቻ ይገባሉ)"
+                  className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
+                />
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setResetTarget(null)}
@@ -1745,9 +2005,13 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
               <button
                 type="submit"
                 disabled={resetting}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-white text-[#0c2b27] shadow-sm text-xs font-semibold"
+                className="min-h-[42px] px-4 py-2 rounded-xl spatial-mint-btn shadow-sm text-xs font-bold disabled:opacity-60"
               >
-                {resetting ? 'በማደስ ላይ...' : 'አስቀምጥ'}
+                {resetting
+                  ? 'በማስተላለፍ ላይ...'
+                  : resetTarget.id.startsWith('m_') && resetTarget.hasSmartphone === false
+                  ? 'አዘምን እና መረጃ አስተላልፍ'
+                  : 'አስቀምጥ'}
               </button>
             </div>
           </form>

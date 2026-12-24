@@ -8,6 +8,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
   updatePassword,
+  verifyBeforeUpdateEmail,
 } from 'firebase/auth';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
@@ -39,6 +40,19 @@ export function isSyntheticMemberEmail(email?: string | null): boolean {
   return Boolean(email && email.trim().toLowerCase().endsWith(`@${SYNTHETIC_EMAIL_DOMAIN}`));
 }
 
+export function isValidRealEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const clean = email.trim().toLowerCase();
+  if (clean.length < 5 || clean.length > 200) return false;
+  if (isSyntheticMemberEmail(clean)) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean);
+}
+
+export function getCurrentMemberAuthStatus(): { email: string | null; isSynthetic: boolean } {
+  const email = auth.currentUser?.email || null;
+  return { email, isSynthetic: isSyntheticMemberEmail(email) };
+}
+
 export function memberIdToAuthEmail(memberIdOrUsername: string): string {
   const clean = memberIdOrUsername
     .trim()
@@ -66,13 +80,19 @@ export interface CreateMemberAuthResult {
 export async function createMemberAccountWithoutAdminLogout(
   firebaseConfig: FirebaseOptions,
   memberIdOrUsername: string,
-  temporaryPassword: string
+  temporaryPassword: string,
+  realEmail?: string
 ): Promise<CreateMemberAuthResult> {
   if (!isValidTempPassword(temporaryPassword)) {
     throw new Error('ጊዜያዊ ኮዱ ቢያንስ 8 ፊደላት ወይም ቁጥሮች መሆን አለበት።');
   }
 
-  const authEmail = memberIdToAuthEmail(memberIdOrUsername);
+  const trimmedReal = (realEmail || '').trim().toLowerCase();
+  if (trimmedReal && !isValidRealEmail(trimmedReal)) {
+    throw new Error('እባክዎ ትክክለኛ የኢሜይል አድራሻ (ለምሳሌ name@gmail.com) ያስገቡ ወይም ባዶ ይተውት።');
+  }
+
+  const authEmail = trimmedReal ? trimmedReal : memberIdToAuthEmail(memberIdOrUsername);
   const secondaryAppName = `member-creator-${Date.now()}`;
   const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
   const secondaryAuth = getAuth(secondaryApp);
@@ -92,13 +112,15 @@ export async function createMemberAccountWithoutAdminLogout(
 }
 
 /**
- * Signs a member in using their Member ID / Username + Password.
+ * Signs a member in using EITHER their Member Username (`@members.bolefgbc.app`)
+ * OR their registered REAL email address (e.g. Gmail).
  */
 export async function signInMemberWithId(
-  memberIdOrUsername: string,
+  memberIdOrEmail: string,
   password: string
 ) {
-  const authEmail = memberIdToAuthEmail(memberIdOrUsername);
+  const raw = memberIdOrEmail.trim().toLowerCase();
+  const authEmail = raw.includes('@') ? raw : memberIdToAuthEmail(raw);
   return signInWithEmailAndPassword(auth, authEmail, password);
 }
 
@@ -146,11 +168,13 @@ function getFirebaseErrorCode(err: unknown): string {
   return '';
 }
 
-function mapAuthPasswordError(err: unknown): PasswordChangeError {
+function mapAuthPasswordError(err: unknown, isSelfChange = false): PasswordChangeError {
   const code = getFirebaseErrorCode(err);
   if (code === 'auth/requires-recent-login') {
     return new PasswordChangeError(
-      'ለደህንነት ሲባል የአሁኑን ጊዜያዊ ፓስወርድዎን እንደገና ያስገቡና ይቀጥሉ።',
+      isSelfChange
+        ? 'ለደህንነት ሲባል የአሁኑን ፓስወርድዎን እንደገና ያስገቡና ይቀጥሉ።'
+        : 'ለደህንነት ሲባል የአሁኑን ጊዜያዊ ፓስወርድዎን እንደገና ያስገቡና ይቀጥሉ።',
       { code, step: 'auth', needsReauth: true }
     );
   }
@@ -159,7 +183,9 @@ function mapAuthPasswordError(err: unknown): PasswordChangeError {
     code === 'auth/invalid-credential'
   ) {
     return new PasswordChangeError(
-      'ያስገቡት የአሁኑ ጊዜያዊ ፓስወርድ ትክክል አይደለም።',
+      isSelfChange
+        ? 'ያስገቡት የአሁኑ ፓስወርድ ትክክል አይደለም።'
+        : 'ያስገቡት የአሁኑ ጊዜያዊ ፓስወርድ ትክክል አይደለም።',
       { code, step: 'auth', needsReauth: true }
     );
   }
@@ -271,14 +297,123 @@ export async function completeFirstLoginPasswordChange(
 }
 
 /**
+ * Allows an already signed-in member to change their own password anytime
+ * using their current password for re-authentication (no Firestore write needed).
+ */
+export async function changeOwnMemberPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.email) {
+    throw new PasswordChangeError('እባክዎ መጀመሪያ በመለያዎ ይግቡ።', {
+      code: 'auth/no-current-user',
+      step: 'auth',
+    });
+  }
+  if (!currentPassword.trim()) {
+    throw new PasswordChangeError('እባክዎ የአሁኑን ፓስወርድዎን ያስገቡ።', {
+      code: 'validation/missing-current',
+      step: 'validation',
+    });
+  }
+  if (!isValidTempPassword(newPassword)) {
+    throw new PasswordChangeError(
+      'አዲሱ ፓስወርድ ቢያንስ 8 ፊደላት ወይም ቁጥሮች መሆን አለበት።',
+      { code: 'validation/too-short', step: 'validation' }
+    );
+  }
+  if (newPassword === currentPassword) {
+    throw new PasswordChangeError('አዲሱ ፓስወርድ ከአሁኑ ፓስወርድ የተለየ መሆን አለበት።', {
+      code: 'validation/same-password',
+      step: 'validation',
+    });
+  }
+
+  try {
+    const credential = EmailAuthProvider.credential(user.email, currentPassword);
+    await reauthenticateWithCredential(user, credential);
+  } catch (err) {
+    throw mapAuthPasswordError(err, true);
+  }
+
+  try {
+    await updatePassword(user, newPassword);
+  } catch (err) {
+    throw mapAuthPasswordError(err, true);
+  }
+}
+
+/**
  * Works on Spark (Free) plan ONLY for members who registered a REAL email address.
  */
 export async function sendResetEmailIfRealEmail(realEmail: string): Promise<void> {
   const clean = realEmail.trim().toLowerCase();
-  if (!clean || clean.endsWith(`@${SYNTHETIC_EMAIL_DOMAIN}`)) {
+  if (!isValidRealEmail(clean)) {
     throw new Error(
-      'ኢሜይል ለሌላቸው አባላት በነጻ እቅድ (Spark) ከብራውዘር ላይ ፓስወርድ ዳግም ማስጀመር አይቻልም፤ እውነተኛ ኢሜይል ወይም የጽህፈት ቤት Admin SDK ስክሪፕት ያስፈልጋል።'
+      'እባክዎ ትክክለኛ የኢሜይል አድራሻ (ለምሳሌ Gmail) ያስገቡ። ኢሜይል ለሌላቸው አባላት ወደ ጽህፈት ቤት ጥያቄ መላክ ይችላሉ።'
     );
   }
   await sendPasswordResetEmail(auth, clean);
+}
+
+/**
+ * Upgrades an existing synthetic-email member account IN PLACE (keeping the exact
+ * same UID and 100% of prayers/receipts/departments) to a real email address.
+ * Firebase sends a verification link to the new email before completing the switch.
+ */
+export async function linkRealEmailToCurrentMember(
+  currentPassword: string,
+  newRealEmail: string
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.email) {
+    throw new PasswordChangeError('እባክዎ መጀመሪያ በመለያዎ ይግቡ።', {
+      code: 'auth/no-current-user',
+      step: 'auth',
+    });
+  }
+  const clean = newRealEmail.trim().toLowerCase();
+  if (!isValidRealEmail(clean)) {
+    throw new PasswordChangeError('እባክዎ ትክክለኛ የኢሜይል አድራሻ (ለምሳሌ name@gmail.com) ያስገቡ።', {
+      code: 'validation/invalid-email',
+      step: 'validation',
+    });
+  }
+  if (!currentPassword.trim()) {
+    throw new PasswordChangeError('ለደህንነት ሲባል የአሁኑን ፓስወርድዎን ያስገቡ።', {
+      code: 'validation/missing-current',
+      step: 'validation',
+    });
+  }
+  try {
+    const credential = EmailAuthProvider.credential(user.email, currentPassword);
+    await reauthenticateWithCredential(user, credential);
+  } catch (err) {
+    throw mapAuthPasswordError(err, true);
+  }
+  try {
+    await verifyBeforeUpdateEmail(user, clean);
+  } catch (err) {
+    const code = getFirebaseErrorCode(err);
+    if (code === 'auth/email-already-in-use') {
+      throw new PasswordChangeError('ይህ ኢሜይል ቀድሞውኑ በሌላ መለያ ተመዝግቧል።', {
+        code,
+        step: 'auth',
+      });
+    }
+    if (code === 'auth/operation-not-allowed') {
+      throw new PasswordChangeError(
+        'ኢሜይል ማያያዝ በFirebase Console ውስጥ መብራት አለበት (auth/operation-not-allowed)።',
+        { code, step: 'auth' }
+      );
+    }
+    if (code === 'auth/invalid-email') {
+      throw new PasswordChangeError('ያስገቡት የኢሜይል አድራሻ ትክክል አይደለም።', {
+        code,
+        step: 'auth',
+      });
+    }
+    throw mapAuthPasswordError(err, true);
+  }
 }

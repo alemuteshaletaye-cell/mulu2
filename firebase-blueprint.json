@@ -429,6 +429,22 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["memberId", "requesterUid", "currentFullName", "requestedFullName", "status", "createdAt", "updatedAt"]
+    },
+    "PasswordResetRequest": {
+      "title": "PasswordResetRequest",
+      "description": "Secretariat password reset request submitted by email-less members who forgot their login password.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "identifier": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "resolved", "dismissed"] },
+        "reviewedByEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "identifier", "phone", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -457,6 +473,7 @@
     "/chat_group_messages/{msgId}": { "schema": "ChatGroupMessage", "description": "Shared group chat room messages" },
     "/chat_threads/{threadId}": { "schema": "ChatThread", "description": "Private 1-to-1 chat threads between opted-in users" },
     "/chat_threads/{threadId}/messages/{msgId}": { "schema": "ChatDirectMessage", "description": "Private 1-to-1 chat messages" },
-    "/name_correction_requests/{reqId}": { "schema": "NameCorrectionRequest", "description": "Member requests to fix name typos, reviewed by Secretariat" }
+    "/name_correction_requests/{reqId}": { "schema": "NameCorrectionRequest", "description": "Member requests to fix name typos, reviewed by Secretariat" },
+    "/password_reset_requests/{reqId}": { "schema": "PasswordResetRequest", "description": "Secretariat queue for email-less member password reset requests" }
   }
 }

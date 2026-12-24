@@ -8,12 +8,10 @@ import {
   BookOpen,
   CalendarCheck,
   CalendarDays,
-  Camera,
   Check,
   CheckCircle2,
   Clock,
   Copy,
-  Edit3,
   Eye,
   ExternalLink,
   Flame,
@@ -29,7 +27,6 @@ import {
   Send,
   Share2,
   Sparkles,
-  Upload,
   User,
   Users,
   Wallet,
@@ -44,7 +41,6 @@ import {
   DeptId,
   DirectMessage,
   Member,
-  NameCorrectionRequest,
   PastorPost,
   PrayerRequest,
   SPIRITUAL_STAGES,
@@ -53,7 +49,6 @@ import {
   WorshipSong,
   formatTimestamp,
 } from '../types';
-import { compressSquarePhoto } from '../utils/photoCompress';
 import { toMillis, useSeenTimestamp } from '../hooks/useAppNotifications';
 import {
   RETENTION_MS,
@@ -100,7 +95,6 @@ interface MemberPortalProps {
   myAmenPrayerIds?: Record<string, boolean>;
   prayerUnreadCount?: number;
   onMarkPrayersSeen?: () => void;
-  myNameRequests?: NameCorrectionRequest[];
   onRequestJoinDept: (deptId: DeptId) => Promise<boolean | void>;
   onPrayDailyTopic: () => Promise<void>;
   onRsvpEvent: (event: ChurchEvent, response: 'attending' | 'declined') => Promise<void>;
@@ -116,8 +110,6 @@ interface MemberPortalProps {
   }) => Promise<void>;
   onJoinPrayer: (prayer: PrayerRequest) => Promise<void>;
   onMarkDirectMessageRead: (msgId: string) => Promise<void>;
-  onUpdateMyPhoto?: (photoUrl: string) => Promise<boolean>;
-  onRequestNameCorrection?: (requestedFullName: string, reason: string) => Promise<boolean>;
   onOpenBadge: (member: Member) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -152,7 +144,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   myAmenPrayerIds = {},
   prayerUnreadCount = 0,
   onMarkPrayersSeen,
-  myNameRequests = [],
   onRequestJoinDept,
   onPrayDailyTopic,
   onRsvpEvent,
@@ -160,18 +151,11 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   onSubmitPrayer,
   onJoinPrayer,
   onMarkDirectMessageRead,
-  onUpdateMyPhoto,
-  onRequestNameCorrection,
   onOpenBadge,
   onNotify,
 }) => {
   type MemberTab = 'home' | 'word' | 'ministries' | 'giving' | 'prayer' | 'messages';
   const [activeTab, setActiveTab] = useState<MemberTab>('home');
-  const [profileEditOpen, setProfileEditOpen] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [requestedName, setRequestedName] = useState('');
-  const [nameReason, setNameReason] = useState('');
-  const [sendingNameReq, setSendingNameReq] = useState(false);
   const nowTick = useNowTick(60000);
   const seenScope = currentMember?.id || 'guest';
   const [wordSeenAt, markWordSeen] = useSeenTimestamp(`bole_seen_word_${seenScope}`);
@@ -307,49 +291,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       localStorage.setItem('bole_rsvp_events', JSON.stringify(next));
     } catch {
       // ignore
-    }
-  };
-
-  const handleMyPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !onUpdateMyPhoto) return;
-    if (!file.type.startsWith('image/')) {
-      onNotify('እባክዎ ትክክለኛ የምስል ፋይል (JPG/PNG) ይምረጡ።', true);
-      return;
-    }
-    setUploadingPhoto(true);
-    try {
-      const compressed = await compressSquarePhoto(file, 320, 0.82);
-      await onUpdateMyPhoto(compressed);
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'ፎቶውን ማዘመን አልተቻለም።', true);
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
-
-  const handleNameReqSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!onRequestNameCorrection || !currentMember) return;
-    const clean = requestedName.trim();
-    if (clean.length < 2) {
-      onNotify('እባክዎ ትክክለኛውን ሙሉ ስም ያስገቡ።', true);
-      return;
-    }
-    if (clean === currentMember.fullName.trim()) {
-      onNotify('ያስገቡት ስም ከአሁኑ ስም ጋር ተመሳሳይ ነው።', true);
-      return;
-    }
-    setSendingNameReq(true);
-    try {
-      const ok = await onRequestNameCorrection(clean, nameReason.trim());
-      if (ok) {
-        setRequestedName('');
-        setNameReason('');
-      }
-    } finally {
-      setSendingNameReq(false);
     }
   };
 
@@ -794,113 +735,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </div>
             </div>
           </div>
-
-          {/* MEMBER SELF-SERVICE: EDIT PHOTO & REQUEST NAME CORRECTION */}
-          {currentMember && !isStaffPreview && (onUpdateMyPhoto || onRequestNameCorrection) && (
-            <section className="glass-panel rounded-[28px] p-4 sm:p-5 space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white">
-                  <Camera className="w-4 h-4 text-[#8ef0d6]" />
-                  <span>የግል ፎቶ እና ስም ማስተካከያ</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {onUpdateMyPhoto && (
-                    <label className="min-h-[38px] px-3.5 py-1.5 rounded-full spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      {uploadingPhoto ? 'በመጫን ላይ...' : currentMember.photoUrl ? 'ፎቶ ቀይር' : 'ፎቶ ስቀል'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingPhoto}
-                        onChange={handleMyPhotoChange}
-                        className="sr-only"
-                      />
-                    </label>
-                  )}
-                  {onRequestNameCorrection && (
-                    <button
-                      type="button"
-                      onClick={() => setProfileEditOpen((v) => !v)}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/18 text-xs font-semibold text-white inline-flex items-center gap-1.5"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 text-[#fde68a]" />
-                      {profileEditOpen ? 'ዝጋ' : 'የስም ስህተት አስተካክል'}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {profileEditOpen && onRequestNameCorrection && (
-                <form
-                  onSubmit={handleNameReqSubmit}
-                  className="p-4 rounded-2xl bg-white/[0.06] border border-white/14 space-y-3"
-                >
-                  <p className="text-xs text-white/78 leading-relaxed">
-                    የተመዘገበው ስምዎ፡ <strong className="text-white">{currentMember.fullName}</strong> — የፊደል ስህተት ካለ ወደ ጽህፈት ቤት ማስተካከያ ጥያቄ ይላኩ።
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      required
-                      maxLength={VALIDATION_LIMITS.fullNameMax}
-                      value={requestedName}
-                      onChange={(e) => setRequestedName(e.target.value)}
-                      placeholder="ትክክለኛው ሙሉ ስም"
-                      className="ecms-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-xs"
-                    />
-                    <input
-                      type="text"
-                      maxLength={400}
-                      value={nameReason}
-                      onChange={(e) => setNameReason(e.target.value)}
-                      placeholder="ምክንያት / ማብራሪያ (አማራጭ)"
-                      className="ecms-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-xs"
-                    />
-                  </div>
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={sendingNameReq}
-                      className="min-h-[40px] px-5 py-2 rounded-full spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      {sendingNameReq ? 'በመላክ ላይ...' : 'ወደ ጽህፈት ቤት ላክ'}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {myNameRequests.length > 0 && (
-                <div className="space-y-1.5 pt-1">
-                  {myNameRequests.slice(0, 3).map((req) => (
-                    <div
-                      key={req.id}
-                      className="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/12 flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="text-white/85">
-                        የስም ጥያቄ፡ <strong className="text-white">{req.requestedFullName}</strong>
-                      </span>
-                      <span
-                        className={`font-bold ${
-                          req.status === 'approved'
-                            ? 'text-[#8ef0d6]'
-                            : req.status === 'rejected'
-                            ? 'text-[#fda4cf]'
-                            : 'text-[#fde68a]'
-                        }`}
-                      >
-                        {req.status === 'approved'
-                          ? 'ጸድቋል ✓'
-                          : req.status === 'rejected'
-                          ? `ውድቅ ተደርጓል${req.reviewNote ? ` (${req.reviewNote})` : ''}`
-                          : 'በጽህፈት ቤት እየታየ ነው'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
 
           {/* Collapsible Sanctuary Live View & Dimmer Controls */}
           <section className="glass rounded-[32px] p-4 sm:p-5 space-y-4">

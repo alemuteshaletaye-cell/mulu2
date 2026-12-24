@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   BookOpen,
   CalendarCheck,
   CalendarDays,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -18,10 +20,12 @@ import {
   KeyRound,
   Lock,
   LogIn,
+  Mail,
   MapPin,
   Megaphone,
   Moon,
   Plus,
+  Send,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -30,6 +34,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { sendResetEmailIfRealEmail } from '../utils/firebaseMemberAuth';
 import worshipFellowshipImg from '../assets/images/bole_worship_fellowship_1797402533465.jpg';
 import {
   AmbianceTheme,
@@ -81,6 +86,12 @@ interface HomePageProps {
   onChangeAmbiance: (theme: AmbianceTheme) => void;
   onChangeWorshipVideoUrl: (url: string) => void;
   onMemberLogin: (username: string, password: string) => Promise<void>;
+  onSubmitPasswordResetRequest?: (payload: {
+    fullName: string;
+    identifier: string;
+    phone: string;
+    note?: string;
+  }) => Promise<boolean>;
   onGoogleStaffSignIn: () => Promise<void>;
   onRsvpEvent?: (event: ChurchEvent, response: 'attending' | 'declined') => Promise<void>;
   onNotify?: (msg: string, isError?: boolean) => void;
@@ -109,6 +120,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onChangeAmbiance,
   onChangeWorshipVideoUrl,
   onMemberLogin,
+  onSubmitPasswordResetRequest,
   onGoogleStaffSignIn,
   onRsvpEvent,
   onNotify,
@@ -132,6 +144,17 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [accessHelpOpen, setAccessHelpOpen] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotTab, setForgotTab] = useState<'email' | 'office'>('email');
+  const [resetEmail, setResetEmail] = useState('');
+  const [sendingEmailReset, setSendingEmailReset] = useState(false);
+  const [emailResetStatus, setEmailResetStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [reqFullName, setReqFullName] = useState('');
+  const [reqIdentifier, setReqIdentifier] = useState('');
+  const [reqPhone, setReqPhone] = useState('');
+  const [reqNote, setReqNote] = useState('');
+  const [sendingOfficeReq, setSendingOfficeReq] = useState(false);
+  const [officeReqSent, setOfficeReqSent] = useState(false);
   const [ministryTab, setMinistryTab] = useState<'fellowship' | 'education'>('fellowship');
   const [expandedDeptId, setExpandedDeptId] = useState<DeptId | null>(null);
   const [videoModalOpen, setVideoModalOpen] = useState(false);
@@ -166,6 +189,50 @@ export const HomePage: React.FC<HomePageProps> = ({
     e.preventDefault();
     if (!username.trim() || !password) return;
     await onMemberLogin(username.trim(), password);
+  };
+
+  const handleForgotEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEmailResetStatus(null);
+    setSendingEmailReset(true);
+    try {
+      await sendResetEmailIfRealEmail(resetEmail);
+      setEmailResetStatus({
+        ok: true,
+        msg: 'በዚህ ኢሜይል መለያ ካለ የፓስወርድ ዳግም ማስጀመሪያ ሊንክ ተልኳል። እባክዎ Inbox / Spam ይፈትሹ።',
+      });
+      setResetEmail('');
+    } catch (err) {
+      setEmailResetStatus({
+        ok: false,
+        msg: err instanceof Error ? err.message : 'የዳግም ማስጀመሪያ ኢሜይል መላክ አልተቻለም።',
+      });
+    } finally {
+      setSendingEmailReset(false);
+    }
+  };
+
+  const handleOfficeResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSubmitPasswordResetRequest) return;
+    setSendingOfficeReq(true);
+    try {
+      const ok = await onSubmitPasswordResetRequest({
+        fullName: reqFullName,
+        identifier: reqIdentifier,
+        phone: reqPhone,
+        note: reqNote,
+      });
+      if (ok) {
+        setOfficeReqSent(true);
+        setReqFullName('');
+        setReqIdentifier('');
+        setReqPhone('');
+        setReqNote('');
+      }
+    } finally {
+      setSendingOfficeReq(false);
+    }
   };
 
   const handleSaveVideo = (e: React.FormEvent) => {
@@ -927,7 +994,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           በጽህፈት ቤት መለያ ይግቡ
                         </h2>
                         <p className="text-xs text-white/70 mt-1">
-                          የተጠቃሚ ስም (Username) እና የይለፍ ቃል (Password) ያስገቡ።
+                          የተጠቃሚ ስም (Username) ወይም ኢሜይል እና የይለፍ ቃል ያስገቡ።
                         </p>
                       </div>
 
@@ -937,7 +1004,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                             htmlFor="member-username"
                             className="block text-xs font-semibold text-white/85 mb-1.5"
                           >
-                            የተጠቃሚ ስም (Username)
+                            የተጠቃሚ ስም ወይም ኢሜይል (Username / Email)
                           </label>
                           <div className="relative">
                             <User className="w-4 h-4 text-white/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -948,7 +1015,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                               autoComplete="username"
                               value={username}
                               onChange={(e) => setUsername(e.target.value)}
-                              placeholder="bole.member"
+                              placeholder="bole.member ወይም name@gmail.com"
                               className="spatial-input w-full min-h-[48px] pl-10 pr-4 py-2.5 rounded-2xl text-base sm:text-sm font-mono-num focus:outline-none"
                             />
                           </div>
@@ -996,6 +1063,18 @@ export const HomePage: React.FC<HomePageProps> = ({
                       >
                         <LogIn className="w-4 h-4" />
                         {signingInMember ? 'በማረጋገጥ ላይ...' : 'ወደ ምዕመናን ገጽ ግባ'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmailResetStatus(null);
+                          setOfficeReqSent(false);
+                          setForgotOpen(true);
+                        }}
+                        className="w-full text-xs font-semibold text-[#8ef0d6] hover:underline py-1 cursor-pointer"
+                      >
+                        የይለፍ ቃል ረስተዋል? (ሪሴት / ጽህፈት ቤት ጥያቄ)
                       </button>
                     </form>
                   ) : (
@@ -1137,6 +1216,169 @@ export const HomePage: React.FC<HomePageProps> = ({
           </form>
         </div>
       )}
+
+      {/* FORGOT PASSWORD MODAL (Hybrid: Real Email Reset OR Secretariat Request) */}
+      {forgotOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/65 backdrop-blur-md"
+            onClick={() => setForgotOpen(false)}
+          >
+            <div
+              className="glass-strong w-full max-w-md rounded-[28px] p-5 sm:p-6 space-y-4 border border-white/18 shadow-2xl text-white max-h-[90vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-full bg-[#3cc4b4]/20 border border-[#8ef0d6]/35 flex items-center justify-center shrink-0">
+                    <KeyRound className="w-4 h-4 text-[#8ef0d6]" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold">የይለፍ ቃል ዳግም ማስጀመር</h3>
+                    <p className="text-[11px] text-white/65">በኢሜይል ወይም በጽህፈት ቤት በኩል</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="ዝጋ"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/10 border border-white/12 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setForgotTab('email')}
+                  className={`min-h-[38px] px-3 rounded-xl transition-colors ${
+                    forgotTab === 'email'
+                      ? 'bg-white text-[#0c2b27] shadow-sm'
+                      : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  በኢሜይል (ራስ-ሰር)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForgotTab('office')}
+                  className={`min-h-[38px] px-3 rounded-xl transition-colors ${
+                    forgotTab === 'office'
+                      ? 'bg-white text-[#0c2b27] shadow-sm'
+                      : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  ለጽህፈት ቤት ጥያቄ
+                </button>
+              </div>
+
+              {forgotTab === 'email' ? (
+                <form onSubmit={handleForgotEmailSubmit} className="space-y-3">
+                  <p className="text-xs text-white/75 leading-relaxed">
+                    መለያዎ በእውነተኛ ኢሜይል (ለምሳሌ Gmail) የተመዘገበ ከሆነ፣ ኢሜይሉን ያስገቡና የፓስወርድ ማስጀመሪያ ሊንክ ወዲያውኑ ይላክልዎታል።
+                  </p>
+                  <input
+                    type="email"
+                    required
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="name@gmail.com"
+                    className="spatial-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-sm focus:outline-none"
+                  />
+                  {emailResetStatus && (
+                    <p
+                      className={`text-xs rounded-xl px-3 py-2 border leading-relaxed flex items-start gap-2 ${
+                        emailResetStatus.ok
+                          ? 'text-[#8ef0d6] bg-[#3cc4b4]/15 border-[#8ef0d6]/30'
+                          : 'text-rose-300 bg-rose-500/15 border-rose-400/30'
+                      }`}
+                    >
+                      {emailResetStatus.ok && <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />}
+                      <span>{emailResetStatus.msg}</span>
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={sendingEmailReset}
+                    className="spatial-mint-btn w-full min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Mail className="w-4 h-4" />
+                    {sendingEmailReset ? 'በመላክ ላይ...' : 'የማስጀመሪያ ሊንክ ላክ'}
+                  </button>
+                </form>
+              ) : officeReqSent ? (
+                <div className="p-4 rounded-2xl bg-emerald-500/15 border border-[#8ef0d6]/35 space-y-2 text-center">
+                  <CheckCircle2 className="w-7 h-7 text-[#8ef0d6] mx-auto" />
+                  <p className="text-sm font-bold text-white">ጥያቄዎ ወደ ጽህፈት ቤት ደርሷል!</p>
+                  <p className="text-xs text-white/78 leading-relaxed">
+                    ጽህፈት ቤቱ መረጃዎን አረጋግጦ በሰጡት ስልክ ቁጥር ያነጋግርዎታል።
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setForgotOpen(false)}
+                    className="mt-2 min-h-[40px] px-5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold text-white"
+                  >
+                    እሺ፣ ዝጋ
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleOfficeResetSubmit} className="space-y-3">
+                  <p className="text-xs text-white/75 leading-relaxed">
+                    እውነተኛ ኢሜይል ከሌልዎት (በUsername ብቻ የሚገቡ ከሆነ)፣ መረጃዎን ለጽህፈት ቤት ይላኩ። ጽህፈት ቤቱ ጊዜያዊ ኮድ እንዲያገኙ ያግዝዎታል።
+                  </p>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={reqFullName}
+                    onChange={(e) => setReqFullName(e.target.value)}
+                    placeholder="ሙሉ ስምዎ"
+                    className="spatial-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-sm focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={reqIdentifier}
+                    onChange={(e) => setReqIdentifier(e.target.value)}
+                    placeholder="የተጠቃሚ ስም (Username) ወይም የባጅ ቁጥር"
+                    className="spatial-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-sm font-mono-num focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    minLength={6}
+                    maxLength={40}
+                    value={reqPhone}
+                    onChange={(e) => setReqPhone(e.target.value)}
+                    placeholder="ስልክ ቁጥርዎ (ጽህፈት ቤት እንዲደውል)"
+                    className="spatial-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-sm font-mono-num focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    maxLength={300}
+                    value={reqNote}
+                    onChange={(e) => setReqNote(e.target.value)}
+                    placeholder="ተጨማሪ ማብራሪያ (አማራጭ)"
+                    className="spatial-input w-full min-h-[44px] px-3.5 py-2 rounded-xl text-base sm:text-sm focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingOfficeReq || !onSubmitPasswordResetRequest}
+                    className="spatial-mint-btn w-full min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Send className="w-4 h-4" />
+                    {sendingOfficeReq ? 'በመላክ ላይ...' : 'ወደ ጽህፈት ቤት ላክ'}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </main>
   );
 };
