@@ -12,7 +12,6 @@ import {
   increment,
   limit,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -58,8 +57,10 @@ import {
   DEFAULT_PASTOR_POST,
   Department,
   DepartmentMessage,
+  DepartmentRosterEntry,
   DepartmentSecret,
   DeptId,
+  DeptStatusValue,
   DirectMessage,
   EMPTY_DEPT_STATUS,
   EventCategory,
@@ -79,6 +80,13 @@ import {
   normalizeAbsences,
   normalizeDeptStatus,
 } from './types';
+import firebaseConfig from '../firebase-applet-config.json';
+import {
+  completeFirstLoginPasswordChange,
+  createMemberAccountWithoutAdminLogout,
+  isSyntheticMemberEmail,
+  signInMemberWithId,
+} from './utils/firebaseMemberAuth';
 import {
   deriveMemberLoginKey,
   generateMemberDocId,
@@ -220,6 +228,7 @@ function AppContent() {
   const [departmentSecrets, setDepartmentSecrets] = useState<Record<DeptId, DepartmentSecret>>(
     DEFAULT_DEPARTMENT_SECRETS
   );
+  const [leaderDeptIds, setLeaderDeptIds] = useState<DeptId[]>([]);
   const [deptMessages, setDeptMessages] = useState<Record<DeptId, DepartmentMessage[]>>(() =>
     ALL_DEPT_IDS.reduce(
       (acc, id) => {
@@ -229,6 +238,21 @@ function AppContent() {
       {} as Record<DeptId, DepartmentMessage[]>
     )
   );
+  const [deptRoster, setDeptRoster] = useState<Record<DeptId, DepartmentRosterEntry[]>>(() =>
+    ALL_DEPT_IDS.reduce(
+      (acc, id) => {
+        acc[id] = [];
+        return acc;
+      },
+      {} as Record<DeptId, DepartmentRosterEntry[]>
+    )
+  );
+  const [memberRosterStatus, setMemberRosterStatus] = useState<
+    Partial<Record<DeptId, DeptStatusValue>>
+  >({});
+  const [memberRosterAbsences, setMemberRosterAbsences] = useState<
+    Partial<Record<DeptId, number>>
+  >({});
   const [currentMember, setCurrentMember] = useState<Member | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [directMessages, setDirectMessages] = useState<DirectMessage[]>([]);
@@ -396,13 +420,26 @@ function AppContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  // Firebase Auth listener (Leadership / Staff)
+  // Firebase Auth listener (Leadership / Staff AND Firebase-Auth Members)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       setAuthReady(true);
       if (!firebaseUser) {
         initialStaffRoutedRef.current = false;
+        setMemberSession(null);
+      } else if (isSyntheticMemberEmail(firebaseUser.email)) {
+        const derivedUsername = (firebaseUser.email || '').split('@')[0] || 'member';
+        setMemberSession((prev) =>
+          prev && prev.memberId === firebaseUser.uid
+            ? prev
+            : {
+                memberId: firebaseUser.uid,
+                username: derivedUsername,
+                badgeCode: '',
+                loginKey: 'firebase-auth',
+              }
+        );
       }
     });
     return () => unsub();
@@ -422,14 +459,15 @@ function AppContent() {
     isBootstrappedAdmin ||
     (Boolean(user?.emailVerified) && churchConfig.membershipEmails.includes(userEmailLower));
   const isAnyAdmin = isBootstrappedAdmin || isPastor || isFinance || isMembershipAdmin;
+  const isDeptLeader = leaderDeptIds.length > 0;
 
-  // Smart default landing route for authenticated staff / members
+  // Smart default landing route for authenticated staff / leaders / members
   useEffect(() => {
     if (memberSession && !user) {
       if (route !== 'member') navigateTo('member');
       return;
     }
-    if (!authReady || !user || !isAnyAdmin || initialStaffRoutedRef.current) return;
+    if (!authReady || !user || (!isAnyAdmin && !isDeptLeader) || initialStaffRoutedRef.current) return;
 
     const explicitHash = parseHashRoute();
     const isBadgeLink = Boolean(parseBadgeHashId());
@@ -454,6 +492,7 @@ function AppContent() {
     authReady,
     isAnyAdmin,
     isBootstrappedAdmin,
+    isDeptLeader,
     isFinance,
     isMembershipAdmin,
     isPastor,
@@ -513,7 +552,8 @@ function AppContent() {
           const sSnap = await getDoc(sRef);
           if (!cancelled && !sSnap.exists()) {
             await setDoc(sRef, {
-              ...DEFAULT_DEPARTMENT_SECRETS[dept.id],
+              deptId: dept.id,
+              leaderEmail: '',
               updatedAt: serverTimestamp(),
             });
           }
@@ -631,6 +671,7 @@ function AppContent() {
       setMinistryReports([]);
       setChurchAssets([]);
       setChurchExpenses([]);
+      setLeaderDeptIds([]);
       return;
     }
 
@@ -691,11 +732,11 @@ function AppContent() {
     if (isAnyAdmin) {
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'prayers'), orderBy('createdAt', 'desc')),
+          collection(db, 'prayers'),
           (snap) => {
             const list: PrayerRequest[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as PrayerRequest), id: d.id }));
-            setPrayers(list);
+            setPrayers(sortDescByCreatedAt(list));
           },
           (err) => console.warn('Admin prayers read skipped:', err.message)
         )
@@ -757,11 +798,11 @@ function AppContent() {
 
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'members'), orderBy('createdAt', 'desc')),
+          collection(db, 'members'),
           (snap) => {
             const list: Member[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as Member), id: d.id }));
-            setMembers(list);
+            setMembers(sortDescByCreatedAt(list));
           },
           (err) => console.warn('Members read skipped:', err.message)
         )
@@ -769,11 +810,11 @@ function AppContent() {
 
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'receipts'), orderBy('createdAt', 'desc')),
+          collection(db, 'receipts'),
           (snap) => {
             const list: TitheReceipt[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as TitheReceipt), id: d.id }));
-            setReceipts(list);
+            setReceipts(sortDescByCreatedAt(list));
           },
           (err) => console.warn('Admin receipts read skipped:', err.message)
         )
@@ -781,11 +822,11 @@ function AppContent() {
 
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'attendance'), orderBy('createdAt', 'desc')),
+          collection(db, 'attendance'),
           (snap) => {
             const list: AttendanceRecord[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as AttendanceRecord), id: d.id }));
-            setAttendanceRecords(list);
+            setAttendanceRecords(sortDescByCreatedAt(list));
           },
           (err) => console.warn('Attendance read skipped:', err.message)
         )
@@ -793,11 +834,11 @@ function AppContent() {
 
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'ministry_reports'), orderBy('createdAt', 'desc')),
+          collection(db, 'ministry_reports'),
           (snap) => {
             const list: MinistryReport[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as MinistryReport), id: d.id }));
-            setMinistryReports(list);
+            setMinistryReports(sortDescByCreatedAt(list));
           },
           (err) => console.warn('Ministry reports read skipped:', err.message)
         )
@@ -805,11 +846,11 @@ function AppContent() {
 
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'church_assets'), orderBy('createdAt', 'desc')),
+          collection(db, 'church_assets'),
           (snap) => {
             const list: ChurchAsset[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as ChurchAsset), id: d.id }));
-            setChurchAssets(list);
+            setChurchAssets(sortDescByCreatedAt(list));
           },
           (err) => console.warn('Church assets read skipped:', err.message)
         )
@@ -817,15 +858,42 @@ function AppContent() {
 
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'church_expenses'), orderBy('createdAt', 'desc')),
+          collection(db, 'church_expenses'),
           (snap) => {
             const list: ChurchExpense[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as ChurchExpense), id: d.id }));
-            setChurchExpenses(list);
+            setChurchExpenses(sortDescByCreatedAt(list));
           },
           (err) => console.warn('Church expenses read skipped:', err.message)
         )
       );
+    } else if (user?.emailVerified && user.email) {
+      const normalizedEmail = user.email.trim().toLowerCase();
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'department_secrets'), where('leaderEmail', '==', normalizedEmail)),
+          (snap) => {
+            const assigned: DeptId[] = [];
+            const next = { ...DEFAULT_DEPARTMENT_SECRETS };
+            snap.forEach((d) => {
+              const id = d.id as DeptId;
+              assigned.push(id);
+              next[id] = {
+                ...(d.data() as DepartmentSecret),
+                deptId: id,
+              };
+            });
+            setLeaderDeptIds(assigned);
+            setDepartmentSecrets(next);
+          },
+          (err) => {
+            setLeaderDeptIds([]);
+            console.warn('Leader assignment check skipped:', err.message);
+          }
+        )
+      );
+    } else {
+      setLeaderDeptIds([]);
     }
 
     return () => {
@@ -884,17 +952,140 @@ function AppContent() {
     return () => unsub();
   }, [activeMemberId, authReady, isAnyAdmin, previewMemberId]);
 
-  // Subscribe ONLY to department messages where the member is approved (or Admin)
+  // Subscribe to ALL 10 of the logged-in member's own fixed roster docs (single source of truth for Member view & revocation)
+  useEffect(() => {
+    if (!authReady || !activeMemberId) {
+      setMemberRosterStatus({});
+      setMemberRosterAbsences({});
+      return;
+    }
+    const unsubs = ALL_DEPT_IDS.map((deptId) =>
+      onSnapshot(
+        doc(db, 'departments', deptId, 'roster', activeMemberId),
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data() as Partial<DepartmentRosterEntry>;
+            const st = data.status;
+            setMemberRosterStatus((prev) => ({
+              ...prev,
+              [deptId]: st === 'approved' || st === 'pending' ? st : 'none',
+            }));
+            setMemberRosterAbsences((prev) => ({
+              ...prev,
+              [deptId]: Math.max(0, Math.floor(Number(data.absences || 0))),
+            }));
+          } else {
+            setMemberRosterStatus((prev) => ({ ...prev, [deptId]: 'none' }));
+            setMemberRosterAbsences((prev) => ({ ...prev, [deptId]: 0 }));
+          }
+        },
+        (err) => console.warn(`Roster status check (${deptId}) skipped:`, err.message)
+      )
+    );
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+  }, [activeMemberId, authReady]);
+
+  // Subscribe to PII-free department roster for ALL 10 depts when Admin (Pastor/Admin/Leader views), or assigned depts for leaders
+  const rosterWatchKey = useMemo(() => {
+    if (!authReady || !user) return '';
+    if (isAnyAdmin) return ALL_DEPT_IDS.join(',');
+    return leaderDeptIds.join(',');
+  }, [authReady, isAnyAdmin, leaderDeptIds, user]);
+
+  useEffect(() => {
+    if (!authReady || !user || !rosterWatchKey) return;
+    const deptIds = rosterWatchKey.split(',').filter(Boolean) as DeptId[];
+    const unsubs = deptIds.map((deptId) =>
+      onSnapshot(
+        query(collection(db, 'departments', deptId, 'roster'), where('deptId', '==', deptId)),
+        (snap) => {
+          const list: DepartmentRosterEntry[] = [];
+          snap.forEach((d) =>
+            list.push({ ...(d.data() as DepartmentRosterEntry), memberId: d.id, deptId })
+          );
+          setDeptRoster((prev) => ({
+            ...prev,
+            [deptId]: list.sort((a, b) => a.fullName.localeCompare(b.fullName)),
+          }));
+        },
+        (err) => console.warn(`Dept ${deptId} roster read skipped:`, err.message)
+      )
+    );
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+  }, [authReady, rosterWatchKey, user]);
+
+  // For non-admin department leaders: subscribe to attendance & ministry_reports scoped strictly to their deptId(s)
+  const leaderDeptKey = useMemo(() => leaderDeptIds.join(','), [leaderDeptIds]);
+  useEffect(() => {
+    if (!authReady || !user || isAnyAdmin || !leaderDeptKey) return;
+    const deptIds = leaderDeptKey.split(',').filter(Boolean) as DeptId[];
+    const attByDept: Partial<Record<DeptId, AttendanceRecord[]>> = {};
+    const repByDept: Partial<Record<DeptId, MinistryReport[]>> = {};
+    const unsubs: (() => void)[] = [];
+
+    deptIds.forEach((deptId) => {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'attendance'), where('deptId', '==', deptId)),
+          (snap) => {
+            const list: AttendanceRecord[] = [];
+            snap.forEach((d) => list.push({ ...(d.data() as AttendanceRecord), id: d.id }));
+            attByDept[deptId] = list;
+            const merged = Object.values(attByDept).flat() as AttendanceRecord[];
+            setAttendanceRecords(sortDescByCreatedAt(merged));
+          },
+          (err) => console.warn(`Leader attendance (${deptId}) read skipped:`, err.message)
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'ministry_reports'), where('deptId', '==', deptId)),
+          (snap) => {
+            const list: MinistryReport[] = [];
+            snap.forEach((d) => list.push({ ...(d.data() as MinistryReport), id: d.id }));
+            repByDept[deptId] = list;
+            const merged = Object.values(repByDept).flat() as MinistryReport[];
+            setMinistryReports(sortDescByCreatedAt(merged));
+          },
+          (err) => console.warn(`Leader reports (${deptId}) read skipped:`, err.message)
+        )
+      );
+    });
+
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+  }, [authReady, isAnyAdmin, leaderDeptKey, user]);
+
+  // Subscribe ONLY to department messages where roster.status == 'approved', assigned leader, or Admin
   const approvedDeptKey = useMemo(() => {
     if (!isAuthenticated) return '';
     if (isAnyAdmin) return ALL_DEPT_IDS.join(',');
-    return ALL_DEPT_IDS.filter((id) => currentMember?.deptStatus?.[id] === 'approved').join(',');
-  }, [currentMember?.deptStatus, isAnyAdmin, isAuthenticated]);
+    const approved = ALL_DEPT_IDS.filter((id) => memberRosterStatus[id] === 'approved');
+    return Array.from(new Set([...approved, ...leaderDeptIds])).join(',');
+  }, [isAnyAdmin, isAuthenticated, leaderDeptIds, memberRosterStatus]);
 
   useEffect(() => {
-    if (!authReady || !isAuthenticated || !approvedDeptKey) return;
-    const deptIds = approvedDeptKey.split(',').filter(Boolean) as DeptId[];
-    const unsubs = deptIds.map((deptId) =>
+    if (!authReady || !isAuthenticated) return;
+    const allowedSet = new Set(approvedDeptKey.split(',').filter(Boolean) as DeptId[]);
+    // Immediately clear messages for any department the user no longer has access to (e.g. removed by leader)
+    setDeptMessages((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      ALL_DEPT_IDS.forEach((id) => {
+        if (!allowedSet.has(id) && next[id].length > 0) {
+          next[id] = [];
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+    if (allowedSet.size === 0) return;
+    const unsubs = Array.from(allowedSet).map((deptId) =>
       onSnapshot(
         query(collection(db, 'departments', deptId, 'messages'), where('deptId', '==', deptId)),
         (snap) => {
@@ -913,55 +1104,71 @@ function AppContent() {
   // ================= AUTH HANDLERS =================
   const handleMemberLogin = async (rawUsername: string, rawPassword: string) => {
     const cleanUser = normalizeUsername(rawUsername);
-    if (!isValidUsername(cleanUser) || rawPassword.length < 4) {
-      showToast('የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል ነው።', true);
+    if (!isValidUsername(cleanUser) || rawPassword.length < 6) {
+      showToast('የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል ነው (ቢያንስ 6 ፊደላት/ቁጥሮች)።', true);
       return;
     }
     setSigningInMember(true);
     try {
-      const loginKey = await deriveMemberLoginKey(cleanUser, rawPassword);
-      const loginSnap = await getDoc(doc(db, 'member_logins', loginKey));
-      if (!loginSnap.exists()) {
-        showToast('የተጠቃሚ ስም ወይም የይለፍ ቃል አልተዛመደም፤ እባክዎ ደግመው ይሞክሩ።', true);
-        return;
-      }
-      const loginData = loginSnap.data() as MemberLoginDoc;
-      if (!loginData.active || loginData.username !== cleanUser) {
-        showToast('ይህ የአባልነት መግቢያ ንቁ አይደለም፤ እባክዎ ጽህፈት ቤቱን ያነጋግሩ።', true);
-        return;
-      }
+      // Authenticate via real Firebase Authentication (synthetic email mapped from member username)
+      const cred = await signInMemberWithId(cleanUser, rawPassword);
+      const memberUid = cred.user.uid;
 
-      // Eagerly load member profile so badge & tabs appear immediately without lag flash
+      let badgeCode = '';
       try {
-        const mSnap = await getDoc(doc(db, 'members', loginData.memberId));
-        if (mSnap.exists()) {
-          const mData = { ...(mSnap.data() as Member), id: mSnap.id };
-          if (mData.active === false) {
-            showToast('ይህ የአባልነት መግቢያ በጽህፈት ቤት ታግዷል።', true);
-            return;
-          }
-          setCurrentMember(mData);
+        const mSnap = await getDoc(doc(db, 'members', memberUid));
+        if (!mSnap.exists()) {
+          await signOut(auth).catch(() => {});
+          showToast('የአባልነት መዝገብዎ አልተገኘም፤ እባክዎ ጽህፈት ቤቱን ያነጋግሩ።', true);
+          return;
         }
+        const mData = { ...(mSnap.data() as Member), id: mSnap.id };
+        if (mData.active === false) {
+          await signOut(auth).catch(() => {});
+          showToast('ይህ የአባልነት መግቢያ በጽህፈት ቤት ታግዷል።', true);
+          return;
+        }
+        badgeCode = mData.badgeCode || '';
+        setCurrentMember(mData);
       } catch (err) {
-        console.warn('Eager member profile load skipped:', err);
-      }
-
-      // Sign out any lingering Google staff session so member stays cleanly scoped to Member Portal
-      if (user) {
-        await signOut(auth).catch(() => {});
+        console.warn('Member profile load after Firebase Auth login failed:', err);
+        showToast('መገለጫዎን ማንበብ አልተቻለም። እባክዎ እንደገና ይሞክሩ።', true);
+        return;
       }
 
       setMemberSession({
-        memberId: loginData.memberId,
-        username: loginData.username,
-        badgeCode: loginData.badgeCode,
-        loginKey,
+        memberId: memberUid,
+        username: cleanUser,
+        badgeCode,
+        loginKey: 'firebase-auth',
       });
       navigateTo('member');
-      showToast(`እንኳን ደህና መጡ @${loginData.username}!`);
+      showToast(`እንኳን ደህና መጡ @${cleanUser}!`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'መግባት አልተቻለም።';
-      showToast(`የመግቢያ ስህተት፡ ${message}`, true);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/operation-not-allowed') {
+        showToast(
+          'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።',
+          true
+        );
+      } else if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        showToast(
+          'የተጠቃሚ ስም ወይም ኮድ አልተዛመደም። ነባር አባል ከሆኑ ጽህፈት ቤቱ አዲስ የFirebase Auth ኮድ እንዲሰጥዎት ያነጋግሩ።',
+          true
+        );
+      } else if (code === 'auth/too-many-requests') {
+        showToast('በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።', true);
+      } else {
+        const message = err instanceof Error ? err.message : 'መግባት አልተቻለም።';
+        showToast(`የመግቢያ ስህተት፡ ${message}`, true);
+      }
     } finally {
       setSigningInMember(false);
     }
@@ -1051,29 +1258,147 @@ function AppContent() {
     setRoute('member');
   };
 
+  // Single source of truth for Pastor/Admin/Member UI: overlay roster status & absences onto member records
+  const rosterByDeptAndMember = useMemo(() => {
+    const map = new Map<string, DepartmentRosterEntry>();
+    ALL_DEPT_IDS.forEach((deptId) => {
+      (deptRoster[deptId] || []).forEach((r) => {
+        map.set(`${deptId}__${r.memberId}`, r);
+      });
+    });
+    return map;
+  }, [deptRoster]);
+
+  const membersWithRoster = useMemo<Member[]>(() => {
+    if (!isAnyAdmin) return members;
+    return members.map((m) => {
+      const deptStatus: Partial<Record<DeptId, DeptStatusValue>> = {};
+      const absences: Partial<Record<DeptId, number>> = {};
+      ALL_DEPT_IDS.forEach((deptId) => {
+        const entry = rosterByDeptAndMember.get(`${deptId}__${m.id}`);
+        deptStatus[deptId] = entry?.status || 'none';
+        absences[deptId] = entry?.absences ?? 0;
+      });
+      return { ...m, deptStatus, absences };
+    });
+  }, [isAnyAdmin, members, rosterByDeptAndMember]);
+
+  // Count legacy members.deptStatus entries ('approved'|'pending') missing from roster (for pre-publish backfill awareness)
+  const unsyncedRosterCount = useMemo(() => {
+    if (!isAnyAdmin) return 0;
+    let count = 0;
+    members.forEach((m) => {
+      ALL_DEPT_IDS.forEach((deptId) => {
+        const legacySt = m.deptStatus?.[deptId];
+        if (legacySt === 'approved' || legacySt === 'pending') {
+          if (!rosterByDeptAndMember.has(`${deptId}__${m.id}`)) {
+            count += 1;
+          }
+        }
+      });
+    });
+    return count;
+  }, [isAnyAdmin, members, rosterByDeptAndMember]);
+
   const effectiveMember = useMemo(() => {
-    if (memberSession) return currentMember;
+    if (memberSession && currentMember) {
+      const deptStatus: Partial<Record<DeptId, DeptStatusValue>> = {};
+      const absences: Partial<Record<DeptId, number>> = {};
+      ALL_DEPT_IDS.forEach((deptId) => {
+        deptStatus[deptId] = memberRosterStatus[deptId] || 'none';
+        absences[deptId] = memberRosterAbsences[deptId] ?? 0;
+      });
+      return { ...currentMember, deptStatus, absences };
+    }
     if (isAnyAdmin && previewMemberId) {
-      return members.find((m) => m.id === previewMemberId) || null;
+      return membersWithRoster.find((m) => m.id === previewMemberId) || null;
     }
     return null;
-  }, [currentMember, isAnyAdmin, memberSession, members, previewMemberId]);
+  }, [
+    currentMember,
+    isAnyAdmin,
+    memberRosterAbsences,
+    memberRosterStatus,
+    memberSession,
+    membersWithRoster,
+    previewMemberId,
+  ]);
 
   // ================= FIRESTORE MUTATION HANDLERS =================
-  const handleRequestJoinDept = async (deptId: DeptId) => {
-    if (!effectiveMember) return;
-    const nextStatus = {
-      ...normalizeDeptStatus(effectiveMember.deptStatus),
-      [deptId]: 'pending' as const,
-    };
+  const reportMutationError = useCallback(
+    (err: unknown, opType: OperationType, path: string, actionLabel: string) => {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      console.error(`Firestore ${opType} failed (${path}):`, err);
+      if (code === 'permission-denied' || rawMsg.toLowerCase().includes('permission')) {
+        showToast(
+          `${actionLabel} አልተቻለም — ፈቃድ ተከልክሏል። የዘመነው firestore.rules በ Firebase Console Publish መደረጉን ያረጋግጡ።`,
+          true
+        );
+      } else if (code === 'unavailable' || rawMsg.toLowerCase().includes('offline')) {
+        showToast(`${actionLabel} አልተቻለም — የኢንተርኔት ግንኙነትዎን ያረጋግጡ።`, true);
+      } else {
+        showToast(`${actionLabel} አልተቻለም፡ ${rawMsg.slice(0, 120)}`, true);
+      }
+    },
+    [showToast]
+  );
+
+  const handleRequestJoinDept = async (deptId: DeptId): Promise<boolean> => {
+    if (!effectiveMember) {
+      showToast('ህብረት ለመጠየቅ እባክዎ በአባልነት መለያዎ ይግቡ።', true);
+      return false;
+    }
+    const deptName = departments.find((d) => d.id === deptId)?.name || deptId;
+    const rosterRef = doc(db, 'departments', deptId, 'roster', effectiveMember.id);
+    const safeName = (effectiveMember.fullName || 'አባል').trim().slice(0, 120);
+    const currentStatus = memberRosterStatus[deptId] || 'none';
+    const currentAbs = Math.min(500, Math.max(0, Math.floor(Number(memberRosterAbsences[deptId] || 0))));
     try {
-      await updateDoc(doc(db, 'members', effectiveMember.id), {
-        deptStatus: nextStatus,
-        updatedAt: serverTimestamp(),
-      });
-      showToast('የመቀላቀል ጥያቄዎ ለህብረቱ መሪ ተልኳል።');
+      if (currentStatus === 'approved') {
+        showToast(`ቀድሞውኑ የ${deptName} ጸደቀ አባል ነዎት።`);
+        return true;
+      }
+      if (currentStatus === 'pending') {
+        showToast(`የ${deptName} ጥያቄዎ ቀድሞ ተልኳል።`);
+        return true;
+      }
+      // Single source of truth: write join request strictly to departments/{deptId}/roster/{uid}
+      const existingSnap = await getDoc(rosterRef).catch(() => null);
+      if (existingSnap && existingSnap.exists()) {
+        await updateDoc(rosterRef, {
+          fullName: safeName,
+          status: 'pending',
+          absences: Math.min(
+            500,
+            Math.max(0, Math.floor(Number((existingSnap.data() as Partial<DepartmentRosterEntry>).absences || 0)))
+          ),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(rosterRef, {
+          memberId: effectiveMember.id,
+          deptId,
+          fullName: safeName,
+          status: 'pending',
+          absences: currentAbs,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      setMemberRosterStatus((prev) => ({ ...prev, [deptId]: 'pending' }));
+      showToast(`ወደ ${deptName} የመቀላቀል ጥያቄዎ ለህብረቱ መሪ ተልኳል!`);
+      return true;
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `members/${effectiveMember.id}`);
+      reportMutationError(
+        err,
+        OperationType.WRITE,
+        `departments/${deptId}/roster/${effectiveMember.id}`,
+        `ወደ ${deptName} የመቀላቀል ጥያቄ`
+      );
+      return false;
     }
   };
 
@@ -1090,7 +1415,7 @@ function AppContent() {
         showToast('አሜን! የዕለቱን የጸሎት ርዕስ አብረው ስለጸለዩ እግዚአብሔር ይባርክዎ።');
         return;
       }
-      handleFirestoreError(err, OperationType.UPDATE, 'church_content/pastor_post');
+      reportMutationError(err, OperationType.UPDATE, 'church_content/pastor_post', 'የዕለቱ ጸሎት ምዝገባ');
     }
   };
 
@@ -1103,7 +1428,7 @@ function AppContent() {
         });
         showToast(`ለ"${event.title}" መገኘትዎ ተመዝግቧል! እንኳን ደህና መጡ።`);
       } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `church_events/${event.id}`);
+        reportMutationError(err, OperationType.UPDATE, `church_events/${event.id}`, 'የመገኘት ምዝገባ');
       }
       return;
     }
@@ -1138,16 +1463,21 @@ function AppContent() {
       await addDoc(collection(db, 'church_events'), eventData);
       showToast(`አዲሱ ፕሮግራም "${payload.title}" ለምዕመናን ታትሟል!`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'church_events');
+      reportMutationError(err, OperationType.CREATE, 'church_events', 'ፕሮግራም መፍጠር');
     }
   };
 
   const handleDeleteEvent = async (eventId: string) => {
+    if (!firestoreEventIds.includes(eventId)) {
+      setChurchEvents((prev) => prev.filter((ev) => ev.id !== eventId));
+      showToast('የናሙና ፕሮግራሙ ከዝርዝሩ ተወግዷል።');
+      return;
+    }
     try {
       await deleteDoc(doc(db, 'church_events', eventId));
       showToast('ፕሮግራሙ ተሰርዟል።');
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `church_events/${eventId}`);
+      reportMutationError(err, OperationType.DELETE, `church_events/${eventId}`, 'ፕሮግራም መሰረዝ');
     }
   };
 
@@ -1185,7 +1515,7 @@ function AppContent() {
       });
       showToast(`"${cleanTitle}" ለምዕመናን በዕለቱ መዝሙር ዝርዝር ላይ ታትሟል!`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'church_songs');
+      reportMutationError(err, OperationType.CREATE, 'church_songs', 'መዝሙር መጨመር');
     }
   };
 
@@ -1194,7 +1524,7 @@ function AppContent() {
       await deleteDoc(doc(db, 'church_songs', songId));
       showToast('መዝሙሩ ከዕለቱ ዝርዝር ተሰርዟል።');
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `church_songs/${songId}`);
+      reportMutationError(err, OperationType.DELETE, `church_songs/${songId}`, 'መዝሙር መሰረዝ');
     }
   };
 
@@ -1204,17 +1534,18 @@ function AppContent() {
     ref: string;
   }) => {
     if (!effectiveMember) return;
-    const receiptPath = `receipts/${payload.ref}`;
+    const cleanRef = payload.ref.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const receiptPath = `receipts/${cleanRef}`;
     try {
-      await setDoc(doc(db, 'receipts', payload.ref), {
+      await setDoc(doc(db, 'receipts', cleanRef), {
         ownerUid: effectiveMember.id,
         memberId: effectiveMember.id,
         memberName: effectiveMember.fullName,
         phone: effectiveMember.phone,
-        method: payload.ref.startsWith('FT') ? 'CBE Mobile' : 'Telebirr',
+        method: cleanRef.startsWith('FT') ? 'CBE Mobile' : 'Telebirr',
         type: payload.type,
         amount: payload.amount,
-        ref: payload.ref,
+        ref: cleanRef,
         status: 'pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1224,12 +1555,12 @@ function AppContent() {
       if (err instanceof Error && err.message.toLowerCase().includes('permission')) {
         setBlockedFraudCount((c) => c + 1);
         showToast(
-          `ማስጠንቀቂያ! የትራንዛክሽን ቁጥር (${payload.ref}) ቀድሞ ተመዝግቧል ወይም አልተፈቀደም።`,
+          `ማስጠንቀቂያ! የትራንዛክሽን ቁጥር (${cleanRef}) ቀድሞ ተመዝግቧል ወይም አልተፈቀደም።`,
           true
         );
         return;
       }
-      handleFirestoreError(err, OperationType.CREATE, receiptPath);
+      reportMutationError(err, OperationType.CREATE, receiptPath, 'ደረሰኝ መላክ');
     }
   };
 
@@ -1239,7 +1570,10 @@ function AppContent() {
     isAnonymous: boolean;
   }) => {
     const authorUid = effectiveMember?.id || user?.uid;
-    if (!authorUid) return;
+    if (!authorUid) {
+      showToast('ጸሎት ለመላክ እባክዎ በመለያዎ ይግቡ።', true);
+      return;
+    }
     const memberDepts = ALL_DEPT_IDS.filter(
       (id) =>
         effectiveMember?.deptStatus?.[id] === 'approved' ||
@@ -1266,7 +1600,7 @@ function AppContent() {
           : 'የጸሎት ርዕስዎ በሚስጥር ለመጋቢው ተልኳል።'
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'prayers');
+      reportMutationError(err, OperationType.CREATE, 'prayers', 'የጸሎት ርዕስ መላክ');
     }
   };
 
@@ -1278,7 +1612,7 @@ function AppContent() {
       });
       showToast('አሜን! አብረው ስለጸለዩ እግዚአብሔር ይባርክዎ።');
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `prayers/${prayer.id}`);
+      reportMutationError(err, OperationType.UPDATE, `prayers/${prayer.id}`, 'አሜን መመዝገብ');
     }
   };
 
@@ -1289,10 +1623,11 @@ function AppContent() {
         read: true,
       });
     } catch (err) {
-      handleFirestoreError(
+      reportMutationError(
         err,
         OperationType.UPDATE,
-        `members/${effectiveMember.id}/direct_messages/${msgId}`
+        `members/${effectiveMember.id}/direct_messages/${msgId}`,
+        'መልዕክት ምልክት ማድረግ'
       );
     }
   };
@@ -1300,34 +1635,56 @@ function AppContent() {
   const handlePublishPastorPost = async (post: Omit<PastorPost, 'updatedBy' | 'updatedAt'>) => {
     if (!user) return;
     try {
-      await setDoc(doc(db, 'church_content', 'pastor_post'), {
-        title: post.title,
-        verse: post.verse,
-        body: post.body,
-        bibleReading: post.bibleReading || '',
-        urgentAnnouncement: post.urgentAnnouncement || '',
-        dailyPrayerCount: Number(post.dailyPrayerCount ?? pastorPost.dailyPrayerCount ?? 0),
-        weeklyProgram: post.weeklyProgram,
-        specialProgram: post.specialProgram,
-        announcement: post.announcement,
-        prayer: post.prayer,
-        updatedBy: user.uid,
-        updatedAt: serverTimestamp(),
-      });
+      try {
+        await setDoc(doc(db, 'church_content', 'pastor_post'), {
+          title: post.title,
+          verse: post.verse,
+          body: post.body,
+          bibleReading: post.bibleReading || '',
+          urgentAnnouncement: post.urgentAnnouncement || '',
+          dailyPrayerCount: Number(post.dailyPrayerCount ?? pastorPost.dailyPrayerCount ?? 0),
+          weeklyProgram: post.weeklyProgram,
+          specialProgram: post.specialProgram,
+          announcement: post.announcement,
+          prayer: post.prayer,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (firstErr) {
+        const code =
+          typeof firstErr === 'object' && firstErr !== null && 'code' in firstErr
+            ? String((firstErr as { code?: unknown }).code || '')
+            : '';
+        if (code === 'permission-denied') {
+          await setDoc(doc(db, 'church_content', 'pastor_post'), {
+            title: post.title,
+            verse: post.verse,
+            body: post.body,
+            weeklyProgram: post.weeklyProgram,
+            specialProgram: post.specialProgram,
+            announcement: post.announcement,
+            prayer: post.prayer,
+            updatedBy: user.uid,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          throw firstErr;
+        }
+      }
       showToast('የመጋቢው የዕለት መልዕክት፣ አስቸኳይ ማስታወቂያ እና የመጽሐፍ ቅዱስ ንባብ ተሰራጭተዋል!');
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'church_content/pastor_post');
+      reportMutationError(err, OperationType.WRITE, 'church_content/pastor_post', 'የዕለቱ መልዕክት ማተም');
     }
   };
 
   const handleUpdateDepartmentControl = async (
     deptId: DeptId,
     leader: string,
-    leaderEmail: string,
-    accessCode: string
+    leaderEmail: string
   ) => {
     const dept = departments.find((d) => d.id === deptId);
     if (!dept) return;
+    const cleanEmail = leaderEmail.trim().toLowerCase();
     try {
       await setDoc(
         doc(db, 'departments', deptId),
@@ -1346,13 +1703,16 @@ function AppContent() {
 
       await setDoc(doc(db, 'department_secrets', deptId), {
         deptId,
-        leaderEmail: leaderEmail.trim().toLowerCase() || `${deptId}@bolefgbc.org`,
-        accessCode: accessCode.trim().toUpperCase() || 'PIN-101',
+        leaderEmail: cleanEmail,
         updatedAt: serverTimestamp(),
       });
-      showToast(`የ${dept.name} መሪ መረጃ እና ኮድ (${accessCode.toUpperCase()}) ተዘምኗል!`);
+      showToast(
+        cleanEmail
+          ? `የ${dept.name} መሪ እና የFirebase Auth ኢሜይል (${cleanEmail}) ተዘምኗል!`
+          : `የ${dept.name} መሪ መረጃ ተዘምኗል (የመሪ ኢሜይል አልተመደበም)።`
+      );
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `departments/${deptId}`);
+      reportMutationError(err, OperationType.WRITE, `departments/${deptId}`, 'የዘርፍ መሪ መረጃ ማዘመን');
     }
   };
 
@@ -1364,7 +1724,7 @@ function AppContent() {
       });
       showToast('የጸሎት ሁኔታ ተዘምኗል።');
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `prayers/${prayer.id}`);
+      reportMutationError(err, OperationType.UPDATE, `prayers/${prayer.id}`, 'የጸሎት ሁኔታ ማዘመን');
     }
   };
 
@@ -1381,7 +1741,12 @@ function AppContent() {
       });
       showToast(`ቀጥታ የእረኝነት መልዕክት ለ ${member.fullName} ተልኳል!`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, `members/${member.id}/direct_messages`);
+      reportMutationError(
+        err,
+        OperationType.CREATE,
+        `members/${member.id}/direct_messages`,
+        'የእረኝነት መልዕክት መላክ'
+      );
     }
   };
 
@@ -1398,7 +1763,7 @@ function AppContent() {
       });
       showToast(`የ${member.fullName} የእረኝነት ክትትል ሁኔታ ተዘምኗል።`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `members/${member.id}`);
+      reportMutationError(err, OperationType.UPDATE, `members/${member.id}`, 'የእረኝነት ክትትል ማዘመን');
     }
   };
 
@@ -1429,7 +1794,7 @@ function AppContent() {
       });
       showToast(`የ${payload.deptName} ሪፖርት ለዋና መጋቢው ተልኳል!`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'ministry_reports');
+      reportMutationError(err, OperationType.CREATE, 'ministry_reports', 'ሪፖርት መላክ');
     }
   };
 
@@ -1442,27 +1807,62 @@ function AppContent() {
       });
       showToast(`የ"${report.title}" ሪፖርት በመጋቢው ታይቷል ተብሎ ምልክት ተደርጓል።`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `ministry_reports/${report.id}`);
+      reportMutationError(err, OperationType.UPDATE, `ministry_reports/${report.id}`, 'ሪፖርት ማጽደቅ');
     }
   };
 
   const handleDecideMemberJoin = async (
-    member: Member,
+    target: { id: string; fullName: string; deptStatus?: Member['deptStatus']; absences?: Member['absences'] },
     deptId: DeptId,
     decision: 'approved' | 'none'
   ) => {
+    const rosterRef = doc(db, 'departments', deptId, 'roster', target.id);
+    const existingRoster = (deptRoster[deptId] || []).find((r) => r.memberId === target.id);
     try {
-      await updateDoc(doc(db, 'members', member.id), {
-        deptStatus: { ...normalizeDeptStatus(member.deptStatus), [deptId]: decision },
-        updatedAt: serverTimestamp(),
-      });
+      const safeAbsences = Math.min(
+        500,
+        Math.max(0, Math.floor(Number(existingRoster?.absences ?? 0)))
+      );
+
+      // Single source of truth: update departments/{deptId}/roster/{memberId} ONLY
+      if (existingRoster) {
+        await updateDoc(rosterRef, {
+          status: decision,
+          absences: safeAbsences,
+          updatedAt: serverTimestamp(),
+        });
+      } else if (isAnyAdmin) {
+        await setDoc(rosterRef, {
+          memberId: target.id,
+          deptId,
+          fullName: (target.fullName || 'አባል').trim().slice(0, 120),
+          status: decision,
+          absences: safeAbsences,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        throw new Error('የአባሉ የዘርፍ መዝገብ አልተገኘም። እባክዎ ጽህፈት ቤት ዝርዝሩን እንዲያስምር ይጠይቁ።');
+      }
+
+      setDeptRoster((prev) => ({
+        ...prev,
+        [deptId]: (prev[deptId] || []).map((r) =>
+          r.memberId === target.id ? { ...r, status: decision } : r
+        ),
+      }));
+
       showToast(
         decision === 'approved'
-          ? `የ${member.fullName} የህብረት ጥያቄ ጸድቋል!`
-          : `የ${member.fullName} ጥያቄ ውድቅ ተደርጓል።`
+          ? `የ${target.fullName} የህብረት ጥያቄ ጸድቋል!`
+          : `የ${target.fullName} ከዘርፉ ተወግዷል / ጥያቄው ውድቅ ተደርጓል።`
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `members/${member.id}`);
+      reportMutationError(
+        err,
+        OperationType.UPDATE,
+        `departments/${deptId}/roster/${target.id}`,
+        'የህብረት ጥያቄ መወሰን'
+      );
     }
   };
 
@@ -1471,23 +1871,50 @@ function AppContent() {
     title: string,
     eventTime: string,
     body: string
-  ) => {
-    if (!user) return;
-    const dept = departments.find((d) => d.id === deptId);
+  ): Promise<boolean> => {
+    if (!user) return false;
+    const cleanTitle = title.trim();
+    const cleanBody = body.trim();
+    if (cleanTitle.length < 2 || cleanBody.length < 2) {
+      showToast('እባክዎ ርዕስ እና መልዕክት (ቢያንስ 2 ፊደል) ያስገቡ።', true);
+      return false;
+    }
+    const dept =
+      departments.find((d) => d.id === deptId) ||
+      DEFAULT_DEPARTMENTS.find((d) => d.id === deptId);
     try {
+      // Ensure parent departments/{deptId} exists in Firestore (rules require exists())
+      const deptRef = doc(db, 'departments', deptId);
+      const deptSnap = await getDoc(deptRef).catch(() => null);
+      if (!deptSnap || !deptSnap.exists()) {
+        if (dept) {
+          await setDoc(deptRef, {
+            ...dept,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
       const payload: Record<string, unknown> = {
         deptId,
-        title,
-        body,
+        title: cleanTitle.slice(0, 160),
+        body: cleanBody.slice(0, 2000),
         authorUid: user.uid,
         authorName: dept?.leader || user.displayName || 'የህብረት መሪ',
         createdAt: serverTimestamp(),
       };
-      if (eventTime) payload.eventTime = eventTime;
+      if (eventTime.trim()) payload.eventTime = eventTime.trim().slice(0, 120);
       await addDoc(collection(db, 'departments', deptId, 'messages'), payload);
       showToast(`መልዕክቱ ለተፈቀደላቸው የ${dept?.name || deptId} አባላት ተልኳል!`);
+      return true;
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, `departments/${deptId}/messages`);
+      reportMutationError(
+        err,
+        OperationType.CREATE,
+        `departments/${deptId}/messages`,
+        'የህብረት መልዕክት መላክ'
+      );
+      return false;
     }
   };
 
@@ -1496,20 +1923,41 @@ function AppContent() {
     eventName: string,
     eventDate: string,
     presentMemberIds: string[],
-    absentMembers: Member[]
+    absentTargets: Array<{
+      id: string;
+      fullName: string;
+      absences?: Member['absences'];
+      rosterAbsences?: number;
+    }>
   ) => {
     if (!user) return;
     try {
-      for (const m of absentMembers) {
-        const normalized = normalizeAbsences(m.absences);
-        const nextAbsences = {
-          ...normalized,
-          [deptId]: Number(normalized[deptId] || 0) + 1,
-        };
-        await updateDoc(doc(db, 'members', m.id), {
-          absences: nextAbsences,
-          updatedAt: serverTimestamp(),
-        });
+      for (const m of absentTargets) {
+        const existingRoster = (deptRoster[deptId] || []).find((r) => r.memberId === m.id);
+        const currentAbs = Math.max(
+          0,
+          Math.floor(Number(existingRoster?.absences ?? m.rosterAbsences ?? m.absences?.[deptId] ?? 0))
+        );
+        const nextAbs = Math.min(500, currentAbs + 1);
+
+        // Single source of truth: update absence count strictly in departments/{deptId}/roster/{memberId}
+        const rosterRef = doc(db, 'departments', deptId, 'roster', m.id);
+        if (existingRoster) {
+          await updateDoc(rosterRef, {
+            status: existingRoster.status === 'none' ? 'none' : 'approved',
+            absences: nextAbs,
+            updatedAt: serverTimestamp(),
+          });
+        } else if (isAnyAdmin) {
+          await setDoc(rosterRef, {
+            memberId: m.id,
+            deptId,
+            fullName: (m.fullName || 'አባል').trim().slice(0, 120),
+            status: 'approved',
+            absences: nextAbs,
+            updatedAt: serverTimestamp(),
+          });
+        }
       }
 
       await addDoc(collection(db, 'attendance'), {
@@ -1517,16 +1965,56 @@ function AppContent() {
         eventName,
         eventDate,
         presentCount: presentMemberIds.length,
-        absentCount: absentMembers.length,
+        absentCount: absentTargets.length,
         recordedByUid: user.uid,
         createdAt: serverTimestamp(),
       });
 
       showToast(
-        `የ"${eventName}" መገኘት ተመዝግቧል! (የተገኙ፡ ${presentMemberIds.length}፣ የቀሩ፡ ${absentMembers.length})`
+        `የ"${eventName}" መገኘት ተመዝግቧል! (የተገኙ፡ ${presentMemberIds.length}፣ የቀሩ፡ ${absentTargets.length})`
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'attendance');
+      reportMutationError(err, OperationType.CREATE, 'attendance', 'የመገኘት መዝገብ ማስቀመጥ');
+    }
+  };
+
+  // Explicit Admin-only CREATE-ONLY backfill: migrates legacy members.deptStatus -> departments/{deptId}/roster
+  // without ever overwriting newer decisions already recorded in roster!
+  const handleSyncDepartmentRoster = async () => {
+    if (!isAnyAdmin || !user) return;
+    try {
+      let added = 0;
+      let skippedExisting = 0;
+      for (const m of members) {
+        if (!m.id || !m.fullName || m.fullName.trim().length < 2) continue;
+        const safeName = m.fullName.trim().slice(0, 120);
+        for (const deptId of ALL_DEPT_IDS) {
+          const status = m.deptStatus?.[deptId];
+          if (status === 'approved' || status === 'pending') {
+            const rosterRef = doc(db, 'departments', deptId, 'roster', m.id);
+            const existingSnap = await getDoc(rosterRef);
+            if (existingSnap.exists()) {
+              skippedExisting += 1;
+              continue;
+            }
+            const absences = Math.min(500, Math.max(0, Math.floor(Number(m.absences?.[deptId] || 0))));
+            await setDoc(rosterRef, {
+              memberId: m.id,
+              deptId,
+              fullName: safeName,
+              status,
+              absences,
+              updatedAt: serverTimestamp(),
+            });
+            added += 1;
+          }
+        }
+      }
+      showToast(
+        `Roster ማስመር ተጠናቅቋል፦ ${added} አዲስ ተዛውረዋል፣ ${skippedExisting} ቀድሞ የነበሩ አልተነኩም።`
+      );
+    } catch (err) {
+      reportMutationError(err, OperationType.WRITE, 'departments/*/roster', 'የዘርፍ ዝርዝር ማስመር');
     }
   };
 
@@ -1545,7 +2033,7 @@ function AppContent() {
           : `ደረሰኝ (${receipt.ref}) ችግር እንዳለበት ምልክት ተደርጎበታል።`
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `receipts/${receipt.id}`);
+      reportMutationError(err, OperationType.UPDATE, `receipts/${receipt.id}`, 'የደረሰኝ ሁኔታ ማዘመን');
     }
   };
 
@@ -1572,7 +2060,7 @@ function AppContent() {
       });
       showToast('የወጪ / የእርዳታ ጥያቄው ለመጋቢው ማረጋገጫ ተልኳል!');
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'church_expenses');
+      reportMutationError(err, OperationType.CREATE, 'church_expenses', 'የወጪ ጥያቄ መላክ');
     }
   };
 
@@ -1592,7 +2080,7 @@ function AppContent() {
           : `የ"${expense.title}" ወጪ ውድቅ ተደርጓል።`
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `church_expenses/${expense.id}`);
+      reportMutationError(err, OperationType.UPDATE, `church_expenses/${expense.id}`, 'የወጪ ውሳኔ ማዘመን');
     }
   };
 
@@ -1619,7 +2107,7 @@ function AppContent() {
       });
       showToast(`ንብረቱ (${payload.name}) በጽህፈት ቤት መዝገብ ውስጥ ተመዝግቧል!`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'church_assets');
+      reportMutationError(err, OperationType.CREATE, 'church_assets', 'ንብረት መመዝገብ');
     }
   };
 
@@ -1628,7 +2116,7 @@ function AppContent() {
       await deleteDoc(doc(db, 'church_assets', assetId));
       showToast('ንብረቱ ከመዝገብ ተሰርዟል።');
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `church_assets/${assetId}`);
+      reportMutationError(err, OperationType.DELETE, `church_assets/${assetId}`, 'ንብረት መሰረዝ');
     }
   };
 
@@ -1661,14 +2149,45 @@ function AppContent() {
       return null;
     }
 
-    const memberId = generateMemberDocId();
-    const badgeCode = `FGBC-OFF-${Math.floor(1000 + Math.random() * 9000)}`;
-    const deptStatus = { ...EMPTY_DEPT_STATUS };
-    if (payload.deptId) deptStatus[payload.deptId] = 'approved';
-
     const hasDigitalAccount = Boolean(
       payload.hasSmartphone && payload.username && payload.password
     );
+
+    // For digital accounts, create the real Firebase Auth user FIRST via a secondary
+    // Firebase App so the office admin is NEVER signed out.
+    let memberId = generateMemberDocId();
+    let ownerUid = user.uid;
+    if (hasDigitalAccount && payload.username && payload.password) {
+      try {
+        const authRes = await createMemberAccountWithoutAdminLogout(
+          firebaseConfig,
+          payload.username,
+          payload.password
+        );
+        memberId = authRes.uid;
+        ownerUid = authRes.uid;
+      } catch (authErr) {
+        const code =
+          typeof authErr === 'object' && authErr !== null && 'code' in authErr
+            ? String((authErr as { code?: unknown }).code || '')
+            : '';
+        const msg =
+          code === 'auth/email-already-in-use'
+            ? `ይህ የተጠቃሚ ስም (@${payload.username}) ቀድሞውኑ ተመዝግቧል። እባክዎ ሌላ ስም ይምረጡ።`
+            : code === 'auth/operation-not-allowed'
+            ? 'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።'
+            : authErr instanceof Error
+            ? authErr.message
+            : 'የFirebase Auth አካውንት መፍጠር አልተቻለም።';
+        setRegistrationError(msg);
+        showToast(msg, true);
+        return null;
+      }
+    }
+
+    const badgeCode = `FGBC-OFF-${Math.floor(1000 + Math.random() * 9000)}`;
+    // Keep legacy members.deptStatus empty — departments/{deptId}/roster is the single source of truth
+    const deptStatus = { ...EMPTY_DEPT_STATUS };
 
     let failedStep = `members/${memberId}`;
     let memberDoc: Record<string, unknown> | null = null;
@@ -1677,7 +2196,7 @@ function AppContent() {
       memberDoc = {
         id: memberId,
         badgeCode,
-        ownerUid: user.uid,
+        ownerUid,
         fullName: payload.fullName.trim().slice(0, VALIDATION_LIMITS.fullNameMax),
         phone: payload.phone.trim().slice(0, VALIDATION_LIMITS.phoneMax),
         address: payload.address.trim().slice(0, VALIDATION_LIMITS.addressMax),
@@ -1690,6 +2209,7 @@ function AppContent() {
         pastoralNotes: '',
         active: true,
         hasCredentials: hasDigitalAccount,
+        mustChangePassword: hasDigitalAccount,
         registrationType: payload.hasSmartphone
           ? 'Office (ጽህፈት ቤት)'
           : 'Offline (ጽህፈት ቤት)',
@@ -1708,23 +2228,11 @@ function AppContent() {
       }
 
       const memberRef = doc(db, 'members', memberId);
-      let loginRef: ReturnType<typeof doc> | null = null;
+      const loginRef: ReturnType<typeof doc> | null = null;
       let createdMember = false;
-      let createdLogin = false;
+      const createdLogin = false;
 
       try {
-        // Compute loginKey before any writes so Web Crypto errors never leave partial docs
-        let loginKey: string | null = null;
-        if (hasDigitalAccount && payload.username && payload.password) {
-          if (!globalThis.crypto?.subtle) {
-            throw new Error(
-              'ይህ ብራውዘር የደህንነት ቁልፍ (Web Crypto) አይደግፍም፤ እባክዎ HTTPS ሊንክ ይጠቀሙ።'
-            );
-          }
-          failedStep = 'deriveMemberLoginKey';
-          loginKey = await deriveMemberLoginKey(payload.username, payload.password);
-        }
-
         // Step 1: Create member document
         // Retry once with refreshed ID token, then fall back to the exact live-rule-compatible
         // schema (14 core keys + 4 original dept keys: choir, youth, deacons, children).
@@ -1804,34 +2312,23 @@ function AppContent() {
         }
         createdMember = true;
 
-        if (hasDigitalAccount && payload.username && payload.password && loginKey) {
-          // Step 2: Create PBKDF2 login lookup doc
-          failedStep = `member_logins/${loginKey.slice(0, 12)}...`;
-          loginRef = doc(db, 'member_logins', loginKey);
-          await setDoc(loginRef, {
+        // Seed PII-free department roster entry when an initial department is assigned
+        if (payload.deptId) {
+          await setDoc(doc(db, 'departments', payload.deptId, 'roster', memberId), {
             memberId,
-            username: payload.username,
-            badgeCode,
-            active: true,
-            issuedByUid: user.uid,
-            createdAt: serverTimestamp(),
+            deptId: payload.deptId,
+            fullName: payload.fullName.trim().slice(0, 120),
+            status: 'approved',
+            absences: 0,
             updatedAt: serverTimestamp(),
-          });
-          createdLogin = true;
+          }).catch((rErr) => console.warn('Initial roster sync skipped:', rErr));
+        }
 
-          // Step 3: Create credential rotation index doc
-          failedStep = `member_auth_index/${memberId}`;
-          await setDoc(doc(db, 'member_auth_index', memberId), {
-            memberId,
-            username: payload.username,
-            loginKey,
-            updatedAt: serverTimestamp(),
-          });
-
+        if (hasDigitalAccount && payload.username && payload.password) {
           showToast(
             strippedOptionalFields
-              ? `${payload.fullName} (@${payload.username}) ተመዝግበዋል! (${strippedNote})`
-              : `${payload.fullName} (@${payload.username}) ተመዝግበዋል!`
+              ? `${payload.fullName} (@${payload.username}) በFirebase Auth ተመዝግበዋል! (${strippedNote})`
+              : `${payload.fullName} (@${payload.username}) በFirebase Auth ተመዝግበዋል!`
           );
           return {
             fullName: payload.fullName,
@@ -1976,50 +2473,47 @@ function AppContent() {
     }
   };
 
-  // Office issues or resets credentials for an existing member (revoking old loginKey cleanly)
+  // Office migrates an existing legacy (m_...) member into Firebase Auth WITHOUT deleting old data
+  // and WITHOUT logging out the office admin.
   const handleResetMemberCredentials = async (
     member: Member,
     username: string,
     password: string
   ): Promise<IssuedCredentialSlip | null> => {
     if (!user) return null;
+    const isLegacyOfficeId = /^m_[a-f0-9]{32}$/.test(member.id);
+    if (!isLegacyOfficeId) {
+      showToast(
+        'ይህ አባል ቀድሞውኑ Firebase Auth አካውንት አለው። በነጻ እቅድ (Spark) ከብራውዘር ላይ ሌላ ሰው ፓስወርድ መቀየር አይቻልም (Admin SDK ወይም እውነተኛ ኢሜይል ያስፈልጋል)።',
+        true
+      );
+      return null;
+    }
+
     try {
-      const idxRef = doc(db, 'member_auth_index', member.id);
-      const idxSnap = await getDoc(idxRef);
-      const newLoginKey = await deriveMemberLoginKey(username, password);
-
-      if (idxSnap.exists()) {
-        const oldKey = (idxSnap.data() as { loginKey?: string }).loginKey;
-        if (oldKey) {
-          await deleteDoc(doc(db, 'member_logins', oldKey)).catch(() => {});
-        }
-      }
-
-      await setDoc(doc(db, 'member_logins', newLoginKey), {
-        memberId: member.id,
+      const authRes = await createMemberAccountWithoutAdminLogout(
+        firebaseConfig,
         username,
-        badgeCode: member.badgeCode,
-        active: true,
-        issuedByUid: user.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      await setDoc(idxRef, {
-        memberId: member.id,
-        username,
-        loginKey: newLoginKey,
-        updatedAt: serverTimestamp(),
-      });
-
-      await updateDoc(doc(db, 'members', member.id), {
+        password
+      );
+      const newUid = authRes.uid;
+      const migratedDoc: Record<string, unknown> = {
+        ...member,
+        id: newUid,
+        ownerUid: newUid,
+        migratedFromId: member.id,
         username,
         active: true,
         hasCredentials: true,
+        mustChangePassword: true,
+        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      };
+      await setDoc(doc(db, 'members', newUid), migratedDoc);
 
-      showToast(`የ${member.fullName} የመግቢያ መረጃ (@${username}) ታድሷል!`);
+      showToast(
+        `የ${member.fullName} አካውንት (@${username}) ወደ Firebase Auth ተዛውሯል! (የድሮ መረጃ አልተሰረዘም)`
+      );
       return {
         fullName: member.fullName,
         badgeCode: member.badgeCode,
@@ -2027,7 +2521,20 @@ function AppContent() {
         password,
       };
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `members/${member.id}`);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/email-already-in-use') {
+        showToast(`ይህ የተጠቃሚ ስም (@${username}) ቀድሞውኑ በFirebase Auth ተመዝግቧል።`, true);
+      } else if (code === 'auth/operation-not-allowed') {
+        showToast(
+          'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።',
+          true
+        );
+      } else {
+        reportMutationError(err, OperationType.UPDATE, `members/${member.id}`, 'ወደ Firebase Auth ማዛወር');
+      }
       return null;
     }
   };
@@ -2093,6 +2600,25 @@ function AppContent() {
           }
         } else {
           throw err;
+        }
+      }
+      if (payload.fullName.trim() !== member.fullName.trim()) {
+        const safeName = payload.fullName.trim().slice(0, 120);
+        for (const deptId of ALL_DEPT_IDS) {
+          const st = member.deptStatus?.[deptId];
+          if (st === 'approved' || st === 'pending') {
+            await setDoc(
+              doc(db, 'departments', deptId, 'roster', member.id),
+              {
+                memberId: member.id,
+                deptId,
+                fullName: safeName,
+                status: st,
+                absences: Math.min(500, Math.max(0, Math.floor(Number(member.absences?.[deptId] || 0)))),
+                updatedAt: serverTimestamp(),
+              }
+            ).catch(() => {});
+          }
         }
       }
       setMembers((prev) =>
@@ -2602,7 +3128,7 @@ function AppContent() {
       });
       showToast('የተፈቀዱ ኢሜይሎች በተሳካ ሁኔታ ተቀምጠዋል!');
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'church_config/main');
+      reportMutationError(err, OperationType.WRITE, 'church_config/main', 'የተፈቀዱ ኢሜይሎች ማስቀመጥ');
     }
   };
 
@@ -3208,7 +3734,7 @@ function AppContent() {
               <MemberPortal
                 currentMember={effectiveMember}
                 isStaffPreview={Boolean(isAnyAdmin && !memberSession)}
-                allMembers={isAnyAdmin ? members : []}
+                allMembers={isAnyAdmin ? membersWithRoster : []}
                 previewMemberId={previewMemberId}
                 onSelectPreviewMember={setPreviewMemberId}
                 ambiance={ambiance}
@@ -3244,7 +3770,7 @@ function AppContent() {
             {route === 'pastor' &&
               (isPastor ? (
                 <PastorPortal
-                  members={members}
+                  members={membersWithRoster}
                   departments={departments}
                   departmentSecrets={departmentSecrets}
                   pastorPost={pastorPost}
@@ -3275,14 +3801,17 @@ function AppContent() {
               ))}
 
             {route === 'leader' &&
-              (isAnyAdmin ? (
+              (isAnyAdmin || isDeptLeader ? (
                 <LeaderPortal
-                  isSuperAdmin={isBootstrappedAdmin}
+                  isSuperAdmin={isBootstrappedAdmin || isPastor}
+                  isAdminView={isAnyAdmin}
                   userEmail={user?.email || ''}
+                  assignedDeptIds={leaderDeptIds}
                   departments={departments}
                   departmentSecrets={departmentSecrets}
                   deptMessages={deptMessages}
-                  members={members}
+                  deptRoster={deptRoster}
+                  members={isAnyAdmin ? membersWithRoster : []}
                   prayers={prayers}
                   attendanceRecords={attendanceRecords}
                   ministryReports={ministryReports}
@@ -3290,6 +3819,8 @@ function AppContent() {
                   onSendDepartmentMessage={handleSendDepartmentMessage}
                   onSaveAttendance={handleSaveAttendance}
                   onSubmitMinistryReport={handleSubmitMinistryReport}
+                  onSyncRoster={isAnyAdmin ? handleSyncDepartmentRoster : undefined}
+                  unsyncedRosterCount={unsyncedRosterCount}
                   onNotify={showToast}
                 />
               ) : (
@@ -3315,7 +3846,7 @@ function AppContent() {
             {route === 'membership-admin' &&
               (isMembershipAdmin ? (
                 <MembershipAdminPortal
-                  members={members}
+                  members={membersWithRoster}
                   departments={departments}
                   assets={churchAssets}
                   onSeedStarterData={handleSeedStarterData}
@@ -3340,8 +3871,9 @@ function AppContent() {
                   churchConfig={churchConfig}
                   departments={departments}
                   departmentSecrets={departmentSecrets}
-                  members={members}
+                  members={membersWithRoster}
                   userEmail={user?.email || ''}
+                  userUid={user?.uid || ''}
                   onSaveConfig={handleSaveChurchConfig}
                   onNavigate={navigateTo}
                   onSeedStarterData={handleSeedStarterData}
@@ -3424,6 +3956,8 @@ function AppContent() {
               ? 'ፋይናንስ'
               : isMembershipAdmin
               ? 'ጽህፈት ቤት'
+              : isDeptLeader
+              ? 'የዘርፍ መሪ'
               : 'አባል'
           }
           defaultAvatarUrl={user ? user.photoURL || undefined : effectiveMember?.photoUrl || undefined}
@@ -3432,8 +3966,111 @@ function AppContent() {
         />
       )}
 
+      {memberSession && currentMember?.mustChangePassword && (
+        <ForcePasswordChangeModal
+          memberDocId={currentMember.id}
+          username={memberSession.username}
+          onSuccess={() => {
+            setCurrentMember((prev) => (prev ? { ...prev, mustChangePassword: false } : prev));
+            showToast('አዲሱ የይለፍ ቃልዎ በተሳካ ሁኔታ ተቀይሯል!');
+          }}
+          onNotify={showToast}
+        />
+      )}
+
       {/* HAVEN GLASS TOAST */}
       {toast && <SpatialToast msg={toast.msg} isError={toast.isError} />}
+    </div>
+  );
+}
+
+function ForcePasswordChangeModal({
+  memberDocId,
+  username,
+  onSuccess,
+  onNotify,
+}: {
+  memberDocId: string;
+  username: string;
+  onSuccess: () => void;
+  onNotify: (msg: string, isError?: boolean) => void;
+}) {
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.trim().length < 8) {
+      onNotify('አዲሱ ፓስወርድ ቢያንስ 8 ፊደላት ወይም ቁጥሮች መሆን አለበት።', true);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      onNotify('ሁለቱ ፓስወርዶች አይመሳሰሉም።', true);
+      return;
+    }
+    setSaving(true);
+    try {
+      await completeFirstLoginPasswordChange(memberDocId, newPassword);
+      onSuccess();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ፓስወርድ መቀየር አልተቻለም።';
+      onNotify(msg, true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-md glass-panel rounded-[28px] p-6 space-y-4 border border-white/20 text-white"
+      >
+        <div className="space-y-1">
+          <h2 className="text-base font-bold">አዲስ የይለፍ ቃል (Password) ይቀይሩ</h2>
+          <p className="text-xs text-white/75 leading-relaxed">
+            ሰላም <strong>@{username}</strong>! ለደህንነትዎ ሲባል በጽህፈት ቤት የተሰጠዎትን ጊዜያዊ ኮድ በራስዎ አዲስ ፓስወርድ መቀየር አለብዎት።
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label className="block text-[11px] font-semibold text-white/75 mb-1">
+              አዲስ ፓስወርድ (ቢያንስ 8 ፊደል/ቁጥር)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-white/75 mb-1">
+              አዲሱን ፓስወርድ ይድገሙ
+            </label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl ecms-input text-sm"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full min-h-[44px] rounded-full spatial-mint-btn text-xs font-bold disabled:opacity-60 cursor-pointer"
+        >
+          {saving ? 'በመቀየር ላይ...' : 'አዲስ ፓስወርድ አስቀምጥ'}
+        </button>
+      </form>
     </div>
   );
 }

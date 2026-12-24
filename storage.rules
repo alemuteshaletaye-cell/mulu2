@@ -1,0 +1,88 @@
+rules_version = '2';
+
+// ============================================================================
+// Firebase Storage Security Rules — የቦሌ ሙሉ ወንጌል አጥቢያ (Bole FGBC)
+// Purpose: Strictly protect sensitive bank/Telebirr receipt photos
+//          containing member phone numbers and bank account details.
+// IMPORTANT:
+//  - Storage rules are SEPARATE from Firestore rules (firestore.rules).
+//  - Deploy separately via Firebase Console -> Storage -> Rules, OR
+//    `firebase deploy --only storage`.
+//  - Because this app uses a NAMED Firestore database
+//    (ai-studio-721549b9-1988-44c4-b71f-6efeaa07be30), cross-service
+//    `firestore.get()` inside Storage rules is safest ONLY for `(default)`.
+//    Therefore, finance role access below uses Firebase Auth Custom Claims
+//    (`request.auth.token.role`) + verified owner emails.
+// ============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // 1. Default Deny: Block ALL reads and writes unless explicitly allowed below.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        (
+          request.auth.token.email.lower() == 'alemuteshaletaye@gmail.com' ||
+          request.auth.token.email.lower() == 'teshaletayealemu@gmail.com' ||
+          ('role' in request.auth.token && request.auth.token.role == 'super_admin')
+        );
+    }
+
+    function isFinanceAdmin() {
+      return isSuperAdmin() || (
+        isVerifiedUser() &&
+        'role' in request.auth.token &&
+        request.auth.token.role == 'finance'
+      );
+    }
+
+    function isValidFileName(fileName) {
+      return fileName is string &&
+        fileName.size() >= 5 &&
+        fileName.size() <= 120 &&
+        fileName.matches('^[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp)$');
+    }
+
+    function isValidReceiptImage() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 2 * 1024 * 1024 && // Strict 2 MB max
+        request.resource.contentType != null &&
+        request.resource.contentType.matches('^image/(jpeg|jpg|png|webp)$'); // Images only (blocks SVG/HTML/JS/PDF)
+    }
+
+    // 2. Tithe & Offering Receipt Photos: /receipts/{ownerUid}/{fileName}
+    //    - Read: ONLY the member who uploaded it OR Finance Admin (nobody else).
+    //    - Create: ONLY the signed-in member inside THEIR OWN folder,
+    //              strictly image (jpg/jpeg/png/webp), max 2 MB.
+    //    - Update / Delete: BLOCKED forever for members (immutable audit evidence).
+    match /receipts/{ownerUid}/{fileName} {
+      allow get: if isOwner(ownerUid) || isFinanceAdmin();
+      allow list: if isFinanceAdmin();
+      allow create: if isOwner(ownerUid) &&
+        isValidFileName(fileName) &&
+        isValidReceiptImage();
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

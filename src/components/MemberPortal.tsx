@@ -84,7 +84,7 @@ interface MemberPortalProps {
   directMessages: DirectMessage[];
   myReceipts: TitheReceipt[];
   publicPrayers: PrayerRequest[];
-  onRequestJoinDept: (deptId: DeptId) => Promise<void>;
+  onRequestJoinDept: (deptId: DeptId) => Promise<boolean | void>;
   onPrayDailyTopic: () => Promise<void>;
   onRsvpEvent: (event: ChurchEvent) => Promise<void>;
   onSubmitTithe: (payload: {
@@ -142,6 +142,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   type MemberTab = 'home' | 'word' | 'ministries' | 'giving' | 'prayer' | 'messages';
   const [activeTab, setActiveTab] = useState<MemberTab>('home');
   const [ministryTab, setMinistryTab] = useState<'fellowship' | 'education'>('fellowship');
+  const [joiningDeptId, setJoiningDeptId] = useState<DeptId | null>(null);
   const [cameraFeed, setCameraFeed] = useState<'sanctuary' | 'fellowship'>('sanctuary');
   const [spatialPanelOpen, setSpatialPanelOpen] = useState(true);
 
@@ -295,7 +296,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
   const handleTitheSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const normalizedRef = titheRef.trim().toUpperCase().replace(/\s+/g, '');
+    const normalizedRef = titheRef.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     const numericAmount = Number(titheAmount);
     if (!VALIDATION_LIMITS.refPattern.test(normalizedRef)) {
       onNotify('የትራንዛክሽን ቁጥሩ ከ4-40 ፊደል/ቁጥር (A-Z, 0-9, -, _) መሆን አለበት።', true);
@@ -1035,10 +1036,18 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => onRequestJoinDept(dept.id)}
-                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl spatial-mint-btn text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                        disabled={joiningDeptId === dept.id}
+                        onClick={async () => {
+                          setJoiningDeptId(dept.id);
+                          try {
+                            await onRequestJoinDept(dept.id);
+                          } finally {
+                            setJoiningDeptId(null);
+                          }
+                        }}
+                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        ለመቀላቀል ጠይቅ
+                        {joiningDeptId === dept.id ? 'በመላክ ላይ...' : 'ለመቀላቀል ጠይቅ'}
                       </button>
                     )}
                   </div>

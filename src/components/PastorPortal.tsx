@@ -91,8 +91,7 @@ interface PastorPortalProps {
   onUpdateDepartmentControl: (
     deptId: DeptId,
     leader: string,
-    leaderEmail: string,
-    accessCode: string
+    leaderEmail: string
   ) => Promise<void>;
   onTogglePrayerPrayed: (prayer: PrayerRequest) => Promise<void>;
   onSendDirectMessage: (member: Member, text: string) => Promise<void>;
@@ -163,7 +162,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
 
   // Department Leaders Inline Editor State
   const [leaderDrafts, setLeaderDrafts] = useState<
-    Record<string, { leader: string; email: string; code: string }>
+    Record<string, { leader: string; email: string }>
   >({});
 
   // Modals & Filters
@@ -201,13 +200,12 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   }, [pastorPost]);
 
   useEffect(() => {
-    const next: Record<string, { leader: string; email: string; code: string }> = {};
+    const next: Record<string, { leader: string; email: string }> = {};
     departments.forEach((d) => {
       const sec = departmentSecrets[d.id];
       next[d.id] = {
         leader: d.leader,
         email: sec?.leaderEmail || '',
-        code: sec?.accessCode || '',
       };
     });
     setLeaderDrafts(next);
@@ -1302,16 +1300,16 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-[#8ef0d6]" />
-              የ10ሩ ህብረት እና ትምህርት ዘርፍ መሪዎች መቆጣጠሪያ (Leader PINs)
+              የ10ሩ ህብረት እና ትምህርት ዘርፍ መሪዎች መቆጣጠሪያ (Firebase Auth)
             </h3>
             <p className="text-xs text-white/62 mt-1">
-              ለእያንዳንዱ ዘርፍ መሪውን፣ የተፈቀደውን ኢሜይል እና የመግቢያ ኮድ (PIN) እዚህ ማስተካከል ይችላሉ።
+              ለእያንዳንዱ ዘርፍ መሪውን እና የተረጋገጠ የFirebase Auth ኢሜይሉን እዚህ ይመድቡ። የዘርፍ መሪዎች በኢሜይላቸው ብቻ ይገባሉ (የPIN ኮድ ተወግዷል)።
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {departments.map((d) => {
-              const draft = leaderDrafts[d.id] || { leader: d.leader, email: '', code: '' };
+              const draft = leaderDrafts[d.id] || { leader: d.leader, email: '' };
               return (
                 <div
                   key={d.id}
@@ -1323,7 +1321,7 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                       {d.category === 'education' ? 'የትምህርት ዘርፍ' : 'የህብረት ዘርፍ'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       type="text"
                       value={draft.leader}
@@ -1345,27 +1343,15 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                           [d.id]: { ...draft, email: e.target.value },
                         }))
                       }
-                      placeholder="leader@bole.org"
+                      placeholder="leader@gmail.com (Firebase Auth)"
                       className="px-2.5 py-2 rounded-lg ecms-input text-base sm:text-xs font-mono-num"
-                    />
-                    <input
-                      type="text"
-                      value={draft.code}
-                      onChange={(e) =>
-                        setLeaderDrafts((prev) => ({
-                          ...prev,
-                          [d.id]: { ...draft, code: e.target.value.toUpperCase() },
-                        }))
-                      }
-                      placeholder="PIN"
-                      className="px-2.5 py-2 rounded-lg ecms-input text-base sm:text-xs font-mono-num uppercase"
                     />
                   </div>
                   <div className="flex justify-end">
                     <button
                       type="button"
                       onClick={() =>
-                        onUpdateDepartmentControl(d.id, draft.leader, draft.email, draft.code)
+                        onUpdateDepartmentControl(d.id, draft.leader, draft.email)
                       }
                       className="min-h-[40px] px-4 py-1.5 rounded-lg spatial-mint-btn text-xs font-semibold"
                     >

@@ -4,12 +4,18 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentData,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
+  QueryDocumentSnapshot,
   serverTimestamp,
   setDoc,
+  startAfter,
+  Timestamp,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -86,7 +92,14 @@ interface CommunityChatProps {
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
-const ONLINE_WINDOW_MS = 2.5 * 60 * 1000;
+const ONLINE_WINDOW_MS = 6 * 60 * 1000;
+const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000; // 5 min (cuts write cost ~4x vs 75s)
+const CHAT_PAGE_SIZE = 10;
+const CHAT_MAX_CHARS = 500;
+const RATE_LIMIT_COOLDOWN_MS = 5000; // Min 5s between messages
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // Max 5 messages per minute
+const RATE_LIMIT_MAX_PER_MIN = 5;
+const MESSAGE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days for Firestore TTL policy
 
 function toMillis(ts: unknown): number {
   if (!ts) return 0;
@@ -164,7 +177,21 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
   const [sending, setSending] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
+  // Pagination state (initial 10 messages only; load older on scroll-up / click)
+  const [olderGroupMsgs, setOlderGroupMsgs] = useState<GroupMessage[]>([]);
+  const [groupCursor, setGroupCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMoreGroup, setHasMoreGroup] = useState(false);
+  const [loadingOlderGroup, setLoadingOlderGroup] = useState(false);
+
+  const [olderDmMsgs, setOlderDmMsgs] = useState<DirectMsg[]>([]);
+  const [dmCursor, setDmCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMoreDm, setHasMoreDm] = useState(false);
+  const [loadingOlderDm, setLoadingOlderDm] = useState(false);
+
+  // Client-side rate limiter timestamps
+  const recentSendTimesRef = useRef<number[]>([]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const skipNextAutoScrollRef = useRef(false);
 
   useEffect(() => {
     setFormName(defaultDisplayName || 'አባል');
@@ -218,7 +245,7 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
 
   const isJoined = Boolean(profile?.joined);
 
-  // Presence heartbeat while joined & open (every 75s)
+  // Presence heartbeat while joined & open (every 5 minutes to protect Firestore write quota)
   useEffect(() => {
     if (!open || !isJoined || !chatId) return;
     const ping = () => {
@@ -228,7 +255,7 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
       }).catch(() => {});
     };
     ping();
-    const interval = window.setInterval(ping, 75000);
+    const interval = window.setInterval(ping, HEARTBEAT_INTERVAL_MS);
     return () => window.clearInterval(interval);
   }, [open, isJoined, chatId]);
 
@@ -249,11 +276,14 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
       (err) => console.warn('chat_profiles list error:', err)
     );
 
+    // Only stream the LATEST 10 group messages to minimize Firestore read costs
     const groupQ = query(
       collection(db, 'chat_group_messages'),
       where('roomId', '==', 'main'),
-      limit(80)
+      orderBy('createdAt', 'desc'),
+      limit(CHAT_PAGE_SIZE)
     );
+    let fallbackUnsub: (() => void) | null = null;
     const unsubGroup = onSnapshot(
       groupQ,
       (snap) => {
@@ -261,8 +291,32 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
           .map((d) => ({ ...(d.data() as Omit<GroupMessage, 'id'>), id: d.id }))
           .sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
         setGroupMessages(list);
+        if (snap.docs.length === CHAT_PAGE_SIZE) {
+          setGroupCursor((prev) => prev || snap.docs[snap.docs.length - 1]);
+          setHasMoreGroup(true);
+        } else if (snap.docs.length < CHAT_PAGE_SIZE) {
+          setHasMoreGroup(false);
+        }
       },
-      (err) => console.warn('chat_group_messages error:', err)
+      (err) => {
+        console.warn('chat_group_messages indexed query fallback:', err);
+        const simpleQ = query(
+          collection(db, 'chat_group_messages'),
+          where('roomId', '==', 'main'),
+          limit(CHAT_PAGE_SIZE)
+        );
+        fallbackUnsub = onSnapshot(
+          simpleQ,
+          (snap) => {
+            const list = snap.docs
+              .map((d) => ({ ...(d.data() as Omit<GroupMessage, 'id'>), id: d.id }))
+              .sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+            setGroupMessages(list);
+            setHasMoreGroup(false);
+          },
+          (fbErr) => console.warn('chat_group_messages fallback error:', fbErr)
+        );
+      }
     );
 
     const tAQ = query(collection(db, 'chat_threads'), where('idA', '==', chatId), limit(50));
@@ -286,6 +340,7 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
     return () => {
       unsubProfiles();
       unsubGroup();
+      if (fallbackUnsub) fallbackUnsub();
       unsubTA();
       unsubTB();
     };
@@ -303,8 +358,11 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
     return tid;
   }, [activePeerId, chatId]);
 
-  // Subscribe to active 1-to-1 thread messages
+  // Subscribe to active 1-to-1 thread messages (LATEST 10 only; older loaded on demand)
   useEffect(() => {
+    setOlderDmMsgs([]);
+    setDmCursor(null);
+    setHasMoreDm(false);
     if (!open || !isJoined || !activeThreadId) {
       setDmMessages([]);
       return;
@@ -314,7 +372,11 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
       setDmMessages([]);
       return;
     }
-    const msgsQ = query(collection(db, 'chat_threads', activeThreadId, 'messages'), limit(80));
+    const msgsQ = query(
+      collection(db, 'chat_threads', activeThreadId, 'messages'),
+      orderBy('createdAt', 'desc'),
+      limit(CHAT_PAGE_SIZE)
+    );
     const unsub = onSnapshot(
       msgsQ,
       (snap) => {
@@ -322,15 +384,100 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
           .map((d) => ({ ...(d.data() as Omit<DirectMsg, 'id'>), id: d.id }))
           .sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
         setDmMessages(list);
+        if (snap.docs.length === CHAT_PAGE_SIZE) {
+          setDmCursor((prev) => prev || snap.docs[snap.docs.length - 1]);
+          setHasMoreDm(true);
+        } else {
+          setHasMoreDm(false);
+        }
       },
       (err) => console.warn('dm messages error:', err)
     );
     return () => unsub();
   }, [open, isJoined, activeThreadId, allThreads]);
 
-  // Scroll to bottom when new message arrives
+  const displayedGroupMessages = useMemo(() => {
+    const map = new Map<string, GroupMessage>();
+    olderGroupMsgs.forEach((m) => map.set(m.id, m));
+    groupMessages.forEach((m) => map.set(m.id, m));
+    return Array.from(map.values()).sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+  }, [olderGroupMsgs, groupMessages]);
+
+  const displayedDmMessages = useMemo(() => {
+    const map = new Map<string, DirectMsg>();
+    olderDmMsgs.forEach((m) => map.set(m.id, m));
+    dmMessages.forEach((m) => map.set(m.id, m));
+    return Array.from(map.values()).sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+  }, [olderDmMsgs, dmMessages]);
+
+  const loadOlderGroupMessages = async () => {
+    if (!groupCursor || loadingOlderGroup) return;
+    setLoadingOlderGroup(true);
+    skipNextAutoScrollRef.current = true;
+    try {
+      const q = query(
+        collection(db, 'chat_group_messages'),
+        where('roomId', '==', 'main'),
+        orderBy('createdAt', 'desc'),
+        startAfter(groupCursor),
+        limit(CHAT_PAGE_SIZE)
+      );
+      const snap = await getDocs(q);
+      const batch = snap.docs
+        .map((d) => ({ ...(d.data() as Omit<GroupMessage, 'id'>), id: d.id }))
+        .sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+      setOlderGroupMsgs((prev) => [...batch, ...prev]);
+      if (snap.docs.length < CHAT_PAGE_SIZE) {
+        setHasMoreGroup(false);
+        setGroupCursor(null);
+      } else {
+        setGroupCursor(snap.docs[snap.docs.length - 1]);
+      }
+    } catch (err) {
+      console.warn('loadOlderGroupMessages failed:', err);
+      onNotify('የቆዩ መልዕክቶችን ማምጣት አልተቻለም።', true);
+    } finally {
+      setLoadingOlderGroup(false);
+    }
+  };
+
+  const loadOlderDmMessages = async () => {
+    if (!activeThreadId || !dmCursor || loadingOlderDm) return;
+    setLoadingOlderDm(true);
+    skipNextAutoScrollRef.current = true;
+    try {
+      const q = query(
+        collection(db, 'chat_threads', activeThreadId, 'messages'),
+        orderBy('createdAt', 'desc'),
+        startAfter(dmCursor),
+        limit(CHAT_PAGE_SIZE)
+      );
+      const snap = await getDocs(q);
+      const batch = snap.docs
+        .map((d) => ({ ...(d.data() as Omit<DirectMsg, 'id'>), id: d.id }))
+        .sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+      setOlderDmMsgs((prev) => [...batch, ...prev]);
+      if (snap.docs.length < CHAT_PAGE_SIZE) {
+        setHasMoreDm(false);
+        setDmCursor(null);
+      } else {
+        setDmCursor(snap.docs[snap.docs.length - 1]);
+      }
+    } catch (err) {
+      console.warn('loadOlderDmMessages failed:', err);
+      onNotify('የቆዩ መልዕክቶችን ማምጣት አልተቻለም።', true);
+    } finally {
+      setLoadingOlderDm(false);
+    }
+  };
+
+  // Scroll to bottom when new message arrives (skip when loading older history)
   useEffect(() => {
     if (!open || !isJoined) return;
+    if (skipNextAutoScrollRef.current) {
+      skipNextAutoScrollRef.current = false;
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [open, isJoined, activePeerId, groupMessages.length, dmMessages.length]);
 
@@ -446,8 +593,27 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
     if (e) e.preventDefault();
     const text = composer.trim();
     if (!text || !profile?.joined || sending) return;
+    if (text.length > CHAT_MAX_CHARS) {
+      onNotify(`መልእክት ከ${CHAT_MAX_CHARS} ፊደል መብለጥ አይችልም።`, true);
+      return;
+    }
+
+    // Rate limit check (cooldown 5s + max 5 messages per minute)
+    const now = Date.now();
+    const recent = recentSendTimesRef.current.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+    if (recent.length > 0 && now - recent[recent.length - 1] < RATE_LIMIT_COOLDOWN_MS) {
+      const waitSec = Math.ceil((RATE_LIMIT_COOLDOWN_MS - (now - recent[recent.length - 1])) / 1000);
+      onNotify(`እባክዎ የሚቀጥለውን መልእክት ከመላክዎ በፊት ${waitSec} ሰከንድ ይጠብቁ።`, true);
+      return;
+    }
+    if (recent.length >= RATE_LIMIT_MAX_PER_MIN) {
+      onNotify(`በደቂቃ ከ${RATE_LIMIT_MAX_PER_MIN} መልእክቶች በላይ መላክ አይቻልም። እባክዎ ትንሽ ይቆዩ።`, true);
+      return;
+    }
+
     setSending(true);
     setComposer('');
+    const expiresAt = Timestamp.fromMillis(now + MESSAGE_TTL_MS);
 
     try {
       if (activePeerId === 'group') {
@@ -456,8 +622,9 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
           senderId: chatId,
           senderName: profile.displayName,
           roleLabel: profile.roleLabel,
-          text: text.slice(0, 1500),
+          text: text.slice(0, CHAT_MAX_CHARS),
           createdAt: serverTimestamp(),
+          expiresAt,
         });
       } else {
         if (!profile.allowDm) {
@@ -480,18 +647,26 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
         const snippet = text.slice(0, 240);
 
         if (!allThreads.has(threadId)) {
-          await setDoc(threadRef, {
-            id: threadId,
-            participantIds: [idA, idB],
-            idA,
-            idB,
-            nameA,
-            nameB,
-            lastMessage: snippet,
-            lastSenderId: chatId,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+          try {
+            await setDoc(threadRef, {
+              id: threadId,
+              participantIds: [idA, idB],
+              idA,
+              idB,
+              nameA,
+              nameB,
+              lastMessage: snippet,
+              lastSenderId: chatId,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          } catch {
+            await updateDoc(threadRef, {
+              lastMessage: snippet,
+              lastSenderId: chatId,
+              updatedAt: serverTimestamp(),
+            });
+          }
         } else {
           await updateDoc(threadRef, {
             lastMessage: snippet,
@@ -504,10 +679,12 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
           threadId,
           senderId: chatId,
           senderName: profile.displayName,
-          text: text.slice(0, 1500),
+          text: text.slice(0, CHAT_MAX_CHARS),
           createdAt: serverTimestamp(),
+          expiresAt,
         });
       }
+      recentSendTimesRef.current = [...recent, now];
     } catch (err) {
       console.warn('Send chat message failed:', err);
       setComposer(text);
@@ -874,14 +1051,52 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
               </div>
 
               {/* Messages Feed */}
-              <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-2.5">
+              <div
+                className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-2.5"
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  if (el.scrollTop === 0) {
+                    if (activePeerId === 'group' && hasMoreGroup && !loadingOlderGroup) {
+                      void loadOlderGroupMessages();
+                    } else if (activePeerId !== 'group' && hasMoreDm && !loadingOlderDm) {
+                      void loadOlderDmMessages();
+                    }
+                  }
+                }}
+              >
+                {/* Load Older Button (Pagination: 10 at a time) */}
+                {activePeerId === 'group' && hasMoreGroup && (
+                  <div className="flex justify-center pb-2">
+                    <button
+                      type="button"
+                      disabled={loadingOlderGroup}
+                      onClick={() => void loadOlderGroupMessages()}
+                      className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-[#8ef0d6] disabled:opacity-60 cursor-pointer"
+                    >
+                      {loadingOlderGroup ? 'በማምጣት ላይ...' : 'የቆዩ መልዕክቶችን አምጣ (+10)'}
+                    </button>
+                  </div>
+                )}
+                {activePeerId !== 'group' && hasMoreDm && (
+                  <div className="flex justify-center pb-2">
+                    <button
+                      type="button"
+                      disabled={loadingOlderDm}
+                      onClick={() => void loadOlderDmMessages()}
+                      className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-[#8ef0d6] disabled:opacity-60 cursor-pointer"
+                    >
+                      {loadingOlderDm ? 'በማምጣት ላይ...' : 'የቆዩ መልዕክቶችን አምጣ (+10)'}
+                    </button>
+                  </div>
+                )}
+
                 {activePeerId === 'group' ? (
-                  groupMessages.length === 0 ? (
+                  displayedGroupMessages.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-center text-xs text-white/55">
                       የመጀመሪያውን መልእክት በመጻፍ ውይይቱን ይጀምሩ!
                     </div>
                   ) : (
-                    groupMessages.map((m) => {
+                    displayedGroupMessages.map((m) => {
                       const mine = m.senderId === chatId;
                       return (
                         <div
@@ -929,12 +1144,12 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
                       );
                     })
                   )
-                ) : dmMessages.length === 0 ? (
+                ) : displayedDmMessages.length === 0 ? (
                   <div className="h-full flex items-center justify-center text-center text-xs text-white/55 px-6">
                     ከ <strong>{activePeer?.displayName}</strong> ጋር የግል 1-ለ-1 ውይይት ለመጀመር መልእክት ይጻፉ።
                   </div>
                 ) : (
-                  dmMessages.map((m) => {
+                  displayedDmMessages.map((m) => {
                     const mine = m.senderId === chatId;
                     return (
                       <div
@@ -978,34 +1193,42 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
               {/* Telegram-style Composer */}
               <form
                 onSubmit={handleSend}
-                className="p-2.5 sm:p-3 border-t border-white/12 bg-black/25 flex items-end gap-2 shrink-0"
+                className="p-2.5 sm:p-3 border-t border-white/12 bg-black/25 space-y-1 shrink-0"
               >
-                <textarea
-                  rows={1}
-                  maxLength={1500}
-                  value={composer}
-                  onChange={(e) => setComposer(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      void handleSend();
+                <div className="flex items-end gap-2">
+                  <textarea
+                    rows={1}
+                    maxLength={CHAT_MAX_CHARS}
+                    value={composer}
+                    onChange={(e) => setComposer(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        void handleSend();
+                      }
+                    }}
+                    placeholder={
+                      activePeerId === 'group'
+                        ? 'ለሁሉም መልእክት ይጻፉ (ለሰላምታና ማስታወቂያ ብቻ)...'
+                        : `ለ${activePeer?.displayName || 'አባሉ'} መልእክት ይጻፉ...`
                     }
-                  }}
-                  placeholder={
-                    activePeerId === 'group'
-                      ? 'ለሁሉም መልእክት ይጻፉ...'
-                      : `ለ${activePeer?.displayName || 'አባሉ'} መልእክት ይጻፉ...`
-                  }
-                  className="flex-1 resize-none max-h-28 px-4 py-2.5 rounded-3xl bg-white/10 border border-white/15 text-sm text-white placeholder:text-white/45 focus:outline-none focus:border-[#8ef0d6]/60"
-                />
-                <button
-                  type="submit"
-                  disabled={!composer.trim() || sending}
-                  className="w-11 h-11 rounded-full bg-[#3cc4b4] hover:bg-[#5ed9ca] disabled:opacity-45 text-[#04211f] flex items-center justify-center shrink-0 shadow-md transition-colors cursor-pointer"
-                  aria-label="ላክ"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
+                    className="flex-1 resize-none max-h-28 px-4 py-2.5 rounded-3xl bg-white/10 border border-white/15 text-sm text-white placeholder:text-white/45 focus:outline-none focus:border-[#8ef0d6]/60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!composer.trim() || sending}
+                    className="w-11 h-11 rounded-full bg-[#3cc4b4] hover:bg-[#5ed9ca] disabled:opacity-45 text-[#04211f] flex items-center justify-center shrink-0 shadow-md transition-colors cursor-pointer"
+                    aria-label="ላክ"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between px-2 text-[10px] text-white/50">
+                  <span>ከፍተኛው 5 መልእክት/ደቂቃ · ከ30 ቀን በኋላ በራስ ሰር ይጸዳል</span>
+                  <span className={composer.length >= 460 ? 'text-amber-300 font-semibold' : ''}>
+                    {composer.length}/{CHAT_MAX_CHARS}
+                  </span>
+                </div>
               </form>
             </section>
           </div>

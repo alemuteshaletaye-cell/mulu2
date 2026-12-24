@@ -1,0 +1,490 @@
+rules_version = '2';
+
+// ============================================================================
+// STRICT Target Production Firestore Rules — Bole FGBC ECMS
+// (Requires Firebase Authentication for ALL members before publishing!)
+//
+// WARNING: Do NOT publish this file to the live app until office members are
+// migrated from custom PBKDF2 lookup (member_logins) to Firebase Auth
+// (e.g. Email/Password + forced password change on first login).
+// Publishing before migration will block non-Firebase-Auth members.
+//
+// Role Model: Admin-only Firestore documents (/admins/{uid}).
+// Users CANNOT write or escalate their own role document.
+// Allowed roles:
+//   - super_admin : System owner (can assign roles & audit system)
+//   - office      : Secretariat / membership admin (register members & assign roles)
+//   - pastor      : Pastoral admin (read prayers, pastoral care, ministry reports)
+//   - finance     : Finance admin (ONLY finance reads/verifies receipts & expenses)
+//   - education   : Education dept admin (bible_study, discipleship, salvation)
+//   - ministry    : Ministry dept admin (scoped strictly to assigned deptId)
+//   - chat_admin  : Fellowship chat moderator & archiver (export & delete chats)
+//   - member      : Regular church member (default, least privilege)
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 0. Global Default-Deny Safety Net (Everything closed unless explicitly opened)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ================= GLOBAL PRIMITIVES =================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string && (
+          request.auth.token.email.lower() == 'alemuteshaletaye@gmail.com' ||
+          request.auth.token.email.lower() == 'teshaletayealemu@gmail.com'
+        );
+    }
+
+    function hasRoleDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role;
+    }
+
+    function myDeptId() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('deptId', '');
+    }
+
+    function isOfficeAdmin() {
+      return isSuperAdmin() || (hasRoleDoc() && myRole() in ['super_admin', 'office']);
+    }
+
+    function isPastorAdmin() {
+      return isSuperAdmin() || (hasRoleDoc() && myRole() in ['super_admin', 'pastor']);
+    }
+
+    function isFinanceAdmin() {
+      return isSuperAdmin() || (hasRoleDoc() && myRole() in ['super_admin', 'finance']);
+    }
+
+    function isEducationDept(deptId) {
+      return deptId in ['bible_study', 'discipleship', 'salvation'];
+    }
+
+    function isEducationAdmin() {
+      return isSuperAdmin() || (hasRoleDoc() && myRole() in ['super_admin', 'education']);
+    }
+
+    function isMinistryAdminFor(deptId) {
+      return isSuperAdmin() || (
+        hasRoleDoc() && (
+          myRole() == 'super_admin' ||
+          (myRole() == 'education' && isEducationDept(deptId)) ||
+          (myRole() == 'ministry' && myDeptId() == deptId)
+        )
+      );
+    }
+
+    function isChatAdmin() {
+      return isSuperAdmin() || (hasRoleDoc() && myRole() in ['super_admin', 'chat_admin', 'pastor']);
+    }
+
+    function isDeptId(d) {
+      return d is string && d in [
+        'children', 'youth', 'fathers', 'mothers', 'prayer',
+        'choir', 'worship_choir', 'bible_study', 'discipleship', 'salvation',
+        'deacons'
+      ];
+    }
+
+    function isValidDeptStatusValue(v) {
+      return v is string && v in ['none', 'pending', 'approved'];
+    }
+
+    function isValidDeptStatusMap(m) {
+      return m is map &&
+        m.keys().size() <= 11 &&
+        m.keys().hasOnly([
+          'children', 'youth', 'fathers', 'mothers', 'prayer',
+          'choir', 'worship_choir', 'bible_study', 'discipleship', 'salvation',
+          'deacons'
+        ]) &&
+        (!('children' in m) || isValidDeptStatusValue(m.children)) &&
+        (!('youth' in m) || isValidDeptStatusValue(m.youth)) &&
+        (!('fathers' in m) || isValidDeptStatusValue(m.fathers)) &&
+        (!('mothers' in m) || isValidDeptStatusValue(m.mothers)) &&
+        (!('prayer' in m) || isValidDeptStatusValue(m.prayer)) &&
+        (!('choir' in m) || isValidDeptStatusValue(m.choir)) &&
+        (!('worship_choir' in m) || isValidDeptStatusValue(m.worship_choir)) &&
+        (!('bible_study' in m) || isValidDeptStatusValue(m.bible_study)) &&
+        (!('discipleship' in m) || isValidDeptStatusValue(m.discipleship)) &&
+        (!('salvation' in m) || isValidDeptStatusValue(m.salvation)) &&
+        (!('deacons' in m) || isValidDeptStatusValue(m.deacons));
+    }
+
+    function didNotSelfApproveKey(nextMap, prevMap, k) {
+      return nextMap.get(k, 'none') != 'approved' || prevMap.get(k, 'none') == 'approved';
+    }
+
+    function didNotSelfApprove(nextMap, prevMap) {
+      return didNotSelfApproveKey(nextMap, prevMap, 'children') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'youth') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'fathers') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'mothers') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'prayer') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'choir') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'worship_choir') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'bible_study') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'discipleship') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'salvation') &&
+        didNotSelfApproveKey(nextMap, prevMap, 'deacons');
+    }
+
+    // ================= VALIDATION BLUEPRINTS =================
+    function isValidRoleDoc(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'assignedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'deptId', 'displayName', 'assignedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.role is string && data.role in ['member', 'pastor', 'finance', 'education', 'ministry', 'office', 'chat_admin', 'super_admin'] &&
+        (!('deptId' in data) || isDeptId(data.deptId)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.assignedByUid is string && data.assignedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'fullName', 'active', 'mustChangePassword', 'deptStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'badgeCode', 'ownerUid', 'fullName', 'phone', 'address', 'photoUrl', 'active', 'mustChangePassword', 'hasSmartphone', 'zone', 'householdName', 'careStatus', 'pastoralNotes', 'baptized', 'spiritualStage', 'registrationType', 'deptStatus', 'absences', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerUid) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.active is bool &&
+        data.mustChangePassword is bool &&
+        (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 24)) &&
+        (!('address' in data) || data.address == null || (data.address is string && data.address.size() <= 160)) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 250000)) &&
+        (!('zone' in data) || data.zone == null || (data.zone is string && data.zone.size() <= 80)) &&
+        (!('householdName' in data) || data.householdName == null || (data.householdName is string && data.householdName.size() <= 120)) &&
+        (!('careStatus' in data) || data.careStatus == null || (data.careStatus is string && data.careStatus in ['none', 'illness', 'bereavement', 'new_birth', 'wedding', 'follow_up'])) &&
+        (!('pastoralNotes' in data) || data.pastoralNotes == null || (data.pastoralNotes is string && data.pastoralNotes.size() <= 1000)) &&
+        isValidDeptStatusMap(data.deptStatus) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrayer(data) {
+      return data.keys().hasAll(['authorUid', 'sender', 'isAnonymous', 'text', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['authorUid', 'sender', 'isAnonymous', 'memberDepts', 'text', 'visibility', 'amenCount', 'prayed', 'createdAt', 'updatedAt']) &&
+        data.authorUid is string && data.authorUid == request.auth.uid &&
+        data.sender is string && data.sender.size() >= 1 && data.sender.size() <= 120 &&
+        data.isAnonymous is bool &&
+        data.text is string && data.text.size() >= 3 && data.text.size() <= 1000 && // Hard limit for Pastor messages
+        (!('memberDepts' in data) || (data.memberDepts is list && data.memberDepts.size() <= 11 && (data.memberDepts.size() == 0 || isDeptId(data.memberDepts[0])))) &&
+        (!('visibility' in data) || data.visibility == 'pastor') &&
+        (!('amenCount' in data) || (data.amenCount is int && data.amenCount >= 1 && data.amenCount <= 100000)) &&
+        (!('prayed' in data) || data.prayed is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll(['ownerUid', 'memberId', 'memberName', 'phone', 'method', 'type', 'amount', 'ref', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'memberId', 'memberName', 'phone', 'method', 'type', 'amount', 'ref', 'photoPath', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerUid) &&
+        isValidId(data.memberId) &&
+        data.memberName is string && data.memberName.size() >= 2 && data.memberName.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+        data.method is string && data.method in ['CBE Mobile', 'Telebirr', 'Bank Transfer'] &&
+        data.type is string && data.type in ['አስራት (Tithe)', 'መባ (Offering)', 'የህንፃ ግንባታ'] &&
+        data.amount is number && data.amount >= 10 && data.amount <= 100000000 &&
+        data.ref is string && data.ref.size() >= 4 && data.ref.size() <= 40 && data.ref.matches('^[A-Z0-9_-]{4,40}$') &&
+        (!('photoPath' in data) || (data.photoPath is string && data.photoPath.size() <= 260 && data.photoPath.matches('^receipts/[a-zA-Z0-9_-]+/[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp)$'))) &&
+        data.status is string && data.status in ['pending', 'verified', 'flagged'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatProfile(data) {
+      return data.keys().hasAll(['chatId', 'displayName', 'roleLabel', 'joined', 'allowDm', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['chatId', 'displayName', 'roleLabel', 'bio', 'avatarUrl', 'joined', 'allowDm', 'lastSeenAt', 'lastSentAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.chatId) && data.chatId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.roleLabel is string && data.roleLabel.size() >= 1 && data.roleLabel.size() <= 40 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 160)) &&
+        (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 200000)) &&
+        data.joined is bool &&
+        data.allowDm is bool &&
+        data.lastSeenAt is timestamp &&
+        (!('lastSentAt' in data) || data.lastSentAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatGroupMessage(data) {
+      return data.keys().hasAll(['roomId', 'senderId', 'senderName', 'roleLabel', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['roomId', 'senderId', 'senderName', 'roleLabel', 'text', 'createdAt', 'expiresAt']) &&
+        data.roomId == 'main' &&
+        isValidId(data.senderId) &&
+        data.senderId == request.auth.uid && // Prevents spoofing another member's ID
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.roleLabel is string && data.roleLabel.size() >= 1 && data.roleLabel.size() <= 40 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 && // Strict 500-char limit
+        data.createdAt is timestamp &&
+        (!('expiresAt' in data) || data.expiresAt is timestamp);
+    }
+
+    function isValidRateLimitDoc(data) {
+      return data.keys().hasAll(['uid', 'lastActionAt', 'countInWindow', 'windowStartAt']) &&
+        data.keys().hasOnly(['uid', 'lastActionAt', 'countInWindow', 'windowStartAt']) &&
+        data.uid == request.auth.uid &&
+        data.lastActionAt is timestamp &&
+        data.countInWindow is int && data.countInWindow >= 1 && data.countInWindow <= 10 &&
+        data.windowStartAt is timestamp;
+    }
+
+    function isValidChatArchiveLog(data) {
+      return data.keys().hasAll(['exportedByUid', 'source', 'format', 'fromDate', 'toDate', 'messageCount', 'exportedAt']) &&
+        data.keys().hasOnly(['exportedByUid', 'source', 'format', 'fromDate', 'toDate', 'messageCount', 'exportedAt']) &&
+        data.exportedByUid == request.auth.uid &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 260 &&
+        data.format is string && data.format in ['csv', 'xls', 'doc'] &&
+        data.fromDate is string && data.fromDate.size() <= 20 &&
+        data.toDate is string && data.toDate.size() <= 20 &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 50000 &&
+        data.exportedAt is timestamp;
+    }
+
+    // Helper: enforce >= 5s cooldown between group chat messages via atomic write to chat_rate_limits/{uid}
+    function passedChatRateLimit() {
+      let path = /databases/$(database)/documents/chat_rate_limits/$(request.auth.uid);
+      return existsAfter(path) &&
+        getAfter(path).data.lastActionAt == request.time &&
+        (!exists(path) || request.time >= get(path).data.lastActionAt + duration.value(5, 's'));
+    }
+
+    // Helper: enforce >= 60s cooldown between prayers via atomic write to prayer_rate_limits/{uid}
+    function passedPrayerRateLimit() {
+      let path = /databases/$(database)/documents/prayer_rate_limits/$(request.auth.uid);
+      return existsAfter(path) &&
+        getAfter(path).data.lastActionAt == request.time &&
+        (!exists(path) || request.time >= get(path).data.lastActionAt + duration.value(60, 's'));
+    }
+
+    // ================= COLLECTION RULES =================
+
+    // 1. User Roles Registry (Admin-only write; user can read own role ONLY)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isOfficeAdmin());
+      allow list: if isOfficeAdmin();
+      allow create: if isOfficeAdmin() && isValidId(uid) && isValidRoleDoc(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        // Only super_admin can assign super_admin role
+        (incoming().role != 'super_admin' || isSuperAdmin());
+      allow update: if isOfficeAdmin() && isValidId(uid) && isValidRoleDoc(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (incoming().role != 'super_admin' || isSuperAdmin()) &&
+        (existing().role != 'super_admin' || isSuperAdmin());
+      allow delete: if isSuperAdmin() && isValidId(uid);
+    }
+
+    // 2. Members Registry (Office registers; Member reads OWN profile only; NO self-role/status change)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (isOwner(memberId) || isOfficeAdmin() || isPastorAdmin());
+      allow list: if isOfficeAdmin() || isPastorAdmin();
+      allow create: if isOfficeAdmin() && isValidId(memberId) && isValidMember(incoming()) &&
+        incoming().id == memberId &&
+        incoming().ownerUid == memberId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId) && isValidMember(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isOfficeAdmin() ||
+          (isPastorAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['careStatus', 'pastoralNotes', 'updatedAt'])) ||
+          (isOwner(memberId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'mustChangePassword', 'deptStatus', 'updatedAt']) &&
+            (!('mustChangePassword' in incoming().diff(existing()).affectedKeys()) || incoming().mustChangePassword == false) &&
+            didNotSelfApprove(incoming().deptStatus, existing().deptStatus))
+        );
+      allow delete: if isOfficeAdmin() && isValidId(memberId);
+    }
+
+    // 3. Prayers (STRICT: Author + Pastoral Admin ONLY. NO other member can read!)
+    match /prayers/{prayerId} {
+      allow get: if isValidId(prayerId) && (
+        isOwner(resource.data.authorUid) || isPastorAdmin()
+      );
+      allow list: if isPastorAdmin() || (isSignedIn() && resource.data.authorUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(prayerId) && isValidPrayer(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        passedPrayerRateLimit();
+      allow update: if isValidId(prayerId) && isPastorAdmin() && isValidPrayer(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().text == existing().text &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['prayed', 'updatedAt']);
+      allow delete: if isPastorAdmin() && isValidId(prayerId);
+    }
+
+    // 4. Financial Receipts (STRICT: Submitting Member + Finance Admin ONLY. Immutable by member!)
+    match /receipts/{receiptId} {
+      allow get: if isValidId(receiptId) && (
+        isOwner(resource.data.ownerUid) || isFinanceAdmin()
+      );
+      allow list: if isFinanceAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(receiptId) && isValidReceipt(incoming()) &&
+        receiptId == incoming().ref &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().memberId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      // Only Finance Admin can verify/flag; members CANNOT edit or delete
+      allow update: if isFinanceAdmin() && isValidId(receiptId) && isValidReceipt(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().memberId == existing().memberId &&
+        incoming().ref == existing().ref &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false; // Never hard-delete financial audit records
+    }
+
+    // 5. Church Expenses (STRICT: Finance Admin ONLY; Pastor can only approve/reject)
+    match /church_expenses/{expenseId} {
+      allow get, list: if isFinanceAdmin();
+      allow create: if isFinanceAdmin() && isValidId(expenseId) &&
+        incoming().requestedByUid == request.auth.uid &&
+        incoming().status == 'pending_pastor' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isFinanceAdmin() && isValidId(expenseId) &&
+        incoming().requestedByUid == existing().requestedByUid &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedByEmail', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 6. Departments (Scoped strictly by Education / Ministry deptId)
+    match /departments/{deptId} {
+      allow get: if isSignedIn() && isDeptId(deptId);
+      allow list: if isOfficeAdmin() || isPastorAdmin() || isEducationAdmin();
+      allow create, update: if isDeptId(deptId) && (isOfficeAdmin() || isMinistryAdminFor(deptId));
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && isDeptId(deptId) && (
+          isMinistryAdminFor(deptId) ||
+          isPastorAdmin() ||
+          get(/databases/$(database)/documents/members/$(request.auth.uid)).data.deptStatus.get(deptId, 'none') == 'approved'
+        );
+        allow create: if isDeptId(deptId) && isValidId(messageId) &&
+          isMinistryAdminFor(deptId) &&
+          incoming().deptId == deptId &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update, delete: if isDeptId(deptId) && isValidId(messageId) && isMinistryAdminFor(deptId);
+      }
+    }
+
+    // 7. Chat Profiles (Signed-in only; owner writes own profile)
+    match /chat_profiles/{chatId} {
+      allow get: if isValidId(chatId) && isSignedIn() && (
+        isOwner(chatId) || isChatAdmin() || resource.data.joined == true
+      );
+      allow list: if isSignedIn() && (isChatAdmin() || (resource.data.joined == true && request.query.limit <= 50));
+      allow create: if isOwner(chatId) && isValidId(chatId) && isValidChatProfile(incoming()) &&
+        incoming().chatId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(chatId) && isValidId(chatId) && isValidChatProfile(incoming()) &&
+        incoming().chatId == existing().chatId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isOwner(chatId) || isChatAdmin();
+    }
+
+    // 8. Group Chat Messages (Signed-in only, <= 500 chars, verified senderId, rate-limited, max 10/page)
+    match /chat_group_messages/{msgId} {
+      allow get: if isSignedIn() && isValidId(msgId);
+      allow list: if isSignedIn() && (
+        (isChatAdmin() && request.query.limit <= 200) ||
+        (resource.data.roomId == 'main' && request.query.limit <= 10)
+      );
+      allow create: if isSignedIn() && isValidId(msgId) && isValidChatGroupMessage(incoming()) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        passedChatRateLimit();
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(msgId) && (
+        isChatAdmin() || isOwner(resource.data.senderId)
+      );
+    }
+
+    // 9. Rate-Limit Tracker Docs (Written atomically alongside chat / prayer creation)
+    match /chat_rate_limits/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidId(uid) && isValidRateLimitDoc(incoming()) &&
+        incoming().lastActionAt == request.time;
+      allow update: if isOwner(uid) && isValidId(uid) && isValidRateLimitDoc(incoming()) &&
+        incoming().lastActionAt == request.time &&
+        request.time >= existing().lastActionAt + duration.value(5, 's');
+      allow delete: if false;
+    }
+
+    match /prayer_rate_limits/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidId(uid) && isValidRateLimitDoc(incoming()) &&
+        incoming().lastActionAt == request.time;
+      allow update: if isOwner(uid) && isValidId(uid) && isValidRateLimitDoc(incoming()) &&
+        incoming().lastActionAt == request.time &&
+        request.time >= existing().lastActionAt + duration.value(60, 's');
+      allow delete: if false;
+    }
+
+    // 10. Chat Archive Export Logs (Chat Admin only — proves archive happened before deletion)
+    match /chat_archives/{archiveId} {
+      allow get, list: if isChatAdmin();
+      allow create: if isChatAdmin() && isValidId(archiveId) && isValidChatArchiveLog(incoming()) &&
+        incoming().exportedAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

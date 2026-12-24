@@ -93,7 +93,6 @@ export interface Department {
 export interface DepartmentSecret {
   deptId: DeptId;
   leaderEmail: string;
-  accessCode: string;
   updatedAt?: unknown;
 }
 
@@ -106,6 +105,15 @@ export interface DepartmentMessage {
   authorUid: string;
   authorName: string;
   createdAt?: unknown;
+}
+
+export interface DepartmentRosterEntry {
+  memberId: string;
+  deptId: DeptId;
+  fullName: string;
+  status: DeptStatusValue;
+  absences: number;
+  updatedAt?: unknown;
 }
 
 export type SpiritualStage = 'አዲስ አማኝ' | 'የድህነት ትምህርት' | 'ደቀ መዝሙር' | 'አገልጋይ';
@@ -155,6 +163,8 @@ export interface Member {
   username?: string;
   active?: boolean;
   hasCredentials?: boolean;
+  mustChangePassword?: boolean;
+  migratedFromId?: string;
   hasSmartphone?: boolean;
   zone?: string;
   householdName?: string;
@@ -475,16 +485,16 @@ export const DEFAULT_DEPARTMENTS: Department[] = [
 ];
 
 export const DEFAULT_DEPARTMENT_SECRETS: Record<DeptId, DepartmentSecret> = {
-  children: { deptId: 'children', leaderEmail: 'children@bolefgbc.org', accessCode: 'KD-101' },
-  youth: { deptId: 'youth', leaderEmail: 'youth@bolefgbc.org', accessCode: 'YT-202' },
-  fathers: { deptId: 'fathers', leaderEmail: 'fathers@bolefgbc.org', accessCode: 'FT-303' },
-  mothers: { deptId: 'mothers', leaderEmail: 'mothers@bolefgbc.org', accessCode: 'MT-404' },
-  prayer: { deptId: 'prayer', leaderEmail: 'prayer@bolefgbc.org', accessCode: 'PR-505' },
-  choir: { deptId: 'choir', leaderEmail: 'choir@bolefgbc.org', accessCode: 'CH-606' },
-  worship_choir: { deptId: 'worship_choir', leaderEmail: 'worship@bolefgbc.org', accessCode: 'WC-707' },
-  bible_study: { deptId: 'bible_study', leaderEmail: 'bible@bolefgbc.org', accessCode: 'BS-808' },
-  discipleship: { deptId: 'discipleship', leaderEmail: 'disciple@bolefgbc.org', accessCode: 'DS-909' },
-  salvation: { deptId: 'salvation', leaderEmail: 'salvation@bolefgbc.org', accessCode: 'SV-010' },
+  children: { deptId: 'children', leaderEmail: '' },
+  youth: { deptId: 'youth', leaderEmail: '' },
+  fathers: { deptId: 'fathers', leaderEmail: '' },
+  mothers: { deptId: 'mothers', leaderEmail: '' },
+  prayer: { deptId: 'prayer', leaderEmail: '' },
+  choir: { deptId: 'choir', leaderEmail: '' },
+  worship_choir: { deptId: 'worship_choir', leaderEmail: '' },
+  bible_study: { deptId: 'bible_study', leaderEmail: '' },
+  discipleship: { deptId: 'discipleship', leaderEmail: '' },
+  salvation: { deptId: 'salvation', leaderEmail: '' },
 };
 
 export const CHURCH_SOCIAL_CHANNELS = [
@@ -541,7 +551,8 @@ export const VALIDATION_LIMITS = {
   pastoralNotesMax: 1000,
   usernameMax: 32,
   photoUrlMax: 250000,
-  prayerTextMax: 1200,
+  prayerTextMax: 1000,
+  chatMessageMax: 500,
   directMsgMax: 1500,
   deptMsgTitleMax: 160,
   deptMsgBodyMax: 2000,

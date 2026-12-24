@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ChurchConfig, Department, DepartmentSecret, DeptId, Member, PortalRoute } from '../types';
+import { AdminChatExport } from './AdminChatExport';
 
 interface AllAdminPortalProps {
   churchConfig: ChurchConfig;
@@ -21,6 +22,7 @@ interface AllAdminPortalProps {
   departmentSecrets: Record<DeptId, DepartmentSecret>;
   members: Member[];
   userEmail: string;
+  userUid: string;
   onSaveConfig: (config: Omit<ChurchConfig, 'updatedAt'>) => Promise<void>;
   onNavigate: (route: PortalRoute) => void;
   onSeedStarterData?: () => Promise<void>;
@@ -35,6 +37,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
   departmentSecrets,
   members,
   userEmail,
+  userUid,
   onSaveConfig,
   onNavigate,
   onSeedStarterData,
@@ -273,10 +276,10 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Users className="w-4 h-4 text-[#8ef0d6]" />
-              የ10ሩ የህብረት እና ትምህርት ዘርፍ መሪዎች የመግቢያ ኮዶች (Access Codes)
+              የ10ሩ የህብረት እና ትምህርት ዘርፍ መሪዎች (Firebase Auth)
             </h3>
             <p className="text-xs text-white/62 mt-0.5">
-              የዘርፍ መሪዎች ፖርታልን (#/leader) በየክፍሉ ለመፈተሽ ወይም ለመሪዎች ለመላክ እነዚህን ኮዶች ይጠቀሙ።
+              የዘርፍ መሪዎች በተመደበላቸው የተረጋገጠ የFirebase Auth ኢሜይል ብቻ ወደ #/leader ይገባሉ (የPIN ኮድ ተወግዷል)።
             </p>
           </div>
           <button
@@ -293,7 +296,7 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
         <div className="md:hidden divide-y divide-white/12">
           {departments.map((dept) => {
             const sec = departmentSecrets[dept.id];
-            const code = sec?.accessCode || 'N/A';
+            const email = (sec?.leaderEmail || '').trim();
             return (
               <div key={dept.id} className="py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
@@ -301,27 +304,28 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
                     {dept.name}
                   </p>
                   <p className="text-[11px] text-white/72 truncate">
-                    {dept.leader} ·{' '}
-                    <span className="font-mono-num">{sec?.leaderEmail || `${dept.id}@bolefgbc.org`}</span>
+                    {dept.leader}
                   </p>
-                  <p className="text-xs font-mono-num font-bold text-[#8ef0d6]">
-                    PIN: {code}
+                  <p className="text-xs font-mono-num font-semibold text-[#8ef0d6] truncate">
+                    {email || 'ኢሜይል አልተመደበም'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopyText(`code-${dept.id}`, code, `የ${dept.name} ኮድ (${code}) ተቀድቷል!`)
-                  }
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-xs font-semibold text-white/90 inline-flex items-center gap-1 shrink-0"
-                >
-                  {copiedKey === `code-${dept.id}` ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                  ኮፒ
-                </button>
+                {email && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyText(`email-${dept.id}`, email, `የ${dept.name} መሪ ኢሜይል ተቀድቷል!`)
+                    }
+                    className="min-h-[40px] px-3 py-1.5 rounded-lg border border-white/20 hover:bg-white/12 text-xs font-semibold text-white/90 inline-flex items-center gap-1 shrink-0"
+                  >
+                    {copiedKey === `email-${dept.id}` ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    ኮፒ
+                  </button>
+                )}
               </div>
             );
           })}
@@ -334,46 +338,56 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
               <tr className="border-b border-white/12 text-white/68">
                 <th className="py-2.5 pr-3 font-semibold">የአገልግሎት ዘርፍ</th>
                 <th className="py-2.5 pr-3 font-semibold">መሪ</th>
-                <th className="py-2.5 pr-3 font-semibold">የመሪ ኢሜይል</th>
-                <th className="py-2.5 pr-3 font-semibold">የመግቢያ ኮድ</th>
+                <th className="py-2.5 pr-3 font-semibold">የተመደበ የFirebase Auth ኢሜይል</th>
+                <th className="py-2.5 pr-3 font-semibold">ሁኔታ</th>
                 <th className="py-2.5 text-right font-semibold">ቅዳ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/10/70">
               {departments.map((dept) => {
                 const sec = departmentSecrets[dept.id];
-                const code = sec?.accessCode || 'N/A';
+                const email = (sec?.leaderEmail || '').trim();
                 return (
                   <tr key={dept.id} className="hover:bg-white/[0.07]">
                     <td className="py-2.5 pr-3 font-semibold text-white">
                       {dept.name}
                     </td>
                     <td className="py-2.5 pr-3 text-white/80">{dept.leader}</td>
-                    <td className="py-2.5 pr-3 font-mono-num text-white/68">
-                      {sec?.leaderEmail || `${dept.id}@bolefgbc.org`}
+                    <td className="py-2.5 pr-3 font-mono-num text-[#8ef0d6]">
+                      {email || '—'}
                     </td>
-                    <td className="py-2.5 pr-3 font-mono-num font-bold text-[#8ef0d6]">
-                      {code}
+                    <td className="py-2.5 pr-3">
+                      <span
+                        className={`inline-block text-[11px] font-semibold ${
+                          email ? 'text-emerald-300' : 'text-amber-200/80'
+                        }`}
+                      >
+                        {email ? 'Firebase Auth ተመድቧል' : 'አልተመደበም'}
+                      </span>
                     </td>
                     <td className="py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyText(
-                            `code-${dept.id}`,
-                            code,
-                            `የ${dept.name} ኮድ (${code}) ተቀድቷል!`
-                          )
-                        }
-                        className="px-2.5 py-1 rounded-md border border-white/20 hover:bg-white/12 text-[11px] font-semibold text-white/90 inline-flex items-center gap-1"
-                      >
-                        {copiedKey === `code-${dept.id}` ? (
-                          <Check className="w-3 h-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="w-3 h-3" />
-                        )}
-                        ኮፒ
-                      </button>
+                      {email ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyText(
+                              `email-${dept.id}`,
+                              email,
+                              `የ${dept.name} መሪ ኢሜይል ተቀድቷል!`
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-md border border-white/20 hover:bg-white/12 text-[11px] font-semibold text-white/90 inline-flex items-center gap-1"
+                        >
+                          {copiedKey === `email-${dept.id}` ? (
+                            <Check className="w-3 h-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          ኮፒ
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-white/40">—</span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -446,6 +460,9 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
           </button>
         </form>
       </section>
+
+      {/* CHAT ARCHIVE EXPORT & SAFE DELETE (CHAT ADMIN ONLY) */}
+      <AdminChatExport userUid={userUid} onNotify={onNotify} />
 
       {/* RESET ALL CHURCH DATA TO 0 (FRESH START) */}
       {onResetAllData && (

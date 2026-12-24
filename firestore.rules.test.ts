@@ -118,4 +118,12 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     expectedResult: 'PERMISSION_DENIED',
     enforcedByRule: 'incoming().createdAt == request.time',
   },
+  {
+    id: 13,
+    name: 'Removed Roster Member Reading Dept Messages (Stale members.deptStatus)',
+    collection: '/departments/choir/messages/msg1',
+    operation: 'get',
+    expectedResult: 'PERMISSION_DENIED',
+    enforcedByRule: "isApprovedMemberOfDept(deptId) checks departments/{deptId}/roster/{uid}.status == 'approved' ONLY",
+  },
 ];

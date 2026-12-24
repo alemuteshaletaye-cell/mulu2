@@ -18,6 +18,7 @@ import {
   AttendanceRecord,
   Department,
   DepartmentMessage,
+  DepartmentRosterEntry,
   DepartmentSecret,
   DeptId,
   Member,
@@ -29,24 +30,47 @@ import {
 import { exportToCsv } from '../utils/exportCsv';
 import { AnimatedCounter } from './AnimatedCounter';
 
+interface LeaderMemberView {
+  id: string;
+  fullName: string;
+  status: 'pending' | 'approved' | 'none';
+  rosterAbsences: number;
+  phone?: string;
+  badgeCode?: string;
+  deptStatus?: Member['deptStatus'];
+  absences?: Member['absences'];
+}
+
 interface LeaderPortalProps {
   isSuperAdmin: boolean;
+  isAdminView: boolean;
   userEmail: string;
+  assignedDeptIds: DeptId[];
   departments: Department[];
   departmentSecrets: Record<DeptId, DepartmentSecret>;
   deptMessages: Record<DeptId, DepartmentMessage[]>;
+  deptRoster: Record<DeptId, DepartmentRosterEntry[]>;
   members: Member[];
   prayers: PrayerRequest[];
   attendanceRecords: AttendanceRecord[];
   ministryReports: MinistryReport[];
-  onDecideMemberJoin: (member: Member, deptId: DeptId, decision: 'approved' | 'none') => Promise<void>;
-  onSendDepartmentMessage: (deptId: DeptId, title: string, eventTime: string, body: string) => Promise<void>;
+  onDecideMemberJoin: (
+    target: { id: string; fullName: string; deptStatus?: Member['deptStatus']; absences?: Member['absences'] },
+    deptId: DeptId,
+    decision: 'approved' | 'none'
+  ) => Promise<void>;
+  onSendDepartmentMessage: (deptId: DeptId, title: string, eventTime: string, body: string) => Promise<boolean | void>;
   onSaveAttendance: (
     deptId: DeptId,
     eventName: string,
     eventDate: string,
     presentMemberIds: string[],
-    absentMembers: Member[]
+    absentTargets: Array<{
+      id: string;
+      fullName: string;
+      absences?: Member['absences'];
+      rosterAbsences?: number;
+    }>
   ) => Promise<void>;
   onSubmitMinistryReport: (payload: {
     deptId: DeptId;
@@ -57,15 +81,20 @@ interface LeaderPortalProps {
     attendanceAvg: number;
     needs: string;
   }) => Promise<void>;
+  onSyncRoster?: () => Promise<void>;
+  unsyncedRosterCount?: number;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
 export const LeaderPortal: React.FC<LeaderPortalProps> = ({
   isSuperAdmin,
+  isAdminView,
   userEmail,
+  assignedDeptIds,
   departments,
   departmentSecrets,
   deptMessages,
+  deptRoster,
   members,
   prayers,
   attendanceRecords,
@@ -74,17 +103,20 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
   onSendDepartmentMessage,
   onSaveAttendance,
   onSubmitMinistryReport,
+  onSyncRoster,
+  unsyncedRosterCount = 0,
   onNotify,
 }) => {
-  const [selectedDeptId, setSelectedDeptId] = useState<DeptId>('choir');
-  const [enteredCode, setEnteredCode] = useState('');
+  const [selectedDeptId, setSelectedDeptId] = useState<DeptId>(assignedDeptIds[0] || 'choir');
   const [activeDeptId, setActiveDeptId] = useState<DeptId | null>(null);
+  const [syncingRoster, setSyncingRoster] = useState(false);
 
   // Message composer
   const [msgTitle, setMsgTitle] = useState('');
   const [msgTime, setMsgTime] = useState('');
   const [msgBody, setMsgBody] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [decidingKey, setDecidingKey] = useState<string | null>(null);
 
   // Attendance recorder
   const [eventName, setEventName] = useState('');
@@ -117,15 +149,54 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
     [activeDeptId, departments]
   );
 
-  const approvedDeptMembers = useMemo(() => {
+  // Single source of truth: membership status & absences come STRICTLY from departments/{deptId}/roster
+  const activeDeptRoster = useMemo<LeaderMemberView[]>(() => {
     if (!activeDeptId) return [];
-    return members.filter((m) => m.deptStatus?.[activeDeptId] === 'approved');
-  }, [activeDeptId, members]);
+    const rosterList = deptRoster[activeDeptId] || [];
+    const memberById = new Map<string, Member>();
+    if (isAdminView) {
+      members.forEach((m) => memberById.set(m.id, m));
+    }
 
-  const pendingDeptMembers = useMemo(() => {
-    if (!activeDeptId) return [];
-    return members.filter((m) => m.deptStatus?.[activeDeptId] === 'pending');
-  }, [activeDeptId, members]);
+    return rosterList
+      .filter((r) => r.status === 'approved' || r.status === 'pending')
+      .map((r) => {
+        const full = memberById.get(r.memberId);
+        return {
+          id: r.memberId,
+          fullName: r.fullName,
+          status: r.status,
+          rosterAbsences: Number(r.absences || 0),
+          phone: isAdminView ? full?.phone : undefined,
+          badgeCode: isAdminView ? full?.badgeCode : undefined,
+        };
+      })
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }, [activeDeptId, deptRoster, isAdminView, members]);
+
+  const approvedDeptMembers = useMemo(
+    () => activeDeptRoster.filter((m) => m.status === 'approved'),
+    [activeDeptRoster]
+  );
+
+  const pendingDeptMembers = useMemo(
+    () => activeDeptRoster.filter((m) => m.status === 'pending'),
+    [activeDeptRoster]
+  );
+
+  const pendingCountByDept = useMemo(() => {
+    const counts: Partial<Record<DeptId, number>> = {};
+    departments.forEach((d) => {
+      const c = (deptRoster[d.id] || []).filter((r) => r.status === 'pending').length;
+      if (c > 0) counts[d.id] = c;
+    });
+    return counts;
+  }, [departments, deptRoster]);
+
+  const deptsWithPending = useMemo(
+    () => departments.filter((d) => (pendingCountByDept[d.id] || 0) > 0),
+    [departments, pendingCountByDept]
+  );
 
   useEffect(() => {
     setPresentMap((prev) => {
@@ -140,10 +211,8 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
   const deptMissingMembers = useMemo(() => {
     if (!activeDeptId) return [];
     return approvedDeptMembers
-      .filter((m) => Number(m.absences?.[activeDeptId] || 0) >= 3)
-      .sort(
-        (a, b) => Number(b.absences?.[activeDeptId] || 0) - Number(a.absences?.[activeDeptId] || 0)
-      );
+      .filter((m) => Number(m.rosterAbsences || 0) >= 3)
+      .sort((a, b) => Number(b.rosterAbsences || 0) - Number(a.rosterAbsences || 0));
   }, [activeDeptId, approvedDeptMembers]);
 
   const deptPrayers = useMemo(() => {
@@ -161,27 +230,37 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
     return ministryReports.filter((r) => r.deptId === activeDeptId);
   }, [activeDeptId, ministryReports]);
 
+  const allowedDeptIds = useMemo(() => {
+    if (isSuperAdmin) return departments.map((d) => d.id);
+    const emailLower = userEmail.trim().toLowerCase();
+    const fromSecrets = departments
+      .filter((d) => {
+        const assigned = (departmentSecrets[d.id]?.leaderEmail || '').trim().toLowerCase();
+        return Boolean(emailLower && assigned && assigned === emailLower);
+      })
+      .map((d) => d.id);
+    return Array.from(new Set([...assignedDeptIds, ...fromSecrets]));
+  }, [assignedDeptIds, departmentSecrets, departments, isSuperAdmin, userEmail]);
+
+  useEffect(() => {
+    if (allowedDeptIds.length > 0 && !allowedDeptIds.includes(selectedDeptId)) {
+      setSelectedDeptId(allowedDeptIds[0]);
+    }
+  }, [allowedDeptIds, selectedDeptId]);
+
   const handleLeaderLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    const secret = departmentSecrets[selectedDeptId];
-    const normalizedInput = enteredCode.trim().toUpperCase();
-    const expectedCode = (secret?.accessCode || '').toUpperCase();
-    const expectedEmail = (secret?.leaderEmail || '').toLowerCase();
-
-    if (!isSuperAdmin && expectedEmail && expectedEmail !== userEmail.toLowerCase()) {
-      onNotify(`ይህ ኢሜይል (${userEmail}) ለዚህ ዘርፍ መሪነት አልተመደበም።`, true);
-      return;
-    }
-
-    if (normalizedInput !== expectedCode) {
-      onNotify('የተሳሳተ የመለያ ኮድ (PIN) ነው!', true);
+    if (!isSuperAdmin && !allowedDeptIds.includes(selectedDeptId)) {
+      onNotify(
+        `ይህ የFirebase Auth መለያ (${userEmail || 'ያልተገናኘ'}) ለተመረጠው ዘርፍ መሪነት አልተመደበም።`,
+        true
+      );
       return;
     }
 
     setActiveDeptId(selectedDeptId);
-    setEnteredCode('');
     const deptName = departments.find((d) => d.id === selectedDeptId)?.name || selectedDeptId;
-    onNotify(`ወደ ${deptName} የመሪ ዳሽቦርድ ገብተዋል።`);
+    onNotify(`ወደ ${deptName} የመሪ ዳሽቦርድ በFirebase Auth ገብተዋል።`);
   };
 
   const handleQuickQrCheckIn = (e: React.FormEvent) => {
@@ -194,13 +273,13 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
       const parsed = JSON.parse(raw);
       if (parsed?.badge) searchToken = String(parsed.badge).toUpperCase();
     } catch {
-      // Raw badge ID or phone number entered
+      // Raw badge ID or member name entered
     }
 
     const matched = approvedDeptMembers.find(
       (m) =>
-        m.badgeCode.toUpperCase() === searchToken ||
-        m.phone === raw ||
+        (isAdminView && m.badgeCode && m.badgeCode.toUpperCase() === searchToken) ||
+        (isAdminView && m.phone && m.phone === raw) ||
         m.fullName.toLowerCase().includes(raw.toLowerCase())
     );
 
@@ -211,7 +290,7 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
 
     setPresentMap((prev) => ({ ...prev, [matched.id]: true }));
     setQuickScanInput('');
-    onNotify(`${matched.fullName} (${matched.badgeCode}) ተገኝተዋል ተብለው ተመዝግበዋል ✓`);
+    onNotify(`${matched.fullName} ተገኝተዋል ተብለው ተመዝግበዋል ✓`);
   };
 
   const handleSaveAttendanceClick = async () => {
@@ -221,10 +300,10 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
       return;
     }
     const presentIds: string[] = [];
-    const absentMembers: Member[] = [];
+    const absentTargets: LeaderMemberView[] = [];
     approvedDeptMembers.forEach((m) => {
       if (presentMap[m.id] ?? true) presentIds.push(m.id);
-      else absentMembers.push(m);
+      else absentTargets.push(m);
     });
 
     setSavingAttendance(true);
@@ -234,7 +313,7 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
         eventName.trim() || 'የዘርፉ መደበኛ ፕሮግራም',
         eventDate,
         presentIds,
-        absentMembers
+        absentTargets
       );
       setEventName('');
     } finally {
@@ -245,12 +324,23 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeDeptId) return;
+    if (msgTitle.trim().length < 2 || msgBody.trim().length < 2) {
+      onNotify('እባክዎ ርዕስ እና መልዕክት (ቢያንስ 2 ፊደል) ያስገቡ።', true);
+      return;
+    }
     setSendingMsg(true);
     try {
-      await onSendDepartmentMessage(activeDeptId, msgTitle.trim(), msgTime.trim(), msgBody.trim());
-      setMsgTitle('');
-      setMsgTime('');
-      setMsgBody('');
+      const ok = await onSendDepartmentMessage(
+        activeDeptId,
+        msgTitle.trim(),
+        msgTime.trim(),
+        msgBody.trim()
+      );
+      if (ok !== false) {
+        setMsgTitle('');
+        setMsgTime('');
+        setMsgBody('');
+      }
     } finally {
       setSendingMsg(false);
     }
@@ -259,6 +349,10 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeDept) return;
+    if (repTitle.trim().length < 2 || repSummary.trim().length < 3) {
+      onNotify('እባክዎ የሪፖርቱን ርዕስ እና ዝርዝር (ቢያንስ 3 ፊደል) ያስገቡ።', true);
+      return;
+    }
     setSubmittingReport(true);
     try {
       await onSubmitMinistryReport({
@@ -289,8 +383,12 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
     onNotify('የመገኘት ሪፖርት በCSV ወርዷል!');
   };
 
-  // ================= LEADER ACCESS GATE =================
+  // ================= LEADER ACCESS GATE (FIREBASE AUTH ONLY) =================
   if (!activeDeptId || !activeDept) {
+    const allowedFellowships = fellowships.filter((d) => allowedDeptIds.includes(d.id));
+    const allowedEducation = educationDepts.filter((d) => allowedDeptIds.includes(d.id));
+    const hasAssignedDept = isSuperAdmin || allowedDeptIds.length > 0;
+
     return (
       <div className="max-w-md mx-auto py-4">
         <div className="glass-panel rounded-3xl overflow-hidden">
@@ -300,70 +398,84 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
             </div>
             <h2 className="text-lg font-bold">የህብረት እና ትምህርት ዘርፍ መሪዎች መግቢያ</h2>
             <p className="text-xs text-white/80 mt-1">
-              ከ10ሩ ዘርፎች የሚያስተዳድሩትን ይምረጡ እና በመጋቢው የተሰጠዎትን ልዩ ኮድ (PIN) ያስገቡ
+              መሪዎች በተረጋገጠ የFirebase Auth መለያቸው ብቻ ይገባሉ (የPIN ኮድ ተወግዷል)
             </p>
           </div>
 
           <form onSubmit={handleLeaderLogin} className="p-6 space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-white/80 mb-1.5">
-                የሚያስተዳድሩት ዘርፍ (10 ዘርፎች)
-              </label>
-              <select
-                value={selectedDeptId}
-                onChange={(e) => setSelectedDeptId(e.target.value as DeptId)}
-                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
-              >
-                <optgroup label="የህብረት ዘርፎች (7)">
-                  {fellowships.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} — {d.leader}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="የትምህርት ዘርፎች (3)">
-                  {educationDepts.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} — {d.leader}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+            <div className="rounded-xl bg-white/[0.06] border border-white/14 p-3 text-xs text-white/80">
+              <span className="text-white/55 block text-[11px] mb-0.5">የገቡበት የFirebase Auth ኢሜይል</span>
+              <span className="font-mono-num font-semibold text-[#8ef0d6] break-all">
+                {userEmail || '—'}
+              </span>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-white/80 mb-1.5">
-                የዘርፉ መግቢያ ኮድ (Access PIN)
-              </label>
-              <input
-                type="password"
-                required
-                value={enteredCode}
-                onChange={(e) => setEnteredCode(e.target.value)}
-                placeholder="ለምሳሌ CH-606"
-                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-sm font-mono-num uppercase"
-              />
-            </div>
+            {!hasAssignedDept ? (
+              <div className="rounded-xl bg-amber-500/15 border border-amber-300/30 p-4 text-xs text-amber-100 leading-relaxed">
+                ይህ ኢሜይል ለማንኛውም የህብረት ወይም የትምህርት ዘርፍ መሪነት ገና አልተመደበም። እባክዎ ዋና መጋቢው ወይም የጽህፈት ቤት አድሚኑ ኢሜይልዎን በመሪዎች መቆጣጠሪያ ላይ እንዲመድቡ ይጠይቁ።
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-white/80 mb-1.5">
+                    የሚያስተዳድሩት ዘርፍ
+                  </label>
+                  <select
+                    value={selectedDeptId}
+                    onChange={(e) => setSelectedDeptId(e.target.value as DeptId)}
+                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs"
+                  >
+                    {allowedFellowships.length > 0 && (
+                      <optgroup label={`የህብረት ዘርፎች (${allowedFellowships.length})`}>
+                        {allowedFellowships.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name} — {d.leader}
+                            {pendingCountByDept[d.id] ? ` (${pendingCountByDept[d.id]} አዲስ ጥያቄ)` : ''}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {allowedEducation.length > 0 && (
+                      <optgroup label={`የትምህርት ዘርፎች (${allowedEducation.length})`}>
+                        {allowedEducation.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name} — {d.leader}
+                            {pendingCountByDept[d.id] ? ` (${pendingCountByDept[d.id]} አዲስ ጥያቄ)` : ''}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
 
-            <button
-              type="submit"
-              className="w-full min-h-[46px] py-2.5 rounded-xl spatial-mint-btn text-xs font-semibold transition-colors"
-            >
-              ወደ ዘርፍ መሪ ዳሽቦርድ ግባ
-            </button>
-
-            {isSuperAdmin && (
-              <div className="pt-3 border-t border-white/12 space-y-2">
-                <p className="text-[11px] font-semibold text-white/62">
-                  የዋና መጋቢ ፈጣን መግቢያ (Direct Admin Access)
-                </p>
                 <button
-                  type="button"
-                  onClick={() => setActiveDeptId(selectedDeptId)}
-                  className="w-full min-h-[44px] py-2 rounded-xl border border-white/14 hover:bg-white/12 text-xs font-semibold text-white/95"
+                  type="submit"
+                  className="w-full min-h-[46px] py-2.5 rounded-xl spatial-mint-btn text-xs font-semibold transition-colors"
                 >
-                  የተመረጠውን ዘርፍ በቀጥታ ክፈት
+                  ወደ ዘርፍ መሪ ዳሽቦርድ ግባ
                 </button>
+              </>
+            )}
+
+            {isSuperAdmin && deptsWithPending.length > 0 && (
+              <div className="pt-3 border-t border-white/12 space-y-2.5">
+                <div className="rounded-xl bg-amber-500/15 border border-amber-300/30 p-3 space-y-2">
+                  <p className="text-[11px] font-bold text-amber-200">
+                    የመቀላቀል ጥያቄ ያላቸው ዘርፎች ({deptsWithPending.length})፦
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {deptsWithPending.map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setActiveDeptId(d.id)}
+                        className="px-2.5 py-1 rounded-lg bg-amber-400/25 hover:bg-amber-400/40 text-amber-100 text-[11px] font-semibold"
+                      >
+                        {d.name} ({pendingCountByDept[d.id]})
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
           </form>
@@ -407,6 +519,27 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
             <UserX className="w-3.5 h-3.5" />
             የቀሩ (<AnimatedCounter value={deptMissingMembers.length} duration={650} />)
           </button>
+          {isAdminView && onSyncRoster && (
+            <button
+              type="button"
+              disabled={syncingRoster}
+              onClick={async () => {
+                setSyncingRoster(true);
+                try {
+                  await onSyncRoster();
+                } finally {
+                  setSyncingRoster(false);
+                }
+              }}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/30 text-xs font-semibold text-emerald-100 disabled:opacity-60"
+            >
+              {syncingRoster
+                ? 'በማስመር ላይ...'
+                : unsyncedRosterCount > 0
+                ? `Roster አስምር (${unsyncedRosterCount} ያልተዛወሩ)`
+                : 'Roster አስምር'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveDeptId(null)}
@@ -440,22 +573,40 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
                     <p className="text-xs font-bold text-white truncate">
                       {m.fullName}
                     </p>
-                    <p className="text-[11px] text-white/60 font-mono-num">
-                      {m.badgeCode} · {m.phone}
+                    <p className="text-[11px] text-white/60">
+                      {isAdminView && m.badgeCode && m.phone
+                        ? `${m.badgeCode} · ${m.phone}`
+                        : 'በመጠባበቅ ላይ (Pending)'}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => onDecideMemberJoin(m, activeDeptId, 'approved')}
-                      className="min-h-[40px] px-3 py-1.5 rounded-lg spatial-mint-btn text-xs font-semibold"
+                      disabled={decidingKey === `${m.id}-${activeDeptId}`}
+                      onClick={async () => {
+                        setDecidingKey(`${m.id}-${activeDeptId}`);
+                        try {
+                          await onDecideMemberJoin(m, activeDeptId, 'approved');
+                        } finally {
+                          setDecidingKey(null);
+                        }
+                      }}
+                      className="min-h-[40px] px-3 py-1.5 rounded-lg spatial-mint-btn disabled:opacity-60 text-xs font-semibold"
                     >
                       አጽድቅ
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDecideMemberJoin(m, activeDeptId, 'none')}
-                      className="min-h-[40px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-white text-xs font-semibold"
+                      disabled={decidingKey === `${m.id}-${activeDeptId}`}
+                      onClick={async () => {
+                        setDecidingKey(`${m.id}-${activeDeptId}`);
+                        try {
+                          await onDecideMemberJoin(m, activeDeptId, 'none');
+                        } finally {
+                          setDecidingKey(null);
+                        }
+                      }}
+                      className="min-h-[40px] px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 disabled:opacity-60 text-white text-xs font-semibold"
                     >
                       ውድቅ
                     </button>
@@ -562,7 +713,11 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
                 type="text"
                 value={quickScanInput}
                 onChange={(e) => setQuickScanInput(e.target.value)}
-                placeholder="QR ስካን ወይም የባጅ ቁጥር (FGBC-OFF-...) ያስገቡ..."
+                placeholder={
+                  isAdminView
+                    ? 'QR ስካን፣ የባጅ ቁጥር ወይም ስም ያስገቡ...'
+                    : 'በስም ይፈልጉና ምልክት ያድርጉ...'
+                }
                 className="w-full pl-8 pr-3 py-2.5 rounded-xl ecms-input text-base sm:text-xs font-mono-num"
               />
             </div>
@@ -581,25 +736,49 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
           ) : (
             <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
               {approvedDeptMembers.map((m) => (
-                <label
+                <div
                   key={m.id}
-                  className="flex items-center justify-between min-h-[44px] p-2.5 rounded-xl bg-white/[0.06] cursor-pointer text-xs"
+                  className="flex items-center justify-between gap-2 min-h-[44px] p-2.5 rounded-xl bg-white/[0.06] text-xs"
                 >
-                  <div className="flex items-center gap-2.5">
+                  <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={presentMap[m.id] ?? true}
                       onChange={(e) =>
                         setPresentMap((prev) => ({ ...prev, [m.id]: e.target.checked }))
                       }
-                      className="w-4 h-4 rounded text-[#8ef0d6]"
+                      className="w-4 h-4 rounded text-[#8ef0d6] shrink-0"
                     />
-                    <span className="font-semibold text-white">
+                    <span className="font-semibold text-white truncate">
                       {m.fullName}
                     </span>
+                  </label>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono-num text-[11px] text-white/68">
+                      {isAdminView && m.badgeCode
+                        ? m.badgeCode
+                        : m.rosterAbsences > 0
+                        ? `ቀሪ: ${m.rosterAbsences}`
+                        : 'የጸደቀ'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={decidingKey === `remove-${m.id}-${activeDeptId}`}
+                      onClick={async () => {
+                        setDecidingKey(`remove-${m.id}-${activeDeptId}`);
+                        try {
+                          await onDecideMemberJoin(m, activeDeptId, 'none');
+                        } finally {
+                          setDecidingKey(null);
+                        }
+                      }}
+                      className="px-2 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[11px] font-semibold disabled:opacity-50"
+                      title="ከዘርፉ አስወጣ"
+                    >
+                      አስወጣ
+                    </button>
                   </div>
-                  <span className="font-mono-num text-[11px] text-white/68">{m.badgeCode}</span>
-                </label>
+                </div>
               ))}
             </div>
           )}
@@ -730,6 +909,11 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
               </p>
             ) : (
               <div className="space-y-2.5 max-h-80 overflow-y-auto">
+                {!isAdminView && (
+                  <p className="text-[11px] text-white/65 bg-white/[0.06] border border-white/12 rounded-xl p-2.5">
+                    ለግል መረጃ ጥበቃ ስልክ ቁጥርና አድራሻ ለመጋቢው እና ለጽህፈት ቤት ብቻ ይታያሉ።
+                  </p>
+                )}
                 {deptMissingMembers.map((m) => (
                   <div
                     key={m.id}
@@ -737,17 +921,20 @@ export const LeaderPortal: React.FC<LeaderPortalProps> = ({
                   >
                     <div>
                       <p className="font-bold text-white">{m.fullName}</p>
-                      <p className="text-rose-600 font-medium">
-                        {m.absences?.[activeDeptId]} ጊዜ ቀርተዋል · {m.phone}
+                      <p className="text-rose-300 font-medium">
+                        {m.rosterAbsences} ጊዜ ቀርተዋል
+                        {isAdminView && m.phone ? ` · ${m.phone}` : ''}
                       </p>
                     </div>
-                    <a
-                      href={`tel:${m.phone}`}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"
-                    >
-                      <PhoneCall className="w-3.5 h-3.5" />
-                      ደውል
-                    </a>
+                    {isAdminView && m.phone && (
+                      <a
+                        href={`tel:${m.phone}`}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                        ደውል
+                      </a>
+                    )}
                   </div>
                 ))}
               </div>

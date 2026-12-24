@@ -107,15 +107,14 @@
     },
     "DepartmentSecret": {
       "title": "DepartmentSecret",
-      "description": "Admin-isolated leader email and access PIN per ministry.",
+      "description": "Admin-isolated verified Firebase Auth leader email per ministry.",
       "type": "object",
       "properties": {
         "deptId": { "type": "string", "maxLength": 32 },
         "leaderEmail": { "type": "string", "maxLength": 200 },
-        "accessCode": { "type": "string", "maxLength": 32 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["deptId", "leaderEmail", "accessCode", "updatedAt"]
+      "required": ["deptId", "leaderEmail", "updatedAt"]
     },
     "DepartmentMessage": {
       "title": "DepartmentMessage",
@@ -131,6 +130,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["deptId", "title", "body", "authorUid", "authorName", "createdAt"]
+    },
+    "DepartmentRosterEntry": {
+      "title": "DepartmentRosterEntry",
+      "description": "PII-free department member roster entry visible to the assigned department leader and admins (name, status, absence count only).",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128 },
+        "deptId": { "type": "string", "maxLength": 32 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["none", "pending", "approved"] },
+        "absences": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "deptId", "fullName", "status", "absences", "updatedAt"]
     },
     "Member": {
       "title": "Member",
@@ -389,6 +402,7 @@
     "/member_auth_index/{memberId}": { "schema": "MemberAuthIndex", "description": "Admin credential rotation index" },
     "/departments/{deptId}": { "schema": "Department", "description": "10 segmented fellowship and education ministries" },
     "/departments/{deptId}/messages/{messageId}": { "schema": "DepartmentMessage", "description": "Private ministry notices" },
+    "/departments/{deptId}/roster/{memberId}": { "schema": "DepartmentRosterEntry", "description": "PII-free ministry roster (name, status, absence count) for leaders" },
     "/department_secrets/{deptId}": { "schema": "DepartmentSecret", "description": "Ministry leader emails and access PINs" },
     "/members/{memberId}": { "schema": "Member", "description": "Church member registry with smartphone/non-smartphone, zone, household, and care alerts" },
     "/members/{memberId}/direct_messages/{msgId}": { "schema": "DirectMessage", "description": "Direct pastoral follow-up inbox" },

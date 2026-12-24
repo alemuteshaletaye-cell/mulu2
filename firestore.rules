@@ -16,15 +16,7 @@ service cloud.firestore {
       return k is string && k.size() == 64 && k.matches('^[a-f0-9]{64}$');
     }
 
-    function isOfficeMemberId(id) {
-      return id is string && id.size() == 34 && id.matches('^m_[a-f0-9]{32}$');
-    }
-
-    function isActiveOfficeMember(memberId) {
-      return isOfficeMemberId(memberId) &&
-        exists(/databases/$(database)/documents/members/$(memberId)) &&
-        get(/databases/$(database)/documents/members/$(memberId)).data.get('active', true) == true;
-    }
+    // Legacy unauthenticated office-ID helpers removed: all members now use Firebase Auth (request.auth.uid).
 
     function incoming() {
       return request.resource.data;
@@ -74,6 +66,67 @@ service cloud.firestore {
       return isBootstrappedAdmin() || (
         isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       ) || isConfiguredStaffEmail();
+    }
+
+    function isFinanceRole() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/church_config/main) &&
+        listContainsEmail(get(/databases/$(database)/documents/church_config/main).data, 'financeEmails', request.auth.token.email.lower())
+      ) || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'finance'
+      );
+    }
+
+    function isPastorRole() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/church_config/main) &&
+        listContainsEmail(get(/databases/$(database)/documents/church_config/main).data, 'pastorEmails', request.auth.token.email.lower())
+      ) || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'pastor'
+      );
+    }
+
+    function isChatAdminRole() {
+      return isBootstrappedAdmin() || isPastorRole() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'chat_admin'
+      );
+    }
+
+    // Registered church member whose members/{uid} doc exists AND active == true
+    function isActiveMember() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/members/$(request.auth.uid)).data.active == true;
+    }
+
+    // Active member whose enrollment in deptId is strictly 'approved' in roster (single source of truth)
+    function isApprovedMemberOfDept(deptId) {
+      return isActiveMember() &&
+        exists(/databases/$(database)/documents/departments/$(deptId)/roster/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/departments/$(deptId)/roster/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    // Verified Firebase Auth department leader assigned in department_secrets/{deptId}
+    function isDeptLeader(deptId) {
+      return isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/department_secrets/$(deptId)) &&
+        get(/databases/$(database)/documents/department_secrets/$(deptId)).data.leaderEmail is string &&
+        get(/databases/$(database)/documents/department_secrets/$(deptId)).data.leaderEmail.size() >= 3 &&
+        get(/databases/$(database)/documents/department_secrets/$(deptId)).data.leaderEmail.lower() == request.auth.token.email.lower();
     }
 
     function isDeptId(d) {
@@ -154,7 +207,7 @@ service cloud.firestore {
         data.keys().hasOnly(['uid', 'email', 'role', 'deptId', 'displayName', 'createdAt']) &&
         isValidId(data.uid) &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
-        data.role is string && data.role in ['pastor', 'finance', 'membership', 'leader'] &&
+        data.role is string && data.role in ['pastor', 'finance', 'membership', 'office', 'education', 'leader', 'chat_admin', 'super_admin'] &&
         (!('deptId' in data) || (data.deptId is string && data.deptId.size() <= 40)) &&
         (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
         data.createdAt is timestamp;
@@ -237,11 +290,10 @@ service cloud.firestore {
     }
 
     function isValidDepartmentSecret(data) {
-      return data.keys().hasAll(['deptId', 'leaderEmail', 'accessCode', 'updatedAt']) &&
-        data.keys().hasOnly(['deptId', 'leaderEmail', 'accessCode', 'updatedAt']) &&
+      return data.keys().hasAll(['deptId', 'leaderEmail', 'updatedAt']) &&
+        data.keys().hasOnly(['deptId', 'leaderEmail', 'updatedAt']) &&
         isDeptId(data.deptId) &&
-        data.leaderEmail is string && data.leaderEmail.size() >= 3 && data.leaderEmail.size() <= 200 &&
-        data.accessCode is string && data.accessCode.size() >= 3 && data.accessCode.size() <= 32 &&
+        data.leaderEmail is string && data.leaderEmail.size() <= 200 &&
         data.updatedAt is timestamp;
     }
 
@@ -257,9 +309,20 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidDepartmentRosterEntry(data) {
+      return data.keys().hasAll(['memberId', 'deptId', 'fullName', 'status', 'absences', 'updatedAt']) &&
+        data.keys().hasOnly(['memberId', 'deptId', 'fullName', 'status', 'absences', 'updatedAt']) &&
+        isValidId(data.memberId) &&
+        isDeptId(data.deptId) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        isValidDeptStatusValue(data.status) &&
+        data.absences is int && data.absences >= 0 && data.absences <= 500 &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidMember(data) {
       return data.keys().hasAll(['fullName', 'deptStatus', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'badgeCode', 'ownerUid', 'fullName', 'phone', 'address', 'photoUrl', 'username', 'active', 'hasCredentials', 'hasSmartphone', 'zone', 'householdName', 'careStatus', 'pastoralNotes', 'baptized', 'spiritualStage', 'registrationType', 'deptStatus', 'absences', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'badgeCode', 'ownerUid', 'fullName', 'phone', 'address', 'photoUrl', 'username', 'active', 'hasCredentials', 'mustChangePassword', 'migratedFromId', 'hasSmartphone', 'zone', 'householdName', 'careStatus', 'pastoralNotes', 'baptized', 'spiritualStage', 'registrationType', 'deptStatus', 'absences', 'createdAt', 'updatedAt']) &&
         (!('id' in data) || isValidId(data.id)) &&
         (!('badgeCode' in data) || (data.badgeCode is string && data.badgeCode.size() >= 2 && data.badgeCode.size() <= 40 && data.badgeCode.matches('^[A-Z0-9_-]+$'))) &&
         (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128)) &&
@@ -270,6 +333,8 @@ service cloud.firestore {
         (!('username' in data) || data.username == null || data.username == '' || (data.username is string && data.username.size() >= 3 && data.username.size() <= 32 && data.username.matches('^[a-z0-9._-]{3,32}$'))) &&
         (!('active' in data) || data.active == null || data.active is bool) &&
         (!('hasCredentials' in data) || data.hasCredentials == null || data.hasCredentials is bool) &&
+        (!('mustChangePassword' in data) || data.mustChangePassword == null || data.mustChangePassword is bool) &&
+        (!('migratedFromId' in data) || data.migratedFromId == null || isValidId(data.migratedFromId)) &&
         (!('hasSmartphone' in data) || data.hasSmartphone == null || data.hasSmartphone is bool) &&
         (!('zone' in data) || data.zone == null || (data.zone is string && data.zone.size() <= 80)) &&
         (!('householdName' in data) || data.householdName == null || (data.householdName is string && data.householdName.size() <= 120)) &&
@@ -303,7 +368,7 @@ service cloud.firestore {
         data.isAnonymous is bool &&
         data.memberDepts is list && data.memberDepts.size() <= 10 &&
         (data.memberDepts.size() == 0 || isDeptId(data.memberDepts[0])) &&
-        data.text is string && data.text.size() >= 3 && data.text.size() <= 1200 &&
+        data.text is string && data.text.size() >= 3 && data.text.size() <= 1000 &&
         data.visibility is string && data.visibility in ['public', 'pastor'] &&
         data.amenCount is int && data.amenCount >= 1 && data.amenCount <= 100000 &&
         data.prayed is bool &&
@@ -430,13 +495,14 @@ service cloud.firestore {
 
     function isValidChatGroupMessage(data) {
       return data.keys().hasAll(['roomId', 'senderId', 'senderName', 'roleLabel', 'text', 'createdAt']) &&
-        data.keys().hasOnly(['roomId', 'senderId', 'senderName', 'roleLabel', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['roomId', 'senderId', 'senderName', 'roleLabel', 'text', 'createdAt', 'expiresAt']) &&
         data.roomId == 'main' &&
         isValidId(data.senderId) &&
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
         data.roleLabel is string && data.roleLabel.size() >= 1 && data.roleLabel.size() <= 40 &&
-        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
-        data.createdAt is timestamp;
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        data.createdAt is timestamp &&
+        (!('expiresAt' in data) || data.expiresAt is timestamp);
     }
 
     function isValidChatThreadId(id) {
@@ -461,17 +527,31 @@ service cloud.firestore {
 
     function isValidChatDirectMessage(data) {
       return data.keys().hasAll(['threadId', 'senderId', 'senderName', 'text', 'createdAt']) &&
-        data.keys().hasOnly(['threadId', 'senderId', 'senderName', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['threadId', 'senderId', 'senderName', 'text', 'createdAt', 'expiresAt']) &&
         isValidChatThreadId(data.threadId) &&
         isValidId(data.senderId) &&
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
-        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
-        data.createdAt is timestamp;
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        data.createdAt is timestamp &&
+        (!('expiresAt' in data) || data.expiresAt is timestamp);
+    }
+
+    function isValidChatArchiveLog(data) {
+      return data.keys().hasAll(['exportedByUid', 'source', 'format', 'fromDate', 'toDate', 'messageCount', 'exportedAt']) &&
+        data.keys().hasOnly(['exportedByUid', 'source', 'format', 'fromDate', 'toDate', 'messageCount', 'exportedAt']) &&
+        data.exportedByUid == request.auth.uid &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 260 &&
+        data.format is string && data.format in ['csv', 'xls', 'doc'] &&
+        data.fromDate is string && data.fromDate.size() <= 20 &&
+        data.toDate is string && data.toDate.size() <= 20 &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 50000 &&
+        data.exportedAt is timestamp;
     }
 
     function isOptedInChatCaller(chatId) {
       return isValidId(chatId) &&
-        ((isVerifiedUser() && chatId == request.auth.uid) || isActiveOfficeMember(chatId)) &&
+        (isActiveMember() || isAdmin()) &&
+        chatId == request.auth.uid &&
         exists(/databases/$(database)/documents/chat_profiles/$(chatId)) &&
         get(/databases/$(database)/documents/chat_profiles/$(chatId)).data.joined == true;
     }
@@ -487,11 +567,11 @@ service cloud.firestore {
       allow delete: if isBootstrappedAdmin() && isValidId(uid);
     }
 
-    // 2. Church Config (Admin Emails — isolated to admins only)
+    // 2. Church Config (Admin Emails — writable ONLY by bootstrapped super admins to prevent privilege escalation)
     match /church_config/{configId} {
       allow get: if isValidId(configId) && isAdmin();
       allow list: if false;
-      allow create, update: if isAdmin() && isValidId(configId) && isValidChurchConfig(incoming()) && incoming().updatedAt == request.time;
+      allow create, update: if isBootstrappedAdmin() && isValidId(configId) && isValidChurchConfig(incoming()) && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
@@ -517,9 +597,9 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 5. Office-Issued Member Login Lookup (Keyed by 256-bit PBKDF2 derived key — unguessable, never listable)
+    // 5. Legacy Member Login Lookup (Closed to unauthenticated callers; kept admin-only for migration history)
     match /member_logins/{loginKey} {
-      allow get: if isValidHexKey(loginKey);
+      allow get: if isAdmin() && isValidHexKey(loginKey);
       allow list: if false;
       allow create: if isAdmin() && isValidHexKey(loginKey) && isValidMemberLogin(incoming()) &&
         incoming().issuedByUid == request.auth.uid &&
@@ -550,44 +630,96 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow get: if isDeptId(deptId) && isValidId(messageId) && (
           isAdmin() ||
-          resource.data.deptId == deptId
+          isDeptLeader(deptId) ||
+          isApprovedMemberOfDept(deptId)
         );
-        allow list: if isAdmin() || (isDeptId(deptId) && resource.data.deptId == deptId);
-        allow create: if isAdmin() && isDeptId(deptId) && isValidId(messageId) && isValidDepartmentMessage(incoming()) &&
+        allow list: if isDeptId(deptId) && (
+          isAdmin() ||
+          isDeptLeader(deptId) ||
+          (isApprovedMemberOfDept(deptId) && resource.data.deptId == deptId)
+        );
+        allow create: if (isAdmin() || isDeptLeader(deptId)) && isDeptId(deptId) && isValidId(messageId) && isValidDepartmentMessage(incoming()) &&
           incoming().deptId == deptId &&
           incoming().authorUid == request.auth.uid &&
           incoming().createdAt == request.time &&
           exists(/databases/$(database)/documents/departments/$(deptId));
-        allow update: if isAdmin() && isDeptId(deptId) && isValidId(messageId) && isValidDepartmentMessage(incoming()) &&
+        allow update: if (isAdmin() || isDeptLeader(deptId)) && isDeptId(deptId) && isValidId(messageId) && isValidDepartmentMessage(incoming()) &&
           incoming().deptId == existing().deptId &&
           incoming().authorUid == existing().authorUid &&
           incoming().createdAt == existing().createdAt;
-        allow delete: if isAdmin() && isDeptId(deptId) && isValidId(messageId);
+        allow delete: if (isAdmin() || isDeptLeader(deptId)) && isDeptId(deptId) && isValidId(messageId);
+      }
+
+      // PII-free department roster (name, status, absence count ONLY — zero phone/address/notes)
+      match /roster/{memberId} {
+        allow get: if isDeptId(deptId) && isValidId(memberId) && (
+          isAdmin() ||
+          isDeptLeader(deptId) ||
+          isOwner(memberId)
+        );
+        allow list: if isDeptId(deptId) && (
+          isAdmin() ||
+          (isDeptLeader(deptId) && resource.data.deptId == deptId)
+        );
+        allow create: if isDeptId(deptId) && isValidId(memberId) && isValidDepartmentRosterEntry(incoming()) &&
+          incoming().memberId == memberId &&
+          incoming().deptId == deptId &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (isActiveMember() && isOwner(memberId) &&
+             incoming().status == 'pending' &&
+             incoming().absences == 0)
+          );
+        allow update: if isDeptId(deptId) && isValidId(memberId) && isValidDepartmentRosterEntry(incoming()) &&
+          incoming().memberId == existing().memberId &&
+          incoming().deptId == existing().deptId &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (isDeptLeader(deptId) &&
+             incoming().fullName == existing().fullName &&
+             incoming().status in ['approved', 'none'] &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'absences', 'updatedAt']) &&
+             (incoming().status == existing().status || existing().status == 'pending' || (existing().status == 'approved' && incoming().status == 'none')) &&
+             (incoming().absences == existing().absences || incoming().absences == existing().absences + 1)) ||
+            (isActiveMember() && isOwner(memberId) &&
+             existing().status == 'none' &&
+             incoming().status == 'pending' &&
+             incoming().absences == existing().absences &&
+             incoming().fullName == existing().fullName)
+          );
+        allow delete: if isAdmin() && isDeptId(deptId) && isValidId(memberId);
       }
     }
 
-    // 8. Department Secrets (Access PINs & Leader Emails — strictly Admin or assigned leader email)
+    // 8. Department Secrets (Verified Firebase Auth leader emails — strictly Admin or assigned leader; NO PIN codes)
     match /department_secrets/{deptId} {
       allow get: if isVerifiedUser() && isDeptId(deptId) && (
-        isAdmin() || resource.data.leaderEmail == request.auth.token.email
+        isAdmin() ||
+        ('email' in request.auth.token && request.auth.token.email is string &&
+         resource.data.leaderEmail is string &&
+         resource.data.leaderEmail.lower() == request.auth.token.email.lower())
       );
-      allow list: if isAdmin() || (isVerifiedUser() && resource.data.leaderEmail == request.auth.token.email);
+      allow list: if isAdmin() || (
+        isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        resource.data.leaderEmail == request.auth.token.email.lower()
+      );
       allow create, update: if isAdmin() && isDeptId(deptId) && isValidDepartmentSecret(incoming()) && incoming().deptId == deptId && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
-    // 9. Members (PII isolated: list strictly admin-only; get requires admin, owner, or 128-bit office capability ID)
+    // 9. Members (PII isolated: list strictly admin-only; get requires admin or Firebase-Auth owner)
     match /members/{memberId} {
       allow get: if isValidId(memberId) && (
         isAdmin() ||
-        isOwner(memberId) ||
-        (isOfficeMemberId(memberId) && resource.data.get('active', true) == true)
+        isOwner(memberId)
       );
       allow list: if isAdmin();
       allow create: if isAdmin() && isValidId(memberId) && isValidMember(incoming()) &&
         incoming().keys().hasAll(['id', 'badgeCode', 'ownerUid', 'fullName', 'phone', 'address', 'registrationType', 'deptStatus', 'absences', 'createdAt', 'updatedAt']) &&
         incoming().id == memberId &&
-        incoming().ownerUid == request.auth.uid &&
+        (incoming().ownerUid == request.auth.uid || incoming().ownerUid == memberId) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(memberId) && isValidMember(incoming()) &&
@@ -598,22 +730,22 @@ service cloud.firestore {
         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
         incoming().updatedAt == request.time && (
           isAdmin() ||
-          ((isOwner(memberId) || (isOfficeMemberId(memberId) && existing().get('active', true) == true)) &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'deptStatus', 'updatedAt']) &&
+          (isOwner(memberId) &&
+           existing().get('active', true) == true &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'deptStatus', 'mustChangePassword', 'updatedAt']) &&
+           (!('mustChangePassword' in incoming().diff(existing()).affectedKeys()) || incoming().mustChangePassword == false) &&
            didNotSelfApprove(incoming().deptStatus, existing().deptStatus))
         );
       allow delete: if isAdmin() && isValidId(memberId);
 
-      // Direct Pastoral Messages subcollection
+      // Direct Pastoral Messages subcollection (strictly Admin or Firebase-Auth owner)
       match /direct_messages/{msgId} {
         allow get: if isValidId(memberId) && isValidId(msgId) && (
           isAdmin() ||
-          isOwner(memberId) ||
-          isActiveOfficeMember(memberId)
+          isOwner(memberId)
         );
         allow list: if isAdmin() ||
-          (isSignedIn() && resource.data.memberId == request.auth.uid) ||
-          (isActiveOfficeMember(memberId) && resource.data.memberId == memberId);
+          (isSignedIn() && resource.data.memberId == request.auth.uid);
         allow create: if isAdmin() && isValidId(memberId) && isValidId(msgId) && isValidDirectMessage(incoming()) &&
           incoming().memberId == memberId &&
           incoming().senderUid == request.auth.uid &&
@@ -627,7 +759,7 @@ service cloud.firestore {
           incoming().text == existing().text &&
           incoming().createdAt == existing().createdAt && (
             isAdmin() ||
-            ((isOwner(memberId) || isActiveOfficeMember(memberId)) &&
+            (isOwner(memberId) &&
              incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
              incoming().read == true)
           );
@@ -635,50 +767,49 @@ service cloud.firestore {
       }
     }
 
-    // 10. Prayers (Public Prayer Wall + Private Pastoral Requests)
+    // 10. Prayers (Strictly active members/{uid} or appropriate admins)
     match /prayers/{prayerId} {
       allow get: if isValidId(prayerId) && (
-        isAdmin() || resource.data.visibility == 'public' || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+        isPastorRole() ||
+        ((isActiveMember() || isAdmin()) && resource.data.visibility == 'public') ||
+        ((isActiveMember() || isAdmin()) && resource.data.authorUid == request.auth.uid)
       );
-      allow list: if isAdmin() || resource.data.visibility == 'public';
-      allow create: if isValidId(prayerId) && isValidPrayer(incoming()) &&
+      allow list: if isPastorRole() ||
+        ((isActiveMember() || isAdmin()) && resource.data.visibility == 'public') ||
+        ((isActiveMember() || isAdmin()) && resource.data.authorUid == request.auth.uid);
+      allow create: if (isActiveMember() || isAdmin()) && isValidId(prayerId) && isValidPrayer(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
         incoming().amenCount == 1 &&
         incoming().prayed == false &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time && (
-          (isVerifiedUser() && incoming().authorUid == request.auth.uid) ||
-          isActiveOfficeMember(incoming().authorUid)
-        );
-      allow update: if isValidId(prayerId) && isValidPrayer(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if (isActiveMember() || isAdmin()) && isValidId(prayerId) && isValidPrayer(incoming()) &&
         incoming().authorUid == existing().authorUid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['prayed', 'updatedAt'])) ||
+          (isPastorRole() && incoming().diff(existing()).affectedKeys().hasOnly(['prayed', 'updatedAt'])) ||
           (existing().visibility == 'public' &&
            incoming().diff(existing()).affectedKeys().hasOnly(['amenCount', 'updatedAt']) &&
            incoming().amenCount == existing().amenCount + 1)
         );
-      allow delete: if isAdmin() && isValidId(prayerId);
+      allow delete: if isPastorRole() && isValidId(prayerId);
     }
 
-    // 11. Tithe & Offering Receipts (Keyed by unique Transaction Reference)
+    // 11. Tithe & Offering Receipts (STRICT: Finance Admin or active member owner ONLY; NO 'm_' bypass)
     match /receipts/{receiptId} {
       allow get: if isValidId(receiptId) && (
-        isAdmin() ||
-        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
-        isActiveOfficeMember(resource.data.memberId)
+        isFinanceRole() ||
+        (isActiveMember() && resource.data.ownerUid == request.auth.uid)
       );
-      allow list: if isAdmin() ||
-        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
-        (resource.data.ownerUid is string && resource.data.ownerUid >= 'm_' && resource.data.ownerUid < 'n' && request.query.limit <= 50);
-      allow create: if isValidId(receiptId) && isValidReceipt(incoming()) &&
+      allow list: if isFinanceRole() ||
+        (isActiveMember() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isActiveMember() && isValidId(receiptId) && isValidReceipt(incoming()) &&
         receiptId == incoming().ref &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().memberId == request.auth.uid &&
         incoming().status == 'pending' &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time && (
-          (isVerifiedUser() && incoming().ownerUid == request.auth.uid) ||
-          (isActiveOfficeMember(incoming().memberId) && incoming().ownerUid == incoming().memberId)
-        );
+        incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() && isValidId(receiptId) && isValidReceipt(incoming()) &&
         incoming().ownerUid == existing().ownerUid &&
         incoming().memberId == existing().memberId &&
@@ -686,26 +817,27 @@ service cloud.firestore {
         incoming().amount == existing().amount &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        ((existing().status != 'verified' && isAdmin()) || isBootstrappedAdmin()) &&
+        ((existing().status != 'verified' && isFinanceRole()) || isBootstrappedAdmin()) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
       allow delete: if isBootstrappedAdmin() && isValidId(receiptId);
     }
 
-    // 12. Attendance Records (Ministry event attendance logs)
+    // 12. Attendance Records (Admins or assigned department leader strictly for their own deptId)
     match /attendance/{attendanceId} {
-      allow get: if isValidId(attendanceId) && isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(attendanceId) && isValidAttendance(incoming()) &&
+      allow get: if isValidId(attendanceId) && (isAdmin() || isDeptLeader(resource.data.deptId));
+      allow list: if isAdmin() || isDeptLeader(resource.data.deptId);
+      allow create: if (isAdmin() || isDeptLeader(incoming().deptId)) && isValidId(attendanceId) && isValidAttendance(incoming()) &&
         incoming().recordedByUid == request.auth.uid &&
         incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isAdmin() && isValidId(attendanceId);
     }
 
-    // 13. Ministry Leader Reports to Senior Pastor
+    // 13. Ministry Leader Reports to Senior Pastor (Admins or assigned leader strictly for their own deptId)
     match /ministry_reports/{reportId} {
-      allow get, list: if isAdmin();
-      allow create: if isAdmin() && isValidId(reportId) && isValidMinistryReport(incoming()) &&
+      allow get: if isAdmin() || isDeptLeader(resource.data.deptId);
+      allow list: if isAdmin() || isDeptLeader(resource.data.deptId);
+      allow create: if (isAdmin() || isDeptLeader(incoming().deptId)) && isValidId(reportId) && isValidMinistryReport(incoming()) &&
         incoming().submittedByUid == request.auth.uid &&
         incoming().acknowledged == false &&
         incoming().createdAt == request.time &&
@@ -782,70 +914,60 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(songId);
     }
 
-    // 18. Opt-In Fellowship Chat Profiles (zero PII; voluntary join/leave + DM privacy toggle)
+    // 18. Opt-In Fellowship Chat Profiles (strictly active members/{uid} or admins; zero PII)
     match /chat_profiles/{chatId} {
       allow get: if isValidId(chatId) && (
-        isAdmin() ||
-        isOwner(chatId) ||
-        isActiveOfficeMember(chatId) ||
-        resource.data.joined == true
+        isChatAdminRole() ||
+        ((isActiveMember() || isAdmin()) && (isOwner(chatId) || resource.data.joined == true))
       );
-      allow list: if isAdmin() || (resource.data.joined == true && request.query.limit <= 100);
-      allow create: if isValidId(chatId) && isValidChatProfile(incoming()) &&
-        incoming().chatId == chatId &&
+      allow list: if isChatAdminRole() || ((isActiveMember() || isAdmin()) && resource.data.joined == true && request.query.limit <= 100);
+      allow create: if (isActiveMember() || isAdmin()) && isOwner(chatId) && isValidId(chatId) && isValidChatProfile(incoming()) &&
+        incoming().chatId == request.auth.uid &&
         incoming().lastSeenAt == request.time &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time && (
-          (isVerifiedUser() && chatId == request.auth.uid) ||
-          isActiveOfficeMember(chatId)
-        );
-      allow update: if isValidId(chatId) && isValidChatProfile(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if (isActiveMember() || isAdmin()) && isOwner(chatId) && isValidId(chatId) && isValidChatProfile(incoming()) &&
         incoming().chatId == existing().chatId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          (isVerifiedUser() && chatId == request.auth.uid) ||
-          isActiveOfficeMember(chatId)
-        );
+        incoming().updatedAt == request.time;
       allow delete: if isValidId(chatId) && (
-        isAdmin() ||
-        isOwner(chatId) ||
-        isActiveOfficeMember(chatId)
+        isChatAdminRole() ||
+        ((isActiveMember() || isAdmin()) && isOwner(chatId))
       );
     }
 
-    // 19. Shared Fellowship Group Chat Messages (only opted-in chat profiles can post)
+    // 19. Shared Fellowship Group Chat Messages (strictly active members/{uid} or admins)
     match /chat_group_messages/{msgId} {
-      allow get: if isValidId(msgId) && (isAdmin() || resource.data.roomId == 'main');
-      allow list: if isAdmin() || (resource.data.roomId == 'main' && request.query.limit <= 100);
-      allow create: if isValidId(msgId) && isValidChatGroupMessage(incoming()) &&
+      allow get: if isValidId(msgId) && (
+        isChatAdminRole() ||
+        ((isActiveMember() || isAdmin()) && resource.data.roomId == 'main')
+      );
+      allow list: if (isChatAdminRole() && request.query.limit <= 200) || (
+        (isActiveMember() || isAdmin()) && resource.data.roomId == 'main' && request.query.limit <= 100
+      );
+      allow create: if (isActiveMember() || isAdmin()) && isValidId(msgId) && isValidChatGroupMessage(incoming()) &&
         incoming().roomId == 'main' &&
+        incoming().senderId == request.auth.uid &&
         incoming().createdAt == request.time &&
         isOptedInChatCaller(incoming().senderId);
       allow update: if false;
       allow delete: if isValidId(msgId) && (
-        isAdmin() ||
-        isOwner(resource.data.senderId) ||
-        isActiveOfficeMember(resource.data.senderId)
+        isChatAdminRole() ||
+        ((isActiveMember() || isAdmin()) && isOwner(resource.data.senderId))
       );
     }
 
-    // 20. Private 1-to-1 Chat Threads (requires BOTH participants to be opted in with allowDm=true)
+    // 20. Private 1-to-1 Chat Threads (strictly active members/{uid} participants or chat admins; NO 'm_' bypass)
     match /chat_threads/{threadId} {
       allow get: if isValidChatThreadId(threadId) && (
-        isAdmin() ||
-        isOwner(resource.data.idA) ||
-        isOwner(resource.data.idB) ||
-        isActiveOfficeMember(resource.data.idA) ||
-        isActiveOfficeMember(resource.data.idB)
+        isChatAdminRole() ||
+        ((isActiveMember() || isAdmin()) && (isOwner(resource.data.idA) || isOwner(resource.data.idB)))
       );
-      allow list: if isAdmin() || (
-        request.query.limit <= 50 && (
-          (isSignedIn() && (resource.data.idA == request.auth.uid || resource.data.idB == request.auth.uid)) ||
-          (resource.data.idA is string && resource.data.idA >= 'm_' && resource.data.idA < 'n') ||
-          (resource.data.idB is string && resource.data.idB >= 'm_' && resource.data.idB < 'n')
-        )
+      allow list: if (isChatAdminRole() && request.query.limit <= 100) || (
+        (isActiveMember() || isAdmin()) && request.query.limit <= 50 &&
+        (resource.data.idA == request.auth.uid || resource.data.idB == request.auth.uid)
       );
-      allow create: if isValidChatThreadId(threadId) && isValidChatThread(incoming()) &&
+      allow create: if (isActiveMember() || isAdmin()) && isValidChatThreadId(threadId) && isValidChatThread(incoming()) &&
         incoming().id == threadId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
@@ -856,38 +978,37 @@ service cloud.firestore {
         get(/databases/$(database)/documents/chat_profiles/$(incoming().idB)).data.joined == true &&
         get(/databases/$(database)/documents/chat_profiles/$(incoming().idA)).data.allowDm == true &&
         get(/databases/$(database)/documents/chat_profiles/$(incoming().idB)).data.allowDm == true;
-      allow update: if isValidChatThreadId(threadId) && isValidChatThread(incoming()) &&
+      allow update: if (isActiveMember() || isAdmin()) && isValidChatThreadId(threadId) && isValidChatThread(incoming()) &&
         incoming().id == existing().id &&
         incoming().idA == existing().idA &&
         incoming().idB == existing().idB &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'updatedAt']) &&
-        (isOwner(existing().idA) || isOwner(existing().idB) || isActiveOfficeMember(existing().idA) || isActiveOfficeMember(existing().idB));
-      allow delete: if isAdmin() && isValidChatThreadId(threadId);
+        (isOwner(existing().idA) || isOwner(existing().idB));
+      allow delete: if isChatAdminRole() && isValidChatThreadId(threadId);
 
       match /messages/{msgId} {
         allow get: if isValidChatThreadId(threadId) && isValidId(msgId) && (
-          isAdmin() ||
-          isOwner(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA) ||
-          isOwner(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB) ||
-          isActiveOfficeMember(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA) ||
-          isActiveOfficeMember(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB)
+          isChatAdminRole() ||
+          ((isActiveMember() || isAdmin()) && (
+            isOwner(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA) ||
+            isOwner(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB)
+          ))
         );
-        allow list: if isAdmin() || (
-          isValidChatThreadId(threadId) &&
-          request.query.limit <= 100 &&
-          exists(/databases/$(database)/documents/chat_threads/$(threadId)) && (
-            (isSignedIn() && (
+        allow list: if isValidChatThreadId(threadId) && (
+          (isChatAdminRole() && request.query.limit <= 200) || (
+            (isActiveMember() || isAdmin()) &&
+            request.query.limit <= 100 &&
+            exists(/databases/$(database)/documents/chat_threads/$(threadId)) && (
               get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA == request.auth.uid ||
               get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB == request.auth.uid
-            )) ||
-            isActiveOfficeMember(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA) ||
-            isActiveOfficeMember(get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idB)
+            )
           )
         );
-        allow create: if isValidChatThreadId(threadId) && isValidId(msgId) && isValidChatDirectMessage(incoming()) &&
+        allow create: if (isActiveMember() || isAdmin()) && isValidChatThreadId(threadId) && isValidId(msgId) && isValidChatDirectMessage(incoming()) &&
           incoming().threadId == threadId &&
+          incoming().senderId == request.auth.uid &&
           incoming().createdAt == request.time &&
           exists(/databases/$(database)/documents/chat_threads/$(threadId)) &&
           (incoming().senderId == get(/databases/$(database)/documents/chat_threads/$(threadId)).data.idA ||
@@ -895,11 +1016,18 @@ service cloud.firestore {
           isOptedInChatCaller(incoming().senderId);
         allow update: if false;
         allow delete: if isValidChatThreadId(threadId) && isValidId(msgId) && (
-          isAdmin() ||
-          isOwner(resource.data.senderId) ||
-          isActiveOfficeMember(resource.data.senderId)
+          isChatAdminRole() ||
+          ((isActiveMember() || isAdmin()) && isOwner(resource.data.senderId))
         );
       }
+    }
+
+    // 21. Chat Archive Export Audit Logs (Chat Admin only — records archival before deletion)
+    match /chat_archives/{archiveId} {
+      allow get, list: if isChatAdminRole();
+      allow create: if isChatAdminRole() && isValidId(archiveId) && isValidChatArchiveLog(incoming()) &&
+        incoming().exportedAt == request.time;
+      allow update, delete: if false;
     }
   }
 }
