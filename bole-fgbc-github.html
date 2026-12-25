@@ -793,6 +793,10 @@
     z-index: 100;
   }
 
+  .col-span-2 {
+    grid-column: span 2 / span 2;
+  }
+
   .container {
     width: 100%;
   }
@@ -957,6 +961,10 @@
 
   .ml-0\.5 {
     margin-left: calc(var(--spacing) * .5);
+  }
+
+  .ml-1 {
+    margin-left: var(--spacing);
   }
 
   .ml-1\.5 {
@@ -1219,6 +1227,10 @@
 
   .max-h-\[92vh\] {
     max-height: 92vh;
+  }
+
+  .max-h-\[94vh\] {
+    max-height: 94vh;
   }
 
   .max-h-\[420px\] {
@@ -1501,8 +1513,16 @@
     min-width: 200px;
   }
 
+  .min-w-max {
+    min-width: max-content;
+  }
+
   .flex-1 {
     flex: 1;
+  }
+
+  .flex-shrink, .shrink {
+    flex-shrink: 1;
   }
 
   .shrink-0 {
@@ -1787,6 +1807,14 @@
     margin-block-end: calc(calc(var(--spacing) * 6) * calc(1 - var(--tw-space-y-reverse)));
   }
 
+  .gap-x-3 {
+    column-gap: calc(var(--spacing) * 3);
+  }
+
+  .gap-y-1\.5 {
+    row-gap: calc(var(--spacing) * 1.5);
+  }
+
   :where(.divide-x > :not(:last-child)) {
     --tw-divide-x-reverse: 0;
     border-inline-style: var(--tw-border-style);
@@ -2032,6 +2060,10 @@
     border-color: oklab(86.0449% -.105021 .00516844 / .25);
   }
 
+  .border-\[\#7ee8d0\]\/28 {
+    border-color: oklab(86.0449% -.105021 .00516844 / .28);
+  }
+
   .border-\[\#7ee8d0\]\/30 {
     border-color: oklab(86.0449% -.105021 .00516844 / .3);
   }
@@ -2046,6 +2078,10 @@
 
   .border-\[\#7ee8d0\]\/45 {
     border-color: oklab(86.0449% -.105021 .00516844 / .45);
+  }
+
+  .border-\[\#7ee8d0\]\/60 {
+    border-color: oklab(86.0449% -.105021 .00516844 / .6);
   }
 
   .border-\[\#8ef0d6\] {
@@ -2636,6 +2672,10 @@
     background-color: #3cc4b4;
   }
 
+  .bg-\[\#3cc4b4\]\/10 {
+    background-color: oklab(74.4531% -.116617 -.0074752 / .1);
+  }
+
   .bg-\[\#3cc4b4\]\/12 {
     background-color: oklab(74.4531% -.116617 -.0074752 / .12);
   }
@@ -2646,6 +2686,10 @@
 
   .bg-\[\#3cc4b4\]\/15 {
     background-color: oklab(74.4531% -.116617 -.0074752 / .15);
+  }
+
+  .bg-\[\#3cc4b4\]\/18 {
+    background-color: oklab(74.4531% -.116617 -.0074752 / .18);
   }
 
   .bg-\[\#3cc4b4\]\/20 {
@@ -2989,6 +3033,16 @@
   @supports (color: color-mix(in lab, red, red)) {
     .bg-emerald-400\/20 {
       background-color: color-mix(in oklab, var(--color-emerald-400) 20%, transparent);
+    }
+  }
+
+  .bg-emerald-400\/25 {
+    background-color: #00d29440;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-emerald-400\/25 {
+      background-color: color-mix(in oklab, var(--color-emerald-400) 25%, transparent);
     }
   }
 
@@ -4155,6 +4209,10 @@
     letter-spacing: var(--tracking-widest);
   }
 
+  .text-wrap {
+    text-wrap: wrap;
+  }
+
   .break-words {
     overflow-wrap: break-word;
   }
@@ -4257,6 +4315,10 @@
 
   .text-\[\#04211f\] {
     color: #04211f;
+  }
+
+  .text-\[\#05333d\] {
+    color: #05333d;
   }
 
   .text-\[\#07223B\] {
@@ -4723,6 +4785,10 @@
     }
   }
 
+  .lowercase {
+    text-transform: lowercase;
+  }
+
   .uppercase {
     text-transform: uppercase;
   }
@@ -4738,6 +4804,10 @@
 
   .line-through {
     text-decoration-line: line-through;
+  }
+
+  .underline {
+    text-decoration-line: underline;
   }
 
   .antialiased {
@@ -4901,10 +4971,6 @@
 
   .filter {
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
-  }
-
-  .filter\! {
-    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, ) !important;
   }
 
   .backdrop-blur-md {
@@ -5182,6 +5248,10 @@
 
     .hover\:bg-\[\#3cc4b4\]\/25:hover {
       background-color: oklab(74.4531% -.116617 -.0074752 / .25);
+    }
+
+    .hover\:bg-\[\#3cc4b4\]\/28:hover {
+      background-color: oklab(74.4531% -.116617 -.0074752 / .28);
     }
 
     .hover\:bg-\[\#3cc4b4\]\/30:hover {
@@ -5480,6 +5550,16 @@
       }
     }
 
+    .hover\:bg-white\/\[0\.05\]:hover {
+      background-color: #ffffff0d;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-white\/\[0\.05\]:hover {
+        background-color: color-mix(in oklab, var(--color-white) 5%, transparent);
+      }
+    }
+
     .hover\:bg-white\/\[0\.06\]:hover {
       background-color: #ffffff0f;
     }
@@ -5497,6 +5577,16 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-white\/\[0\.07\]:hover {
         background-color: color-mix(in oklab, var(--color-white) 7.0%, transparent);
+      }
+    }
+
+    .hover\:bg-white\/\[0\.08\]:hover {
+      background-color: #ffffff14;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-white\/\[0\.08\]:hover {
+        background-color: color-mix(in oklab, var(--color-white) 8%, transparent);
       }
     }
 
@@ -5524,6 +5614,16 @@
 
     .hover\:text-white:hover {
       color: var(--color-white);
+    }
+
+    .hover\:text-white\/85:hover {
+      color: #ffffffd9;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:text-white\/85:hover {
+        color: color-mix(in oklab, var(--color-white) 85%, transparent);
+      }
     }
 
     .hover\:underline:hover {
@@ -5599,8 +5699,28 @@
   }
 
   @media (min-width: 40rem) {
+    .sm\:col-span-1 {
+      grid-column: span 1 / span 1;
+    }
+
     .sm\:col-span-2 {
       grid-column: span 2 / span 2;
+    }
+
+    .sm\:col-span-3 {
+      grid-column: span 3 / span 3;
+    }
+
+    .sm\:col-span-4 {
+      grid-column: span 4 / span 4;
+    }
+
+    .sm\:col-span-5 {
+      grid-column: span 5 / span 5;
+    }
+
+    .sm\:col-span-6 {
+      grid-column: span 6 / span 6;
     }
 
     .sm\:flex {
@@ -5681,6 +5801,10 @@
 
     .sm\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .sm\:grid-cols-12 {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
     }
 
     .sm\:flex-row {
@@ -56197,6 +56321,19 @@ var ArrowLeft = createLucideIcon("arrow-left", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ArrowRight = createLucideIcon("arrow-right", [["path", {
+	d: "M5 12h14",
+	key: "1ays0h"
+}], ["path", {
+	d: "m12 5 7 7-7 7",
+	key: "xquz4c"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ArrowUpRight = createLucideIcon("arrow-up-right", [["path", {
 	d: "M7 7h10v10",
 	key: "1tivn9"
@@ -56257,6 +56394,23 @@ var BookOpen = createLucideIcon("book-open", [["path", {
 }], ["path", {
 	d: "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z",
 	key: "ruj8y"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Briefcase = createLucideIcon("briefcase", [["path", {
+	d: "M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16",
+	key: "jecpp"
+}], ["rect", {
+	width: "20",
+	height: "14",
+	x: "2",
+	y: "6",
+	rx: "2",
+	key: "i6l2r4"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -106118,9 +106272,435 @@ function exportToWord(opts) {
 	document.body.removeChild(link);
 	URL.revokeObjectURL(url);
 }
+// src/data/memberFormConstants.ts
+var ETHIOPIA_REGIONS = [
+	"አዲስ አበባ",
+	"ኦሮሚያ",
+	"አማራ",
+	"ትግራይ",
+	"ሲዳማ",
+	"ደቡብ ኢትዮጵያ",
+	"ማዕከላዊ ኢትዮጵያ",
+	"ደቡብ ምዕራብ ኢትዮጵያ",
+	"ሶማሌ",
+	"አፋር",
+	"ቤኒሻንጉል ጉሙዝ",
+	"ጋምቤላ",
+	"ሐረሪ",
+	"ድሬዳዋ"
+];
+var ADDIS_SUB_CITIES = [
+	"ቦሌ",
+	"የካ",
+	"ለሚ ኩራ",
+	"ቂርቆስ",
+	"አራዳ",
+	"ልደታ",
+	"ንፋስ ስልክ ላፍቶ",
+	"ኮልፌ ቀራኒዮ",
+	"አዲስ ከተማ",
+	"አቃቂ ቃሊቲ",
+	"ጉለሌ"
+];
+var SUB_CITY_WOREDAS = Array.from({ length: 15 }, (_, i) => `ወረዳ ${i + 1}`);
+var PERSON_TITLES = [
+	"አቶ",
+	"ወ/ሮ",
+	"ወ/ት",
+	"ወንድም",
+	"እህት",
+	"መጋቢ",
+	"መምህር",
+	"ወንጌላዊ",
+	"ዶ/ር",
+	"ኢ/ር",
+	"ዲያቆን"
+];
+var ID_TYPES = [
+	"የቀበሌ / የከተማ መታወቂያ",
+	"ፋይዳ (National ID)",
+	"ፓስፖርት",
+	"የመንጃ ፈቃድ",
+	"የተማሪ መታወቂያ",
+	"ሌላ"
+];
+var COMMON_LANGUAGES = [
+	"አማርኛ",
+	"አፋን ኦሮሞ",
+	"ትግርኛ",
+	"ወላይትኛ",
+	"ሲዳሙኛ",
+	"ጉራጊኛ",
+	"ሃዲይኛ",
+	"ከንባትኛ",
+	"ሶማሊኛ",
+	"አፋርኛ",
+	"እንግሊዝኛ",
+	"ፈረንሳይኛ",
+	"ዓረብኛ"
+];
+var EDUCATION_LEVELS = [
+	"ማንበብ እና መጻፍ የማይችል",
+	"ማንበብ እና መጻፍ የሚችል",
+	"1-6",
+	"7-10",
+	"11-12",
+	"ቴክኒክ እና ሙያ",
+	"ዲፕሎማ",
+	"የመጀመሪያ ዲግሪ ተማሪ",
+	"የመጀመሪያ ዲግሪ",
+	"የድህረ ምረቃ ተማሪ",
+	"የማስተርስ ዲግሪ",
+	"የዶክትሬት ዲግሪ"
+];
+var EMPLOYMENT_STATUSES = [
+	"ተማሪ",
+	"የመንግስት",
+	"መንግስታዊ ያልሆነ",
+	"የግል ድርጅት ተቀጣሪ",
+	"የግል ስራ ባለቤት",
+	"ስራ ፈላጊ",
+	"የቤት እመቤት",
+	"ጡረተኛ"
+];
+var EMPLOYED_STATUS_SET = /* @__PURE__ */ new Set([
+	"የመንግስት",
+	"መንግስታዊ ያልሆነ",
+	"የግል ድርጅት ተቀጣሪ",
+	"የግል ስራ ባለቤት"
+]);
+var MONTHLY_INCOME_BRACKETS = [
+	"ከ 5,000 ETB በታች",
+	"5,000 - 10,000 ETB",
+	"10,001 - 15,000 ETB",
+	"15,001 - 25,000 ETB",
+	"25,001 - 35,000 ETB",
+	"35,001 - 50,000 ETB",
+	"50,001 - 80,000 ETB",
+	"ከ 80,000 ETB በላይ",
+	"መግለጽ አልፈልግም"
+];
+var MARITAL_STATUSES = [
+	"ያላገባ",
+	"ያገባ",
+	"የተፋታ",
+	"የተለያየ",
+	"አጋሩን በሞት የተለየ"
+];
+var MARRIAGE_TYPES = [
+	"በቤተክርስቲያን ቡራኬ (በቃል ኪዳን)",
+	"በማዘጋጃ ቤት / ሲቪል",
+	"በባህላዊ ስርዓት",
+	"ሌላ"
+];
+var EMERGENCY_RELATIONS = [
+	"የትዳር አጋር",
+	"እናት / አባት",
+	"ወንድም / እህት",
+	"ልጅ",
+	"ዘመድ",
+	"ጓደኛ",
+	"ጎረቤት",
+	"ሌላ"
+];
+var PREV_LEAVE_REASONS = [
+	"በመኖሪያ አድራሻ ለውጥ ምክንያት",
+	"በስራ ቦታ ለውጥ ምክንያት",
+	"በግል ጉዳይ ምክንያት",
+	"ባለመግባባት ምክንያት",
+	"በጋብቻ ምክንያት",
+	"በትምህርት ቤት ለውጥ ምክንያት",
+	"ሌሎችም"
+];
+var PREVIOUS_FAITH_OPTIONS = [
+	"አዲስ",
+	"ኦርቶዶክስ",
+	"ካቶሊክ",
+	"አድቬንቲስት",
+	"ሙስሊም",
+	"ሌሎች ባህላዊ እምነቶች"
+];
+var HOME_FELLOWSHIP_TYPES = [
+	"መጽሐፍ ቅዱስ ጥናት",
+	"የጸሎት ህብረት",
+	"የቤተሰብ ህብረት",
+	"የወጣቶች ህብረት",
+	"የሴቶች/እናቶች ህብረት",
+	"የአባቶች ህብረት",
+	"ሌላ"
+];
+var SERVING_INTEREST_CATEGORIES = [
+	{
+		id: "spiritual",
+		title: "መንፈሳዊ ዘርፍ",
+		items: [
+			"ጸሎት",
+			"ማስተማር",
+			"እረኝነት",
+			"መስበክ",
+			"የህጻናት አስተማሪ",
+			"ወንጌል",
+			"ድቁና",
+			"ማማከር",
+			"ጋብቻና ቤተሰብ ማማከር",
+			"የመጽሐፍ ቅዱስ ጥናት አስተባባሪ"
+		]
+	},
+	{
+		id: "professional",
+		title: "ሙያዊ",
+		items: [
+			"የድምጽ ቅንጅት ባለሙያ",
+			"የመብራት ባለሙያ",
+			"የአዳራሽ ማስዋብ ባለሙያ",
+			"የጄነሬተር ባለሙያ",
+			"መስተንግዶ",
+			"ጽዳት",
+			"የፕሮጀክተር ባለሙያ",
+			"የኤሌክትሪክ ባለሙያ",
+			"የቧንቧ ጥገና ባለሙያ",
+			"የግቢ ውበት አትክልት ተንከባካቢ",
+			"መርሃግብር አቀናጅ",
+			"አይቲ"
+		]
+	},
+	{
+		id: "arts",
+		title: "ስነጥበብ",
+		items: [
+			"ስነጽሁፍ",
+			"ድራማ",
+			"የህትመት አዘጋጅ",
+			"የአምልኮ መሪ",
+			"ዘማሪ",
+			"የመዝሙር ግጥም አዘጋጅ",
+			"ስዕል",
+			"ኮሪግራፊ",
+			"አምልኮ እና ሙዚቃ",
+			"ኮየር",
+			"ሙዚቃ መሳሪያ ተጫዋች"
+		]
+	},
+	{
+		id: "media",
+		title: "ሚዲያ",
+		items: [
+			"ቪዲዮ መቅረጽ",
+			"ቪዲዮ እና ድምጽ አርታኢ",
+			"ዳይሬክተር",
+			"ድምጽ መቅረጽ",
+			"ፎቶግራፈር"
+		]
+	},
+	{
+		id: "digital",
+		title: "ዲጂታል",
+		items: [
+			"የማህበራዊ ሚዲያ አስተዳዳሪ",
+			"የጽሁፍ አዘጋጅ",
+			"የድህረገጽ አስተዳዳሪ",
+			"የኦንላይን ጽሁፍ አዘጋጅ",
+			"የምስል አቀናጅ",
+			"የኦንላይን አማካሪ",
+			"የመረጃ ቋት አስተዳዳሪ"
+		]
+	},
+	{
+		id: "leadership",
+		title: "መሪነት እና አስተዳደር",
+		items: [
+			"ጸሃፊ",
+			"የወጣቶች መሪ",
+			"የበጎ ፍቃደኞች አስተባባሪ",
+			"ሂሳብ ሰራተኛ",
+			"የአስተዳደር ስራ"
+		]
+	}
+];
+var EXTENDED_PROFILE_LIMITS = {
+	title: 40,
+	firstName: 60,
+	fatherName: 60,
+	grandfatherName: 60,
+	nationality: 60,
+	motherFirstName: 60,
+	motherFatherName: 60,
+	motherGrandfatherName: 60,
+	birthCountry: 60,
+	birthRegion: 80,
+	birthZone: 80,
+	birthCity: 80,
+	birthDate: 32,
+	idType: 60,
+	idNumber: 60,
+	idPhotoUrl: 18e4,
+	officePhone: 24,
+	email: 160,
+	poBox: 40,
+	socialMedia: 200,
+	resCountry: 60,
+	resRegion: 80,
+	resSubCity: 80,
+	resWoreda: 60,
+	resKebele: 60,
+	resHouseNumber: 40,
+	resLandmark: 160,
+	emergencyName: 60,
+	emergencyFatherName: 60,
+	emergencyGrandfatherName: 60,
+	emergencyPhone: 24,
+	emergencyRelation: 60,
+	emergencyCountry: 60,
+	emergencyRegion: 80,
+	emergencyZone: 80,
+	emergencyCity: 80,
+	educationJson: 4e3,
+	employmentStatus: 80,
+	profession: 120,
+	workplace: 120,
+	monthlyIncome: 60,
+	sideJob: 160,
+	maritalStatus: 60,
+	marriageDate: 32,
+	marriageType: 80,
+	spouseChurchName: 120,
+	spouseFirstName: 60,
+	spouseFatherName: 60,
+	spouseGrandfatherName: 60,
+	spousePhone: 24,
+	spouseBirthDate: 32,
+	spouseMotherFirstName: 60,
+	spouseMotherFatherName: 60,
+	spouseMotherGrandfatherName: 60,
+	spouseOccupation: 120,
+	spouseWorkplace: 120,
+	childrenJson: 6e3,
+	prevChurchName: 160,
+	prevChurchLeftDate: 32,
+	prevRefTitle: 40,
+	prevRefFullName: 120,
+	prevRefPhone: 24,
+	prevLeaveReason: 120,
+	prevLeaveReasonOther: 240,
+	prevTransferLetterNote: 300,
+	previousFaith: 80,
+	salvationDate: 32,
+	baptizedChurch: 160,
+	baptismDate: 32,
+	membershipDate: 32,
+	homeFellowshipType: 120,
+	homeFellowshipLeader: 120,
+	homeFellowshipJoinDate: 32,
+	currentMinistry: 120,
+	currentMinistryStartDate: 32,
+	currentMinistryRole: 80,
+	talentsAndGifts: 400
+};
+function parseEducationJson(raw) {
+	if (!raw) return [];
+	try {
+		const parsed = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return [];
+		return parsed.filter((x) => x && typeof x === "object").map((x) => ({
+			level: String(x.level || "").slice(0, 80),
+			fieldOfStudy: String(x.fieldOfStudy || "").slice(0, 120)
+		}));
+	} catch {
+		return [];
+	}
+}
+function parseChildrenJson(raw) {
+	if (!raw) return [];
+	try {
+		const parsed = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return [];
+		return parsed.filter((x) => x && typeof x === "object").map((x) => ({
+			fullName: String(x.fullName || "").slice(0, 120),
+			gender: x.gender === "ወንድ" || x.gender === "ሴት" ? x.gender : "",
+			birthDate: String(x.birthDate || "").slice(0, 32),
+			note: String(x.note || "").slice(0, 160)
+		}));
+	} catch {
+		return [];
+	}
+}
+var cleanStr = (v, max) => {
+	if (typeof v !== "string") return void 0;
+	const trimmed = v.trim().slice(0, max);
+	return trimmed.length > 0 ? trimmed : void 0;
+};
+/**
+* Guarantees outgoing MemberExtendedProfile matches firebase-blueprint.json & firestore.rules exactly.
+*/
+function sanitizeExtendedProfile(raw, memberId) {
+	const out = { memberId };
+	const stringKeys = Object.keys(EXTENDED_PROFILE_LIMITS);
+	for (const k of stringKeys) {
+		const cleaned = cleanStr(raw[k], EXTENDED_PROFILE_LIMITS[k]);
+		if (cleaned !== void 0) out[k] = cleaned;
+	}
+	if (raw.gender === "ወንድ" || raw.gender === "ሴት") out.gender = raw.gender;
+	for (const bk of [
+		"hasPersonalPhone",
+		"spouseIsBeliever",
+		"spouseSameChurch",
+		"hasChildren",
+		"isTransfer",
+		"inHomeFellowship"
+	]) if (typeof raw[bk] === "boolean") out[bk] = raw[bk];
+	if (Array.isArray(raw.languages)) {
+		const langs = raw.languages.map((l) => String(l || "").trim().slice(0, 40)).filter(Boolean).slice(0, 15);
+		if (langs.length > 0) out.languages = langs;
+	}
+	if (Array.isArray(raw.servingInterests)) {
+		const interests = Array.from(new Set(raw.servingInterests.map((s) => String(s || "").trim().slice(0, 80)).filter(Boolean))).slice(0, 60);
+		if (interests.length > 0) out.servingInterests = interests;
+	}
+	return out;
+}
+// src/utils/extendedProfile.ts
+/**
+* Fetches the PII-isolated extended 5-step profile for a single member using a one-time getDoc.
+* Returns null if no extended profile has been saved yet (legacy members stay unaffected).
+*/
+async function loadExtendedProfile(memberId) {
+	if (!memberId) return null;
+	const snap = await getDoc(doc(db, "members", memberId, "profile", "details"));
+	if (!snap.exists()) return null;
+	return snap.data();
+}
+/**
+* Saves/updates /members/{memberId}/profile/details after sanitizing against blueprint limits.
+*/
+async function saveExtendedProfile(memberId, profile) {
+	if (!memberId) throw new Error("Member ID ያስፈልጋል።");
+	const payload = sanitizeExtendedProfile(profile, memberId);
+	await setDoc(doc(db, "members", memberId, "profile", "details"), {
+		...payload,
+		updatedAt: serverTimestamp()
+	});
+}
 // src/components/MemberInfoModal.tsx
-var MemberInfoModal = ({ member, allMembers, departments, deptRoster, onClose, onSelectMember, onOpenBadge }) => {
+var MemberInfoModal = ({ member, allMembers, departments, deptRoster, onClose, onSelectMember, onOpenBadge, onEditExtendedProfile }) => {
 	const householdName = (member.householdName || "").trim();
+	const [extProfile, setExtProfile] = (0, import_react.useState)(null);
+	const [loadingExt, setLoadingExt] = (0, import_react.useState)(true);
+	(0, import_react.useEffect)(() => {
+		let active = true;
+		setLoadingExt(true);
+		loadExtendedProfile(member.id).then((data) => {
+			if (active) setExtProfile(data);
+		}).catch(() => {
+			if (active) setExtProfile(null);
+		}).finally(() => {
+			if (active) setLoadingExt(false);
+		});
+		return () => {
+			active = false;
+		};
+	}, [member.id]);
+	const eduEntries = (0, import_react.useMemo)(() => parseEducationJson(extProfile?.educationJson), [extProfile?.educationJson]);
+	const childEntries = (0, import_react.useMemo)(() => parseChildrenJson(extProfile?.childrenJson), [extProfile?.childrenJson]);
 	const linkedFamilyMembers = (0, import_react.useMemo)(() => {
 		if (!householdName) return [];
 		const target = householdName.toLowerCase();
@@ -106411,12 +106991,197 @@ var MemberInfoModal = ({ member, allMembers, departments, deptRoster, onClose, o
 									})]
 								})
 							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+							className: "rounded-2xl bg-white/[0.05] border border-white/12 p-4 space-y-3 text-xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+									className: "font-bold text-[#8ef0d6] flex items-center gap-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClipboardList, { className: "w-4 h-4" }), "ዝርዝር የአባልነት መረጃ (5 ደረጃ)"]
+								}), onEditExtendedProfile && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => onEditExtendedProfile(member, extProfile),
+									className: "text-[11px] font-semibold text-[#e3fbb0] hover:underline cursor-pointer",
+									children: extProfile ? "አስተካክል" : "+ ሙሉ ቅጽ ሙላ"
+								})]
+							}), loadingExt ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-white/55 text-[11px]",
+								children: "በመጫን ላይ..."
+							}) : !extProfile ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-white/60 text-[11px]",
+								children: "ለዚህ አባል ተጨማሪ ዝርዝር መረጃ (ትምህርት፣ ስራ፣ ጋብቻ፣ የቀድሞ ቤ/ክ፣ የአገልግሎት ፍላጎት) ገና አልተሞላም።"
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-3 text-[11px]",
+								children: [
+									(extProfile.gender || extProfile.birthDate || extProfile.idNumber || extProfile.languages?.length) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-2 gap-x-3 gap-y-1.5 pb-2 border-b border-white/10",
+										children: [
+											extProfile.gender && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-white/55",
+												children: "ጾታ፡ "
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-white font-semibold",
+												children: extProfile.gender
+											})] }),
+											extProfile.birthDate && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-white/55",
+												children: "ልደት፡ "
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-white font-semibold",
+												children: extProfile.birthDate
+											})] }),
+											extProfile.idNumber && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "col-span-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-white/55",
+													children: "መታወቂያ፡ "
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "text-white font-semibold font-mono-num",
+													children: [extProfile.idType ? `${extProfile.idType} — ` : "", extProfile.idNumber]
+												})]
+											}),
+											extProfile.languages && extProfile.languages.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "col-span-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-white/55",
+													children: "ቋንቋ፡ "
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-white font-semibold",
+													children: extProfile.languages.join("፣ ")
+												})]
+											})
+										]
+									}),
+									(eduEntries.length > 0 || extProfile.employmentStatus) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1.5 pb-2 border-b border-white/10",
+										children: [eduEntries.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-white/90 flex items-start gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GraduationCap, { className: "w-3.5 h-3.5 text-[#8ef0d6] shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: eduEntries.map((e) => e.fieldOfStudy ? `${e.level} (${e.fieldOfStudy})` : e.level).join(" · ") })]
+										}), extProfile.employmentStatus && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-white/90 flex items-start gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Briefcase, { className: "w-3.5 h-3.5 text-[#8ef0d6] shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+												extProfile.employmentStatus,
+												extProfile.profession ? ` · ${extProfile.profession}` : "",
+												extProfile.workplace ? ` (${extProfile.workplace})` : ""
+											] })]
+										})]
+									}),
+									(extProfile.maritalStatus || childEntries.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1 pb-2 border-b border-white/10",
+										children: [extProfile.maritalStatus && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-white/90 flex items-start gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Heart, { className: "w-3.5 h-3.5 text-rose-300 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+												extProfile.maritalStatus,
+												extProfile.spouseFirstName ? ` — ${extProfile.spouseFirstName} ${extProfile.spouseFatherName || ""}` : "",
+												extProfile.spouseSameChurch === false && extProfile.spouseChurchName ? ` (${extProfile.spouseChurchName})` : ""
+											] })]
+										}), childEntries.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-white/80",
+											children: [
+												"ልጆች (",
+												childEntries.length,
+												")፡",
+												" ",
+												childEntries.map((c) => c.fullName).join("፣ ")
+											]
+										})]
+									}),
+									(extProfile.isTransfer || extProfile.previousFaith || extProfile.baptizedChurch || extProfile.inHomeFellowship) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1 pb-2 border-b border-white/10",
+										children: [
+											extProfile.isTransfer && extProfile.prevChurchName && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-white/85",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-white/55",
+														children: "የቀድሞ ቤ/ክ፡ "
+													}),
+													extProfile.prevChurchName,
+													extProfile.prevLeaveReason ? ` (${extProfile.prevLeaveReason})` : ""
+												]
+											}),
+											extProfile.previousFaith && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-white/85",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-white/55",
+														children: "የቀድሞ እምነት፡ "
+													}),
+													extProfile.previousFaith,
+													extProfile.salvationDate ? ` · ደህንነት፡ ${extProfile.salvationDate}` : ""
+												]
+											}),
+											extProfile.baptizedChurch && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-white/85",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-white/55",
+														children: "ጥምቀት፡ "
+													}),
+													extProfile.baptizedChurch,
+													extProfile.baptismDate ? ` (${extProfile.baptismDate})` : ""
+												]
+											}),
+											extProfile.inHomeFellowship && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-white/85",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-white/55",
+														children: "የቤት ህብረት፡ "
+													}),
+													extProfile.homeFellowshipType || "አዎ",
+													extProfile.homeFellowshipLeader ? ` — አስተባባሪ፡ ${extProfile.homeFellowshipLeader}` : ""
+												]
+											})
+										]
+									}),
+									extProfile.emergencyPhone && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+										className: "text-white/85",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-white/55",
+												children: "የአደጋ ጊዜ ተጠሪ፡ "
+											}),
+											[extProfile.emergencyName, extProfile.emergencyFatherName].filter(Boolean).join(" "),
+											" ",
+											"(",
+											extProfile.emergencyRelation || "ተጠሪ",
+											") ·",
+											" ",
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-mono-num",
+												children: extProfile.emergencyPhone
+											})
+										]
+									}),
+									extProfile.servingInterests && extProfile.servingInterests.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-white/55",
+											children: "ማገልገል የሚፈልጉበት ክፍል፡"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "flex flex-wrap gap-1",
+											children: extProfile.servingInterests.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "px-2 py-0.5 rounded-md bg-[#3cc4b4]/18 text-[#8ef0d6] font-semibold",
+												children: item
+											}, item))
+										})]
+									})
+								]
+							})]
 						})
 					]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "p-4 border-t border-white/12 flex flex-wrap items-center justify-end gap-2 bg-white/[0.03]",
 					children: [
+						onEditExtendedProfile && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => onEditExtendedProfile(member, extProfile),
+							className: "min-h-[40px] px-3.5 py-2 rounded-xl border border-[#7ee8d0]/40 bg-[#3cc4b4]/15 hover:bg-[#3cc4b4]/25 text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1.5 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClipboardList, { className: "w-3.5 h-3.5" }), extProfile ? "ሙሉ ቅጽ አስተካክል" : "ሙሉ ቅጽ ሙላ"]
+						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
 							href: `tel:${member.phone}`,
 							className: "min-h-[40px] px-4 py-2 rounded-xl spatial-mint-btn text-xs font-semibold inline-flex items-center gap-1.5",
@@ -110571,6 +111336,2076 @@ var FamilyLinkInput = ({ value, onChange, members, excludeMemberId, placeholder 
 		})]
 	});
 };
+// src/components/ExtendedMemberForm.tsx
+var STEPS = [
+	{
+		num: 1,
+		short: "መጀመሪያ",
+		title: "የግል መረጃ እና አድራሻ"
+	},
+	{
+		num: 2,
+		short: "ሁለተኛ",
+		title: "ትምህርት እና የስራ ሁኔታ"
+	},
+	{
+		num: 3,
+		short: "ሦስተኛ",
+		title: "ጋብቻ እና ልጆች"
+	},
+	{
+		num: 4,
+		short: "አራተኛ",
+		title: "የቀድሞ ቤ/ክ መረጃ"
+	},
+	{
+		num: 5,
+		short: "አምስተኛ",
+		title: "ወቅታዊ ተሳትፎ እና አገልግሎት"
+	}
+];
+var inputCls = "w-full px-3.5 py-2.5 rounded-xl ecms-input text-base sm:text-xs transition-colors";
+var labelCls = "block text-[11px] font-semibold text-white/78 mb-1";
+var ExtendedMemberForm = ({ mode, existingMember, initialProfile, allMembers, departments, onCreateSubmit, onSaveProfile, onClose, onNotify }) => {
+	const [step, setStep] = (0, import_react.useState)(1);
+	const [saving, setSaving] = (0, import_react.useState)(false);
+	const [processingPhoto, setProcessingPhoto] = (0, import_react.useState)(false);
+	const [processingIdPhoto, setProcessingIdPhoto] = (0, import_react.useState)(false);
+	const [errorMsg, setErrorMsg] = (0, import_react.useState)(null);
+	const defaultNameParts = (0, import_react.useMemo)(() => {
+		const raw = (existingMember?.fullName || "").trim().split(/\s+/).filter(Boolean);
+		return {
+			first: initialProfile?.firstName || raw[0] || "",
+			father: initialProfile?.fatherName || raw[1] || "",
+			grand: initialProfile?.grandfatherName || raw.slice(2).join(" ") || ""
+		};
+	}, [existingMember?.fullName, initialProfile]);
+	const [photoUrl, setPhotoUrl] = (0, import_react.useState)(existingMember?.photoUrl || "");
+	const [hasSmartphone, setHasSmartphone] = (0, import_react.useState)(existingMember?.hasSmartphone ?? true);
+	const [zone, setZone] = (0, import_react.useState)(existingMember?.zone || BOLE_ZONES[0]);
+	const [householdName, setHouseholdName] = (0, import_react.useState)(existingMember?.householdName || "");
+	const [spiritualStage, setSpiritualStage] = (0, import_react.useState)(existingMember?.spiritualStage || "አዲስ አማኝ");
+	const [deptId, setDeptId] = (0, import_react.useState)("");
+	const [username, setUsername] = (0, import_react.useState)("");
+	const [password, setPassword] = (0, import_react.useState)(() => generateOfficePassword(8));
+	const [realEmail, setRealEmail] = (0, import_react.useState)("");
+	const [title, setTitle] = (0, import_react.useState)(initialProfile?.title || "");
+	const [firstName, setFirstName] = (0, import_react.useState)(defaultNameParts.first);
+	const [fatherName, setFatherName] = (0, import_react.useState)(defaultNameParts.father);
+	const [grandfatherName, setGrandfatherName] = (0, import_react.useState)(defaultNameParts.grand);
+	const [gender, setGender] = (0, import_react.useState)(initialProfile?.gender || "");
+	const [nationality, setNationality] = (0, import_react.useState)(initialProfile?.nationality || "ኢትዮጵያ");
+	const [motherFirstName, setMotherFirstName] = (0, import_react.useState)(initialProfile?.motherFirstName || "");
+	const [motherFatherName, setMotherFatherName] = (0, import_react.useState)(initialProfile?.motherFatherName || "");
+	const [motherGrandfatherName, setMotherGrandfatherName] = (0, import_react.useState)(initialProfile?.motherGrandfatherName || "");
+	const [birthCountry, setBirthCountry] = (0, import_react.useState)(initialProfile?.birthCountry || "ኢትዮጵያ");
+	const [birthRegion, setBirthRegion] = (0, import_react.useState)(initialProfile?.birthRegion || "አዲስ አበባ");
+	const [birthZone, setBirthZone] = (0, import_react.useState)(initialProfile?.birthZone || "");
+	const [birthCity, setBirthCity] = (0, import_react.useState)(initialProfile?.birthCity || "");
+	const [birthDate, setBirthDate] = (0, import_react.useState)(initialProfile?.birthDate || "");
+	const [idType, setIdType] = (0, import_react.useState)(initialProfile?.idType || "");
+	const [idNumber, setIdNumber] = (0, import_react.useState)(initialProfile?.idNumber || "");
+	const [idPhotoUrl, setIdPhotoUrl] = (0, import_react.useState)(initialProfile?.idPhotoUrl || "");
+	const [languages, setLanguages] = (0, import_react.useState)(initialProfile?.languages?.length ? initialProfile.languages : ["አማርኛ"]);
+	const [hasPersonalPhone, setHasPersonalPhone] = (0, import_react.useState)(initialProfile?.hasPersonalPhone ?? true);
+	const [phone, setPhone] = (0, import_react.useState)(existingMember?.phone || "");
+	const [officePhone, setOfficePhone] = (0, import_react.useState)(initialProfile?.officePhone || "");
+	const [email, setEmail] = (0, import_react.useState)(initialProfile?.email || "");
+	const [poBox, setPoBox] = (0, import_react.useState)(initialProfile?.poBox || "");
+	const [socialMedia, setSocialMedia] = (0, import_react.useState)(initialProfile?.socialMedia || "");
+	const [resCountry, setResCountry] = (0, import_react.useState)(initialProfile?.resCountry || "ኢትዮጵያ");
+	const [resRegion, setResRegion] = (0, import_react.useState)(initialProfile?.resRegion || "አዲስ አበባ");
+	const [resSubCity, setResSubCity] = (0, import_react.useState)(initialProfile?.resSubCity || "ቦሌ");
+	const [resWoreda, setResWoreda] = (0, import_react.useState)(initialProfile?.resWoreda || "");
+	const [resKebele, setResKebele] = (0, import_react.useState)(initialProfile?.resKebele || "");
+	const [resHouseNumber, setResHouseNumber] = (0, import_react.useState)(initialProfile?.resHouseNumber || "");
+	const [resLandmark, setResLandmark] = (0, import_react.useState)(initialProfile?.resLandmark || existingMember?.address || "");
+	const [emergencyName, setEmergencyName] = (0, import_react.useState)(initialProfile?.emergencyName || "");
+	const [emergencyFatherName, setEmergencyFatherName] = (0, import_react.useState)(initialProfile?.emergencyFatherName || "");
+	const [emergencyGrandfatherName, setEmergencyGrandfatherName] = (0, import_react.useState)(initialProfile?.emergencyGrandfatherName || "");
+	const [emergencyPhone, setEmergencyPhone] = (0, import_react.useState)(initialProfile?.emergencyPhone || "");
+	const [emergencyRelation, setEmergencyRelation] = (0, import_react.useState)(initialProfile?.emergencyRelation || "");
+	const [emergencyCountry, setEmergencyCountry] = (0, import_react.useState)(initialProfile?.emergencyCountry || "ኢትዮጵያ");
+	const [emergencyRegion, setEmergencyRegion] = (0, import_react.useState)(initialProfile?.emergencyRegion || "አዲስ አበባ");
+	const [emergencyZone, setEmergencyZone] = (0, import_react.useState)(initialProfile?.emergencyZone || "");
+	const [emergencyCity, setEmergencyCity] = (0, import_react.useState)(initialProfile?.emergencyCity || "");
+	const [educationList, setEducationList] = (0, import_react.useState)(() => {
+		const parsed = parseEducationJson(initialProfile?.educationJson);
+		return parsed.length > 0 ? parsed : [{
+			level: "",
+			fieldOfStudy: ""
+		}];
+	});
+	const [employmentStatus, setEmploymentStatus] = (0, import_react.useState)(initialProfile?.employmentStatus || "");
+	const [profession, setProfession] = (0, import_react.useState)(initialProfile?.profession || "");
+	const [workplace, setWorkplace] = (0, import_react.useState)(initialProfile?.workplace || "");
+	const [monthlyIncome, setMonthlyIncome] = (0, import_react.useState)(initialProfile?.monthlyIncome || "");
+	const [sideJob, setSideJob] = (0, import_react.useState)(initialProfile?.sideJob || "");
+	const [maritalStatus, setMaritalStatus] = (0, import_react.useState)(initialProfile?.maritalStatus || "");
+	const [marriageDate, setMarriageDate] = (0, import_react.useState)(initialProfile?.marriageDate || "");
+	const [marriageType, setMarriageType] = (0, import_react.useState)(initialProfile?.marriageType || "");
+	const [spouseIsBeliever, setSpouseIsBeliever] = (0, import_react.useState)(initialProfile?.spouseIsBeliever);
+	const [spouseSameChurch, setSpouseSameChurch] = (0, import_react.useState)(initialProfile?.spouseSameChurch);
+	const [spouseChurchName, setSpouseChurchName] = (0, import_react.useState)(initialProfile?.spouseChurchName || "");
+	const [spouseFirstName, setSpouseFirstName] = (0, import_react.useState)(initialProfile?.spouseFirstName || "");
+	const [spouseFatherName, setSpouseFatherName] = (0, import_react.useState)(initialProfile?.spouseFatherName || "");
+	const [spouseGrandfatherName, setSpouseGrandfatherName] = (0, import_react.useState)(initialProfile?.spouseGrandfatherName || "");
+	const [spousePhone, setSpousePhone] = (0, import_react.useState)(initialProfile?.spousePhone || "");
+	const [spouseBirthDate, setSpouseBirthDate] = (0, import_react.useState)(initialProfile?.spouseBirthDate || "");
+	const [spouseMotherFirstName, setSpouseMotherFirstName] = (0, import_react.useState)(initialProfile?.spouseMotherFirstName || "");
+	const [spouseMotherFatherName, setSpouseMotherFatherName] = (0, import_react.useState)(initialProfile?.spouseMotherFatherName || "");
+	const [spouseMotherGrandfatherName, setSpouseMotherGrandfatherName] = (0, import_react.useState)(initialProfile?.spouseMotherGrandfatherName || "");
+	const [spouseOccupation, setSpouseOccupation] = (0, import_react.useState)(initialProfile?.spouseOccupation || "");
+	const [spouseWorkplace, setSpouseWorkplace] = (0, import_react.useState)(initialProfile?.spouseWorkplace || "");
+	const [hasChildren, setHasChildren] = (0, import_react.useState)(initialProfile?.hasChildren ?? false);
+	const [childrenList, setChildrenList] = (0, import_react.useState)(() => {
+		const parsed = parseChildrenJson(initialProfile?.childrenJson);
+		return parsed.length > 0 ? parsed : [{
+			fullName: "",
+			gender: "",
+			birthDate: "",
+			note: ""
+		}];
+	});
+	const [isTransfer, setIsTransfer] = (0, import_react.useState)(initialProfile?.isTransfer ?? false);
+	const [prevChurchName, setPrevChurchName] = (0, import_react.useState)(initialProfile?.prevChurchName || "");
+	const [prevChurchLeftDate, setPrevChurchLeftDate] = (0, import_react.useState)(initialProfile?.prevChurchLeftDate || "");
+	const [prevRefTitle, setPrevRefTitle] = (0, import_react.useState)(initialProfile?.prevRefTitle || "");
+	const [prevRefFullName, setPrevRefFullName] = (0, import_react.useState)(initialProfile?.prevRefFullName || "");
+	const [prevRefPhone, setPrevRefPhone] = (0, import_react.useState)(initialProfile?.prevRefPhone || "");
+	const [prevLeaveReason, setPrevLeaveReason] = (0, import_react.useState)(initialProfile?.prevLeaveReason || "");
+	const [prevLeaveReasonOther, setPrevLeaveReasonOther] = (0, import_react.useState)(initialProfile?.prevLeaveReasonOther || "");
+	const [prevTransferLetterNote, setPrevTransferLetterNote] = (0, import_react.useState)(initialProfile?.prevTransferLetterNote || "");
+	const [previousFaith, setPreviousFaith] = (0, import_react.useState)(initialProfile?.previousFaith || "");
+	const [salvationDate, setSalvationDate] = (0, import_react.useState)(initialProfile?.salvationDate || "");
+	const [baptized, setBaptized] = (0, import_react.useState)(existingMember?.baptized ?? false);
+	const [baptizedChurch, setBaptizedChurch] = (0, import_react.useState)(initialProfile?.baptizedChurch || "");
+	const [baptismDate, setBaptismDate] = (0, import_react.useState)(initialProfile?.baptismDate || "");
+	const [membershipDate, setMembershipDate] = (0, import_react.useState)(initialProfile?.membershipDate || "");
+	const [inHomeFellowship, setInHomeFellowship] = (0, import_react.useState)(initialProfile?.inHomeFellowship ?? false);
+	const [homeFellowshipType, setHomeFellowshipType] = (0, import_react.useState)(initialProfile?.homeFellowshipType || "");
+	const [homeFellowshipLeader, setHomeFellowshipLeader] = (0, import_react.useState)(initialProfile?.homeFellowshipLeader || "");
+	const [homeFellowshipJoinDate, setHomeFellowshipJoinDate] = (0, import_react.useState)(initialProfile?.homeFellowshipJoinDate || "");
+	const [currentMinistry, setCurrentMinistry] = (0, import_react.useState)(initialProfile?.currentMinistry || "");
+	const [currentMinistryStartDate, setCurrentMinistryStartDate] = (0, import_react.useState)(initialProfile?.currentMinistryStartDate || "");
+	const [currentMinistryRole, setCurrentMinistryRole] = (0, import_react.useState)(initialProfile?.currentMinistryRole || "");
+	const [talentsAndGifts, setTalentsAndGifts] = (0, import_react.useState)(initialProfile?.talentsAndGifts || "");
+	const [servingInterests, setServingInterests] = (0, import_react.useState)(initialProfile?.servingInterests || []);
+	const [openCategories, setOpenCategories] = (0, import_react.useState)({ spiritual: true });
+	const activeRegistryMembers = (0, import_react.useMemo)(() => allMembers.filter((m) => m.active !== false), [allMembers]);
+	const isEmployed = EMPLOYED_STATUS_SET.has(employmentStatus);
+	const isMarried = maritalStatus === "ያገባ";
+	const composedFullName = [
+		firstName,
+		fatherName,
+		grandfatherName
+	].map((s) => s.trim()).filter(Boolean).join(" ");
+	const handlePhotoUpload = async (e) => {
+		const file = e.target.files?.[0];
+		e.target.value = "";
+		if (!file) return;
+		setProcessingPhoto(true);
+		try {
+			const compressed = await compressSquarePhoto(file, 260, .72);
+			setPhotoUrl(compressed);
+		} catch {
+			onNotify("ፎቶውን ማዘጋጀት አልተቻለም።", true);
+		} finally {
+			setProcessingPhoto(false);
+		}
+	};
+	const handleIdPhotoUpload = async (e) => {
+		const file = e.target.files?.[0];
+		e.target.value = "";
+		if (!file) return;
+		setProcessingIdPhoto(true);
+		try {
+			const compressed = await compressSquarePhoto(file, 320, .62);
+			if (compressed.length > 175e3) {
+				onNotify("የመታወቂያው ምስል በጣም ትልቅ ነው፤ እባክዎ ቀለል ያለ ፎቶ ይምረጡ።", true);
+				return;
+			}
+			setIdPhotoUrl(compressed);
+		} catch {
+			onNotify("የመታወቂያ ምስሉን ማዘጋጀት አልተቻለም።", true);
+		} finally {
+			setProcessingIdPhoto(false);
+		}
+	};
+	const toggleServingInterest = (item) => {
+		setServingInterests((prev) => prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]);
+	};
+	const toggleCategory = (catId) => {
+		setOpenCategories((prev) => ({
+			...prev,
+			[catId]: !prev[catId]
+		}));
+	};
+	const buildExtendedPayload = () => {
+		const cleanEdu = educationList.filter((e) => e.level.trim() !== "" || e.fieldOfStudy.trim() !== "");
+		const cleanChildren = hasChildren ? childrenList.filter((c) => c.fullName.trim() !== "") : [];
+		return {
+			title,
+			firstName,
+			fatherName,
+			grandfatherName,
+			gender,
+			nationality,
+			motherFirstName,
+			motherFatherName,
+			motherGrandfatherName,
+			birthCountry,
+			birthRegion,
+			birthZone,
+			birthCity,
+			birthDate,
+			idType,
+			idNumber,
+			idPhotoUrl: idPhotoUrl || void 0,
+			languages: languages.map((l) => l.trim()).filter(Boolean),
+			hasPersonalPhone,
+			officePhone,
+			email,
+			poBox,
+			socialMedia,
+			resCountry,
+			resRegion,
+			resSubCity,
+			resWoreda,
+			resKebele,
+			resHouseNumber,
+			resLandmark,
+			emergencyName,
+			emergencyFatherName,
+			emergencyGrandfatherName,
+			emergencyPhone,
+			emergencyRelation,
+			emergencyCountry,
+			emergencyRegion,
+			emergencyZone,
+			emergencyCity,
+			educationJson: cleanEdu.length ? JSON.stringify(cleanEdu).slice(0, 3950) : void 0,
+			employmentStatus,
+			profession: isEmployed ? profession : void 0,
+			workplace: isEmployed ? workplace : void 0,
+			monthlyIncome: isEmployed ? monthlyIncome : void 0,
+			sideJob: isEmployed ? sideJob : void 0,
+			maritalStatus,
+			marriageDate: isMarried ? marriageDate : void 0,
+			marriageType: isMarried ? marriageType : void 0,
+			spouseIsBeliever: isMarried ? spouseIsBeliever : void 0,
+			spouseSameChurch: isMarried ? spouseSameChurch : void 0,
+			spouseChurchName: isMarried && spouseSameChurch === false ? spouseChurchName : void 0,
+			spouseFirstName: isMarried ? spouseFirstName : void 0,
+			spouseFatherName: isMarried ? spouseFatherName : void 0,
+			spouseGrandfatherName: isMarried ? spouseGrandfatherName : void 0,
+			spousePhone: isMarried ? spousePhone : void 0,
+			spouseBirthDate: isMarried ? spouseBirthDate : void 0,
+			spouseMotherFirstName: isMarried ? spouseMotherFirstName : void 0,
+			spouseMotherFatherName: isMarried ? spouseMotherFatherName : void 0,
+			spouseMotherGrandfatherName: isMarried ? spouseMotherGrandfatherName : void 0,
+			spouseOccupation: isMarried ? spouseOccupation : void 0,
+			spouseWorkplace: isMarried ? spouseWorkplace : void 0,
+			hasChildren,
+			childrenJson: cleanChildren.length ? JSON.stringify(cleanChildren).slice(0, 5950) : void 0,
+			isTransfer,
+			prevChurchName: isTransfer ? prevChurchName : void 0,
+			prevChurchLeftDate: isTransfer ? prevChurchLeftDate : void 0,
+			prevRefTitle: isTransfer ? prevRefTitle : void 0,
+			prevRefFullName: isTransfer ? prevRefFullName : void 0,
+			prevRefPhone: isTransfer ? prevRefPhone : void 0,
+			prevLeaveReason: isTransfer ? prevLeaveReason : void 0,
+			prevLeaveReasonOther: isTransfer && prevLeaveReason === "ሌሎችም" ? prevLeaveReasonOther : void 0,
+			prevTransferLetterNote: isTransfer ? prevTransferLetterNote : void 0,
+			previousFaith,
+			salvationDate,
+			baptizedChurch: baptized ? baptizedChurch : void 0,
+			baptismDate: baptized ? baptismDate : void 0,
+			membershipDate: baptized ? membershipDate : void 0,
+			inHomeFellowship,
+			homeFellowshipType: inHomeFellowship ? homeFellowshipType : void 0,
+			homeFellowshipLeader: inHomeFellowship ? homeFellowshipLeader : void 0,
+			homeFellowshipJoinDate: inHomeFellowship ? homeFellowshipJoinDate : void 0,
+			currentMinistry,
+			currentMinistryStartDate,
+			currentMinistryRole,
+			talentsAndGifts,
+			servingInterests
+		};
+	};
+	const handleFinalSubmit = async () => {
+		setErrorMsg(null);
+		if (mode === "edit-profile") {
+			if (!onSaveProfile) return;
+			setSaving(true);
+			try {
+				if (await onSaveProfile(buildExtendedPayload())) onClose();
+			} finally {
+				setSaving(false);
+			}
+			return;
+		}
+		if (!onCreateSubmit) return;
+		if (!firstName.trim() || composedFullName.length < 2) {
+			setStep(1);
+			const msg = "እባክዎ ቢያንስ የአባሉን ስም እና የአባት ስም በደረጃ 1 ላይ ያስገቡ።";
+			setErrorMsg(msg);
+			onNotify(msg, true);
+			return;
+		}
+		const effectivePhone = (phone || officePhone || emergencyPhone).trim();
+		if (!effectivePhone || effectivePhone.length < 7) {
+			setStep(1);
+			const msg = "እባክዎ ቢያንስ የግል፣ የቢሮ ወይም የአደጋ ጊዜ ተጠሪ ስልክ ቁጥር ያስገቡ።";
+			setErrorMsg(msg);
+			onNotify(msg, true);
+			return;
+		}
+		const composedAddress = [
+			resSubCity,
+			resWoreda,
+			resHouseNumber ? `ቤት ቁ. ${resHouseNumber}` : "",
+			resLandmark
+		].filter(Boolean).join(" · ").slice(0, VALIDATION_LIMITS.addressMax);
+		if (!composedAddress) {
+			setStep(1);
+			const msg = "እባክዎ የመኖሪያ አድራሻ / ልዩ ቦታ በደረጃ 1 ላይ ያስገቡ።";
+			setErrorMsg(msg);
+			onNotify(msg, true);
+			return;
+		}
+		let cleanUser;
+		let cleanPass;
+		const effectiveRealEmail = (realEmail || (hasSmartphone ? email : "")).trim().toLowerCase();
+		if (hasSmartphone) {
+			const suffix = String(Math.floor(1e3 + Math.random() * 9e3));
+			const rawUser = username.trim();
+			cleanUser = rawUser ? normalizeUsername(rawUser) : suggestUsername(composedFullName, suffix);
+			cleanPass = password.trim() || generateOfficePassword(8);
+			if (!isValidUsername(cleanUser)) {
+				setStep(1);
+				const msg = "የተጠቃሚ ስም (Username) ከ3-32 የእንግሊዝኛ ፊደል/ቁጥር (a-z, 0-9, ., _, -) ብቻ መሆን አለበት።";
+				setErrorMsg(msg);
+				onNotify(msg, true);
+				return;
+			}
+			if (cleanPass.length < 6) {
+				setStep(1);
+				const msg = "የይለፍ ቃሉ (Password) ቢያንስ 6 ፊደላት/ቁጥሮች መሆን አለበት።";
+				setErrorMsg(msg);
+				onNotify(msg, true);
+				return;
+			}
+			if (allMembers.find((m) => (m.username || "").toLowerCase() === cleanUser)) {
+				setStep(1);
+				const msg = `ይህ የተጠቃሚ ስም (@${cleanUser}) ቀድሞ ለሌላ አባል ተሰጥቷል።`;
+				setErrorMsg(msg);
+				onNotify(msg, true);
+				return;
+			}
+		}
+		setSaving(true);
+		try {
+			if (await onCreateSubmit({
+				core: {
+					fullName: composedFullName.slice(0, VALIDATION_LIMITS.fullNameMax),
+					phone: effectivePhone.slice(0, VALIDATION_LIMITS.phoneMax),
+					address: composedAddress,
+					zone,
+					householdName: householdName.trim().slice(0, VALIDATION_LIMITS.householdMax),
+					hasSmartphone,
+					baptized,
+					spiritualStage,
+					deptId,
+					photoUrl: photoUrl || void 0,
+					username: cleanUser,
+					password: cleanPass,
+					realEmail: hasSmartphone && effectiveRealEmail ? effectiveRealEmail : void 0
+				},
+				extended: buildExtendedPayload()
+			})) onClose();
+		} finally {
+			setSaving(false);
+		}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-4",
+		onClick: (e) => {
+			if (e.target === e.currentTarget && !saving) onClose();
+		},
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "glass-panel rounded-[26px] max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl border border-[#7ee8d0]/28",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "p-4 sm:p-5 border-b border-white/12 bg-white/[0.04] flex items-start justify-between gap-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+							className: "text-base sm:text-lg font-bold text-white",
+							children: mode === "create" ? "የአባልነት መመዝገቢያ ቅጽ (ሙሉ 5 ደረጃ)" : `ሙሉ መረጃ ማስተካከያ — ${existingMember?.fullName || ""}`
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] sm:text-xs text-white/65 mt-0.5",
+							children: "መልስ ሲመርጡ ተያያዥ ክፍሎች በአውቶ ይከፈታሉ። ማንኛውንም ደረጃ በነጻነት ጠቅ አድርገው መዝለል ይችላሉ።"
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						disabled: saving,
+						className: "p-1.5 rounded-lg text-white/65 hover:text-white hover:bg-white/10 shrink-0",
+						"aria-label": "ዝጋ",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-5 h-5" })
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "px-3 sm:px-5 py-3 border-b border-white/10 bg-black/15 overflow-x-auto",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex items-center gap-1.5 min-w-max",
+						children: STEPS.map((s) => {
+							const active = step === s.num;
+							const visited = s.num < step;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => setStep(s.num),
+								className: `px-3 py-2 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer border ${active ? "bg-[#3cc4b4]/25 border-[#7ee8d0]/60 text-[#8ef0d6]" : visited ? "bg-white/10 border-white/15 text-white" : "bg-white/[0.04] border-white/10 text-white/55 hover:text-white/85"}`,
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: `w-5 h-5 rounded-full text-[10px] font-bold inline-flex items-center justify-center ${active ? "bg-[#8ef0d6] text-[#05333d]" : visited ? "bg-emerald-400/25 text-emerald-200" : "bg-white/10 text-white/70"}`,
+									children: visited ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3 h-3" }) : s.num
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: s.short })]
+							}, s.num);
+						})
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+						className: "text-xs font-bold text-[#8ef0d6] mt-2",
+						children: [
+							"ደረጃ ",
+							step,
+							"/5 — ",
+							STEPS[step - 1].title
+						]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex-1 overflow-y-auto p-4 sm:p-6 space-y-5",
+					children: [
+						errorMsg && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							role: "alert",
+							className: "p-3 rounded-xl bg-rose-500/20 border border-rose-300/45 text-xs text-rose-100 flex items-start justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: errorMsg }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setErrorMsg(null),
+								className: "shrink-0",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+							})]
+						}),
+						step === 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-5",
+							children: [
+								mode === "create" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "p-3 rounded-2xl bg-white/[0.06] border border-white/12 flex items-center gap-3",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "w-14 h-14 rounded-2xl bg-white/10 border border-white/15 overflow-hidden flex items-center justify-center shrink-0",
+											children: photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+												src: photoUrl,
+												alt: "ፎቶ",
+												className: "w-full h-full object-cover object-top"
+											}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "w-5 h-5 text-[#8ef0d6]/80" })
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "space-y-1.5 min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-xs font-semibold text-white",
+												children: "የአባሉ ፎቶ (አማራጭ)"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+													className: "px-2.5 py-1.5 rounded-lg spatial-mint-btn text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "w-3 h-3" }),
+														processingPhoto ? "በማዘጋጀት..." : photoUrl ? "ቀይር" : "ስቀል",
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "file",
+															accept: "image/*",
+															onChange: handlePhotoUpload,
+															className: "sr-only"
+														})
+													]
+												}), photoUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => setPhotoUrl(""),
+													className: "text-[11px] text-rose-300 hover:underline",
+													children: "አጥፋ"
+												})]
+											})]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "p-3 rounded-2xl bg-white/[0.06] border border-white/12 flex flex-col justify-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-[11px] font-semibold text-white/75",
+											children: "የስልክ እና መግቢያ ሁኔታ"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-2 gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => setHasSmartphone(true),
+												className: `py-2 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 border cursor-pointer ${hasSmartphone ? "bg-[#3cc4b4]/25 border-[#7ee8d0]/60 text-[#8ef0d6]" : "bg-white/[0.04] border-white/10 text-white/65"}`,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-3.5 h-3.5" }), "ስማርት ስልክ"]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => setHasSmartphone(false),
+												className: `py-2 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 border cursor-pointer ${!hasSmartphone ? "bg-rose-500/20 border-rose-300/45 text-rose-200" : "bg-white/[0.04] border-white/10 text-white/65"}`,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneOff, { className: "w-3.5 h-3.5" }), "ስልክ የለውም"]
+											})]
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-xs font-bold text-[#8ef0d6]",
+											children: "መሠረታዊ የግል መረጃ"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ማዕረግ"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: title,
+													onChange: (e) => setTitle(e.target.value),
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ይምረጡ"
+													}), PERSON_TITLES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: t,
+														children: t
+													}, t))]
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ስም *"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: firstName,
+													onChange: (e) => setFirstName(e.target.value),
+													placeholder: "ስም",
+													className: inputCls
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የአባት ስም *"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: fatherName,
+													onChange: (e) => setFatherName(e.target.value),
+													placeholder: "የአባት ስም",
+													className: inputCls
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የአያት ስም"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: grandfatherName,
+													onChange: (e) => setGrandfatherName(e.target.value),
+													placeholder: "የአያት ስም",
+													className: inputCls
+												})] })
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ጾታ"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "grid grid-cols-2 gap-2",
+													children: ["ወንድ", "ሴት"].map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => setGender(g),
+														className: `py-2 rounded-xl text-xs font-semibold border cursor-pointer ${gender === g ? "bg-[#3cc4b4]/25 border-[#7ee8d0]/60 text-[#8ef0d6]" : "bg-white/[0.04] border-white/12 text-white/70"}`,
+														children: g
+													}, g))
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ዜግነት"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: nationality,
+													onChange: (e) => setNationality(e.target.value),
+													className: inputCls
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የትውልድ ቀን"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: birthDate,
+													onChange: (e) => setBirthDate(e.target.value),
+													placeholder: "ለምሳሌ፡ መስከረም 12/1988",
+													className: inputCls
+												})] })
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "pt-2 border-t border-white/10",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] font-semibold text-white/68 mb-2",
+												children: "የእናት ሙሉ ስም"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: motherFirstName,
+														onChange: (e) => setMotherFirstName(e.target.value),
+														placeholder: "የእናት ስም",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: motherFatherName,
+														onChange: (e) => setMotherFatherName(e.target.value),
+														placeholder: "የእናት አባት ስም",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: motherGrandfatherName,
+														onChange: (e) => setMotherGrandfatherName(e.target.value),
+														placeholder: "የእናት አያት ስም",
+														className: inputCls
+													})
+												]
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "pt-2 border-t border-white/10",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] font-semibold text-white/68 mb-2",
+												children: "የትውልድ ቦታ"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: birthCountry,
+														onChange: (e) => setBirthCountry(e.target.value),
+														placeholder: "ሀገር",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+														value: birthRegion,
+														onChange: (e) => setBirthRegion(e.target.value),
+														className: inputCls,
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "",
+															children: "ክልል ይምረጡ"
+														}), ETHIOPIA_REGIONS.map((r) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: r,
+															children: r
+														}, r))]
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: birthZone,
+														onChange: (e) => setBirthZone(e.target.value),
+														placeholder: "ዞን / ክፍለ ከተማ",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: birthCity,
+														onChange: (e) => setBirthCity(e.target.value),
+														placeholder: "ከተማ / ወረዳ",
+														className: inputCls
+													})
+												]
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የመታወቂያ አይነት"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: idType,
+													onChange: (e) => setIdType(e.target.value),
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ይምረጡ"
+													}), ID_TYPES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: t,
+														children: t
+													}, t))]
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የመታወቂያ ቁጥር"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: idNumber,
+													onChange: (e) => setIdNumber(e.target.value),
+													placeholder: "መታወቂያ ቁጥር",
+													className: `${inputCls} font-mono-num`
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-2",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+														className: "min-h-[40px] px-3 py-2 rounded-xl bg-white/10 hover:bg-white/16 border border-white/15 text-[11px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer",
+														children: [
+															/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "w-3.5 h-3.5" }),
+															processingIdPhoto ? "በማዘጋጀት..." : idPhotoUrl ? "መታወቂያ ተያይዟል ✓" : "መታወቂያ ያያይዙ",
+															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+																type: "file",
+																accept: "image/*",
+																onChange: handleIdPhotoUpload,
+																className: "sr-only"
+															})
+														]
+													}), idPhotoUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => setIdPhotoUrl(""),
+														className: "text-rose-300 hover:text-rose-200 p-1",
+														title: "ምስሉን አጥፋ",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-4 h-4" })
+													})]
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "pt-2 border-t border-white/10 space-y-2",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center justify-between",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+														className: "text-[11px] font-semibold text-white/75",
+														children: "የሚናገሩት ቋንቋ(ዎች)"
+													}), languages.length < 15 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														onClick: () => setLanguages((p) => [...p, ""]),
+														className: "text-[11px] font-semibold text-[#8ef0d6] inline-flex items-center gap-1 hover:underline cursor-pointer",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" }), " ቋንቋ ጨምር"]
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "grid grid-cols-1 sm:grid-cols-3 gap-2",
+													children: languages.map((lang, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-1.5",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "text",
+															list: "ecms-common-languages",
+															value: lang,
+															onChange: (e) => {
+																const next = [...languages];
+																next[idx] = e.target.value;
+																setLanguages(next);
+															},
+															placeholder: "ቋንቋ ይጻፉ ወይም ይምረጡ",
+															className: inputCls
+														}), languages.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => setLanguages((p) => p.filter((_, i) => i !== idx)),
+															className: "p-2 rounded-lg text-rose-300 hover:bg-rose-500/15",
+															"aria-label": "ቋንቋ አጥፋ",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" })
+														})]
+													}, idx))
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("datalist", {
+													id: "ecms-common-languages",
+													children: COMMON_LANGUAGES.map((l) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: l }, l))
+												})
+											]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap items-center justify-between gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-xs font-bold text-[#8ef0d6]",
+											children: "የመገኛ መረጃ"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-3 text-[11px] font-semibold",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-white/70",
+													children: "የራስ ስልክ አለው?"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+													className: "inline-flex items-center gap-1 cursor-pointer",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "radio",
+														checked: hasPersonalPhone,
+														onChange: () => setHasPersonalPhone(true)
+													}), "አዎ"]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+													className: "inline-flex items-center gap-1 cursor-pointer",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "radio",
+														checked: !hasPersonalPhone,
+														onChange: () => setHasPersonalPhone(false)
+													}), "አይደለም"]
+												})
+											]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+										children: [
+											hasPersonalPhone && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "የግል ስልክ (+251) *"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "tel",
+												value: phone,
+												onChange: (e) => setPhone(e.target.value),
+												placeholder: "09...",
+												className: `${inputCls} font-mono-num`
+											})] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "የቢሮ ስልክ"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "tel",
+												value: officePhone,
+												onChange: (e) => setOfficePhone(e.target.value),
+												placeholder: "011...",
+												className: `${inputCls} font-mono-num`
+											})] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "ኢሜይል"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "email",
+												value: email,
+												onChange: (e) => setEmail(e.target.value),
+												placeholder: "name@gmail.com",
+												className: `${inputCls} font-mono-num`
+											})] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "ፖ.ሳ.ቁ"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: poBox,
+												onChange: (e) => setPoBox(e.target.value),
+												placeholder: "PO Box",
+												className: inputCls
+											})] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "sm:col-span-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ማህበራዊ ሚዲያ (Telegram / Facebook)"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: socialMedia,
+													onChange: (e) => setSocialMedia(e.target.value),
+													placeholder: "@username",
+													className: inputCls
+												})]
+											})
+										]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-xs font-bold text-[#8ef0d6]",
+											children: "የመኖሪያ አድራሻ እና የቤተሰብ ሊንክ"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ሀገር *"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: resCountry,
+													onChange: (e) => setResCountry(e.target.value),
+													className: inputCls
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ክልል"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+													value: resRegion,
+													onChange: (e) => {
+														setResRegion(e.target.value);
+														if (e.target.value !== "አዲስ አበባ") setResSubCity("");
+													},
+													className: inputCls,
+													children: ETHIOPIA_REGIONS.map((r) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: r,
+														children: r
+													}, r))
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: resRegion === "አዲስ አበባ" ? "ክፍለ ከተማ" : "ከተማ / ዞን"
+												}), resRegion === "አዲስ አበባ" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: resSubCity,
+													onChange: (e) => setResSubCity(e.target.value),
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ይምረጡ"
+													}), ADDIS_SUB_CITIES.map((sc) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: sc,
+														children: sc
+													}, sc))]
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: resSubCity,
+													onChange: (e) => setResSubCity(e.target.value),
+													placeholder: "ከተማ / ዞን",
+													className: inputCls
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ወረዳ"
+												}), resRegion === "አዲስ አበባ" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: resWoreda,
+													onChange: (e) => setResWoreda(e.target.value),
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ይምረጡ"
+													}), SUB_CITY_WOREDAS.map((w) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: w,
+														children: w
+													}, w))]
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: resWoreda,
+													onChange: (e) => setResWoreda(e.target.value),
+													placeholder: "ወረዳ",
+													className: inputCls
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ቀበሌ"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: resKebele,
+													onChange: (e) => setResKebele(e.target.value),
+													placeholder: "ቀበሌ",
+													className: inputCls
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የቤት ቁጥር"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: resHouseNumber,
+													onChange: (e) => setResHouseNumber(e.target.value),
+													placeholder: "ለምሳሌ፡ 1234",
+													className: inputCls
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "col-span-2",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+														className: labelCls,
+														children: "ልዩ ቦታ (Landmark) *"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: resLandmark,
+														onChange: (e) => setResLandmark(e.target.value),
+														placeholder: "ለምሳሌ፡ ቦሌ ቦራ አካባቢ...",
+														className: inputCls
+													})]
+												})
+											]
+										}),
+										mode === "create" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "የቦሌ አጥቢያ ቀጠና"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+												value: zone,
+												onChange: (e) => setZone(e.target.value),
+												className: inputCls,
+												children: BOLE_ZONES.map((z) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+													value: z,
+													children: z
+												}, z))
+											})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "ቤተሰብ ሊንክ (አማራጭ)"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FamilyLinkInput, {
+												value: householdName,
+												onChange: setHouseholdName,
+												members: activeRegistryMembers,
+												placeholder: "ስም/ቤተሰብ ይጻፉ...",
+												inputClassName: inputCls
+											})] })]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-xs font-bold text-[#8ef0d6]",
+											children: "የአደጋ ጊዜ ተጠሪ"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: emergencyName,
+													onChange: (e) => setEmergencyName(e.target.value),
+													placeholder: "ስም",
+													className: inputCls
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: emergencyFatherName,
+													onChange: (e) => setEmergencyFatherName(e.target.value),
+													placeholder: "የአባት ስም",
+													className: inputCls
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: emergencyGrandfatherName,
+													onChange: (e) => setEmergencyGrandfatherName(e.target.value),
+													placeholder: "የአያት ስም",
+													className: inputCls
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "tel",
+													value: emergencyPhone,
+													onChange: (e) => setEmergencyPhone(e.target.value),
+													placeholder: "ስልክ (+251)",
+													className: `${inputCls} font-mono-num`
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: emergencyRelation,
+													onChange: (e) => setEmergencyRelation(e.target.value),
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ዝምድና ይምረጡ"
+													}), EMERGENCY_RELATIONS.map((rel) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: rel,
+														children: rel
+													}, rel))]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: emergencyCity,
+													onChange: (e) => setEmergencyCity(e.target.value),
+													placeholder: "ከተማ / ሰፈር",
+													className: inputCls
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: emergencyCountry,
+													onChange: (e) => setEmergencyCountry(e.target.value),
+													placeholder: "ሀገር",
+													className: inputCls
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: emergencyRegion,
+													onChange: (e) => setEmergencyRegion(e.target.value),
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ክልል"
+													}), ETHIOPIA_REGIONS.map((r) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: r,
+														children: r
+													}, r))]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: emergencyZone,
+													onChange: (e) => setEmergencyZone(e.target.value),
+													placeholder: "ዞን / ክፍለ ከተማ",
+													className: inputCls
+												})
+											]
+										})
+									]
+								}),
+								mode === "create" && hasSmartphone && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-[#3cc4b4]/10 border border-[#7ee8d0]/30 space-y-2.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-xs font-bold text-[#8ef0d6] inline-flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3.5 h-3.5" }), "የሞባይል መግቢያ (Username & Password)"]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => {
+												const suffix = String(Math.floor(1e3 + Math.random() * 9e3));
+												setUsername(suggestUsername(composedFullName || "member", suffix));
+												setPassword(generateOfficePassword(8));
+											},
+											className: "text-[11px] font-semibold text-white/85 hover:text-[#8ef0d6] inline-flex items-center gap-1 cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3 h-3" }), "በራስ-ሰር ፍጠር"]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-1 sm:grid-cols-3 gap-2",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: username,
+												onChange: (e) => setUsername(e.target.value),
+												placeholder: "Username (ባዶ ከሆነ ይፈጠራል)",
+												className: `${inputCls} font-mono-num`
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: password,
+												onChange: (e) => setPassword(e.target.value),
+												placeholder: "Password *",
+												className: `${inputCls} font-mono-num`
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "relative",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mail, { className: "w-3.5 h-3.5 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "email",
+													value: realEmail,
+													onChange: (e) => setRealEmail(e.target.value),
+													placeholder: "እውነተኛ ኢሜይል (አማራጭ)",
+													className: `${inputCls} font-mono-num pl-8`
+												})]
+											})
+										]
+									})]
+								})
+							]
+						}),
+						step === 2 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+										className: "text-xs font-bold text-[#8ef0d6]",
+										children: "የትምህርት ደረጃ"
+									}), educationList.length < 10 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => setEducationList((p) => [...p, {
+											level: "",
+											fieldOfStudy: ""
+										}]),
+										className: "text-[11px] font-semibold text-[#8ef0d6] inline-flex items-center gap-1 hover:underline cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" }), " ሌላ ትምህርት ጨምር"]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "space-y-2.5",
+									children: educationList.map((edu, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-1 sm:grid-cols-12 gap-2 items-end",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "sm:col-span-6",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የትምህርት ደረጃ ምርጥ"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: edu.level,
+													onChange: (e) => {
+														const next = [...educationList];
+														next[idx] = {
+															...next[idx],
+															level: e.target.value
+														};
+														setEducationList(next);
+													},
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ይምረጡ"
+													}), EDUCATION_LEVELS.map((lvl) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: lvl,
+														children: lvl
+													}, lvl))]
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "sm:col-span-5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የትምህርት መስክ"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: edu.fieldOfStudy,
+													onChange: (e) => {
+														const next = [...educationList];
+														next[idx] = {
+															...next[idx],
+															fieldOfStudy: e.target.value
+														};
+														setEducationList(next);
+													},
+													placeholder: "ለምሳሌ፡ መሀንዲስ / ሕክምና / አካውንቲንግ",
+													className: inputCls
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "sm:col-span-1 flex justify-end",
+												children: educationList.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => setEducationList((p) => p.filter((_, i) => i !== idx)),
+													className: "p-2.5 rounded-xl text-rose-300 hover:bg-rose-500/15",
+													"aria-label": "ትምህርት አጥፋ",
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-4 h-4" })
+												})
+											})
+										]
+									}, idx))
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-4",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+										className: "text-xs font-bold text-[#8ef0d6]",
+										children: "የሥራ ሁኔታ (የሙሉ ጊዜ ሥራ)"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "grid grid-cols-2 sm:grid-cols-4 gap-2",
+										children: EMPLOYMENT_STATUSES.map((st) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+											className: `p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${employmentStatus === st ? "bg-[#3cc4b4]/25 border-[#7ee8d0]/60 text-[#8ef0d6]" : "bg-white/[0.04] border-white/12 text-white/75 hover:bg-white/[0.08]"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "radio",
+												name: "employmentStatus",
+												checked: employmentStatus === st,
+												onChange: () => setEmploymentStatus(st)
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: st })]
+										}, st))
+									}),
+									isEmployed && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "pt-3 border-t border-white/10 space-y-3",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] font-semibold text-[#e3fbb0]",
+												children: "ዝርዝር የሥራ መረጃ (ተቀጣሪ / የግል ስራ ባለቤት በመሆንዎ ተከፍቷል)"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+														className: labelCls,
+														children: "ሙያ"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: profession,
+														onChange: (e) => setProfession(e.target.value),
+														placeholder: "ለምሳሌ፡ ኮንትራክተር / መምህር",
+														className: inputCls
+													})] }),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+														className: labelCls,
+														children: "የስራ ቦታ / መስሪያ ቤት"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: workplace,
+														onChange: (e) => setWorkplace(e.target.value),
+														placeholder: "ለምሳሌ፡ አዲስ አበባ",
+														className: inputCls
+													})] }),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+														className: labelCls,
+														children: "ወርሃዊ ገቢ / ደሞዝ"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+														value: monthlyIncome,
+														onChange: (e) => setMonthlyIncome(e.target.value),
+														className: inputCls,
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: "",
+															children: "ይምረጡ"
+														}), MONTHLY_INCOME_BRACKETS.map((b) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+															value: b,
+															children: b
+														}, b))]
+													})] })
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "የትርፍ ግዜ ሥራ (አማራጭ)"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: sideJob,
+												onChange: (e) => setSideJob(e.target.value),
+												placeholder: "ካለ ይግለጹ",
+												className: inputCls
+											})] })
+										]
+									})
+								]
+							})]
+						}),
+						step === 3 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-4",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+										className: "text-xs font-bold text-[#8ef0d6]",
+										children: "የጋብቻ ሁኔታ"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex flex-wrap gap-2",
+										children: MARITAL_STATUSES.map((ms) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+											className: `px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${maritalStatus === ms ? "bg-[#3cc4b4]/25 border-[#7ee8d0]/60 text-[#8ef0d6]" : "bg-white/[0.04] border-white/12 text-white/75 hover:bg-white/[0.08]"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "radio",
+												name: "maritalStatus",
+												checked: maritalStatus === ms,
+												onChange: () => setMaritalStatus(ms)
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: ms })]
+										}, ms))
+									}),
+									isMarried && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "pt-4 border-t border-white/10 space-y-4",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] font-semibold text-[#e3fbb0]",
+												children: "የትዳር እና የአጋር መረጃ (ያገባ በመሆንዎ ተከፍቷል)"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "የጋብቻ ቀን"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: marriageDate,
+													onChange: (e) => setMarriageDate(e.target.value),
+													placeholder: "ለምሳሌ፡ ጥር 15/2012",
+													className: inputCls
+												})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+													className: labelCls,
+													children: "ጋብቻ የተፈጸመበት ሁኔታ"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: marriageType,
+													onChange: (e) => setMarriageType(e.target.value),
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ይምረጡ"
+													}), MARRIAGE_TYPES.map((mt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: mt,
+														children: mt
+													}, mt))]
+												})] })]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+														className: "text-[11px] font-semibold text-white/80",
+														children: "የትዳር አጋር አማኝ ነው?"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-4 text-xs",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+															className: "inline-flex items-center gap-1.5 cursor-pointer",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+																type: "radio",
+																checked: spouseIsBeliever === true,
+																onChange: () => setSpouseIsBeliever(true)
+															}), "አዎ"]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+															className: "inline-flex items-center gap-1.5 cursor-pointer",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+																type: "radio",
+																checked: spouseIsBeliever === false,
+																onChange: () => setSpouseIsBeliever(false)
+															}), "አይደለም"]
+														})]
+													})]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+														className: "text-[11px] font-semibold text-white/80",
+														children: "የትዳር አጋር የዚህ ቤተክርስቲያን አባል ናቸው?"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-4 text-xs",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+															className: "inline-flex items-center gap-1.5 cursor-pointer",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+																type: "radio",
+																checked: spouseSameChurch === true,
+																onChange: () => setSpouseSameChurch(true)
+															}), "አዎ"]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+															className: "inline-flex items-center gap-1.5 cursor-pointer",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+																type: "radio",
+																checked: spouseSameChurch === false,
+																onChange: () => setSpouseSameChurch(false)
+															}), "አይደለም"]
+														})]
+													})]
+												})]
+											}),
+											spouseSameChurch === false && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "የትዳር ጓደኛ የቤተ ክርስቲያን ስም"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: spouseChurchName,
+												onChange: (e) => setSpouseChurchName(e.target.value),
+												placeholder: "የሚሰባሰቡበት ቤተክርስቲያን",
+												className: inputCls
+											})] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: spouseFirstName,
+														onChange: (e) => setSpouseFirstName(e.target.value),
+														placeholder: "የአጋር ስም",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: spouseFatherName,
+														onChange: (e) => setSpouseFatherName(e.target.value),
+														placeholder: "የአባት ስም",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: spouseGrandfatherName,
+														onChange: (e) => setSpouseGrandfatherName(e.target.value),
+														placeholder: "የአያት ስም",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "tel",
+														value: spousePhone,
+														onChange: (e) => setSpousePhone(e.target.value),
+														placeholder: "ስልክ (+251)",
+														className: `${inputCls} font-mono-num`
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: spouseBirthDate,
+														onChange: (e) => setSpouseBirthDate(e.target.value),
+														placeholder: "የትውልድ ቀን",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: spouseOccupation,
+														onChange: (e) => setSpouseOccupation(e.target.value),
+														placeholder: "የትዳር ጓደኛ ሙያ / ስራ",
+														className: inputCls
+													})
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: spouseMotherFirstName,
+														onChange: (e) => setSpouseMotherFirstName(e.target.value),
+														placeholder: "የአጋር እናት ስም",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: spouseMotherFatherName,
+														onChange: (e) => setSpouseMotherFatherName(e.target.value),
+														placeholder: "የእናት አባት ስም",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: spouseMotherGrandfatherName,
+														onChange: (e) => setSpouseMotherGrandfatherName(e.target.value),
+														placeholder: "የእናት አያት ስም",
+														className: inputCls
+													})
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: spouseWorkplace,
+												onChange: (e) => setSpouseWorkplace(e.target.value),
+												placeholder: "የትዳር ጓደኛ የቢሮ / ስራ ቦታ ስም",
+												className: inputCls
+											})
+										]
+									})
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+										className: "text-xs font-bold text-[#8ef0d6]",
+										children: "ልጅ ወይም ከእርስዎ በታች የሚተዳደር አካል አለ?"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-4 text-xs font-semibold",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+											className: "inline-flex items-center gap-1.5 cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "radio",
+												checked: hasChildren,
+												onChange: () => setHasChildren(true)
+											}), "አዎ"]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+											className: "inline-flex items-center gap-1.5 cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "radio",
+												checked: !hasChildren,
+												onChange: () => setHasChildren(false)
+											}), "አይደለም"]
+										})]
+									})]
+								}), hasChildren && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "pt-3 border-t border-white/10 space-y-2.5",
+									children: [childrenList.map((child, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "p-3 rounded-xl bg-white/[0.04] border border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: child.fullName,
+												onChange: (e) => {
+													const next = [...childrenList];
+													next[idx] = {
+														...next[idx],
+														fullName: e.target.value
+													};
+													setChildrenList(next);
+												},
+												placeholder: "የልጅ ሙሉ ስም",
+												className: `${inputCls} sm:col-span-4`
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+												value: child.gender,
+												onChange: (e) => {
+													const next = [...childrenList];
+													next[idx] = {
+														...next[idx],
+														gender: e.target.value
+													};
+													setChildrenList(next);
+												},
+												className: `${inputCls} sm:col-span-2`,
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ጾታ"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "ወንድ",
+														children: "ወንድ"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "ሴት",
+														children: "ሴት"
+													})
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: child.birthDate,
+												onChange: (e) => {
+													const next = [...childrenList];
+													next[idx] = {
+														...next[idx],
+														birthDate: e.target.value
+													};
+													setChildrenList(next);
+												},
+												placeholder: "ልደት / እድሜ",
+												className: `${inputCls} sm:col-span-2`
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: child.note,
+												onChange: (e) => {
+													const next = [...childrenList];
+													next[idx] = {
+														...next[idx],
+														note: e.target.value
+													};
+													setChildrenList(next);
+												},
+												placeholder: "ት/ቤት / ማስታወሻ",
+												className: `${inputCls} sm:col-span-3`
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "sm:col-span-1 flex justify-end",
+												children: childrenList.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => setChildrenList((p) => p.filter((_, i) => i !== idx)),
+													className: "p-2 rounded-lg text-rose-300 hover:bg-rose-500/15",
+													"aria-label": "ልጅ አጥፋ",
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-4 h-4" })
+												})
+											})
+										]
+									}, idx)), childrenList.length < 20 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => setChildrenList((p) => [...p, {
+											fullName: "",
+											gender: "",
+											birthDate: "",
+											note: ""
+										}]),
+										className: "text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1 hover:underline cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-4 h-4" }), " ሌላ ልጅ / ተጠሪ ጨምር"]
+									})]
+								})]
+							})]
+						}),
+						step === 4 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-4",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-xs font-bold text-[#8ef0d6]",
+									children: "ከሌላ ቤተክርስቲያን በዝውውር ነው የሚመጡት?"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-4 text-xs font-semibold",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+										className: "inline-flex items-center gap-1.5 cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "radio",
+											checked: isTransfer,
+											onChange: () => setIsTransfer(true)
+										}), "አዎ"]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+										className: "inline-flex items-center gap-1.5 cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "radio",
+											checked: !isTransfer,
+											onChange: () => setIsTransfer(false)
+										}), "አይደለም"]
+									})]
+								})]
+							}), isTransfer ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-3 border-t border-white/10 space-y-4",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+											className: labelCls,
+											children: "ቀድሞ ሲገለገሉበት የነበረው ቤ/ክ ስም"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "text",
+											value: prevChurchName,
+											onChange: (e) => setPrevChurchName(e.target.value),
+											placeholder: "የቤተክርስቲያን ስም",
+											className: inputCls
+										})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+											className: labelCls,
+											children: "የለቀቁበት ቀን"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "text",
+											value: prevChurchLeftDate,
+											onChange: (e) => setPrevChurchLeftDate(e.target.value),
+											placeholder: "ለምሳሌ፡ ሐምሌ 2016",
+											className: inputCls
+										})] })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "pt-2 border-t border-white/10 space-y-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-[11px] font-semibold text-white/75",
+											children: "የቀድሞ ቤተክርስቲያን ማጣሪያ ተጠሪ"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+													value: prevRefTitle,
+													onChange: (e) => setPrevRefTitle(e.target.value),
+													className: inputCls,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: "",
+														children: "ማዕረግ"
+													}), PERSON_TITLES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+														value: t,
+														children: t
+													}, t))]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: prevRefFullName,
+													onChange: (e) => setPrevRefFullName(e.target.value),
+													placeholder: "ሙሉ ስም",
+													className: inputCls
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "tel",
+													value: prevRefPhone,
+													onChange: (e) => setPrevRefPhone(e.target.value),
+													placeholder: "ስልክ (+251)",
+													className: `${inputCls} font-mono-num`
+												})
+											]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "pt-2 border-t border-white/10 space-y-2",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] font-semibold text-white/75",
+												children: "የለቀቁበት ምክንያት"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-2 gap-2",
+												children: PREV_LEAVE_REASONS.map((reason) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+													className: `p-2.5 rounded-xl border text-xs font-medium flex items-center gap-2 cursor-pointer ${prevLeaveReason === reason ? "bg-[#3cc4b4]/25 border-[#7ee8d0]/60 text-[#8ef0d6]" : "bg-white/[0.04] border-white/12 text-white/78"}`,
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "radio",
+														name: "prevLeaveReason",
+														checked: prevLeaveReason === reason,
+														onChange: () => setPrevLeaveReason(reason)
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: reason })]
+												}, reason))
+											}),
+											prevLeaveReason === "ሌሎችም" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: prevLeaveReasonOther,
+												onChange: (e) => setPrevLeaveReasonOther(e.target.value),
+												placeholder: "ሌላ ምክንያት ካለ እዚህ ይግለጹ...",
+												className: inputCls
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: labelCls,
+										children: "የመሸኛ ደብዳቤ ሁኔታ / ማስታወሻ"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										value: prevTransferLetterNote,
+										onChange: (e) => setPrevTransferLetterNote(e.target.value),
+										placeholder: "ለምሳሌ፡ ሸኚ ደብዳቤ ገብቷል / በሂደት ላይ",
+										className: inputCls
+									})] })
+								]
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-white/60 py-2",
+								children: "በዝውውር ካልሆነ ወደ ቀጣዩ ደረጃ (ወቅታዊ ተሳትፎ እና አገልግሎት) መቀጠል ይችላሉ።"
+							})]
+						}),
+						step === 5 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-xs font-bold text-[#8ef0d6]",
+											children: "የመንፈሳዊ ህይወት መረጃ"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "የቀድሞ እምነት"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+												value: previousFaith,
+												onChange: (e) => setPreviousFaith(e.target.value),
+												className: inputCls,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+													value: "",
+													children: "ይምረጡ"
+												}), PREVIOUS_FAITH_OPTIONS.map((f) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+													value: f,
+													children: f
+												}, f))]
+											})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "ደህንነት ያገኙበት ቀን"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: salvationDate,
+												onChange: (e) => setSalvationDate(e.target.value),
+												placeholder: "ለምሳሌ፡ መስከረም 2010",
+												className: inputCls
+											})] })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "pt-2 border-t border-white/10 space-y-2.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex flex-wrap items-center justify-between gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-xs font-semibold text-white",
+													children: "ተጠምቀዋል?"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-4 text-xs font-semibold",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+														className: "inline-flex items-center gap-1.5 cursor-pointer",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "radio",
+															checked: baptized,
+															onChange: () => setBaptized(true)
+														}), "አዎ"]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+														className: "inline-flex items-center gap-1.5 cursor-pointer",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "radio",
+															checked: !baptized,
+															onChange: () => setBaptized(false)
+														}), "አይደለም"]
+													})]
+												})]
+											}), baptized && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: baptizedChurch,
+														onChange: (e) => setBaptizedChurch(e.target.value),
+														placeholder: "የተጠመቁበት ቤተክርስቲያን",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: baptismDate,
+														onChange: (e) => setBaptismDate(e.target.value),
+														placeholder: "ጥምቀት የተከናወነበት ቀን",
+														className: inputCls
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "text",
+														value: membershipDate,
+														onChange: (e) => setMembershipDate(e.target.value),
+														placeholder: "አባል የሆኑበት ቀን",
+														className: inputCls
+													})
+												]
+											})]
+										}),
+										mode === "create" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "መንፈሳዊ ደረጃ"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+												value: spiritualStage,
+												onChange: (e) => setSpiritualStage(e.target.value),
+												className: inputCls,
+												children: SPIRITUAL_STAGES.map((st) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+													value: st,
+													children: st
+												}, st))
+											})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+												className: labelCls,
+												children: "መነሻ ህብረት / ትምህርት (አማራጭ)"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+												value: deptId,
+												onChange: (e) => setDeptId(e.target.value),
+												className: inputCls,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+													value: "",
+													children: "አይመደብ"
+												}), departments.map((d) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+													value: d.id,
+													children: d.name
+												}, d.id))]
+											})] })]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap items-center justify-between gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-xs font-bold text-[#8ef0d6]",
+											children: "በቤት ህብረት ይሳተፋሉ?"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-4 text-xs font-semibold",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+												className: "inline-flex items-center gap-1.5 cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "radio",
+													checked: inHomeFellowship,
+													onChange: () => setInHomeFellowship(true)
+												}), "አዎ"]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+												className: "inline-flex items-center gap-1.5 cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "radio",
+													checked: !inHomeFellowship,
+													onChange: () => setInHomeFellowship(false)
+												}), "አይደለም"]
+											})]
+										})]
+									}), inHomeFellowship && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+												value: homeFellowshipType,
+												onChange: (e) => setHomeFellowshipType(e.target.value),
+												className: inputCls,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+													value: "",
+													children: "የቤት ህብረት አይነት"
+												}), HOME_FELLOWSHIP_TYPES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+													value: t,
+													children: t
+												}, t))]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: homeFellowshipLeader,
+												onChange: (e) => setHomeFellowshipLeader(e.target.value),
+												placeholder: "የህብረቱ አስተባባሪ ስም",
+												className: inputCls
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: homeFellowshipJoinDate,
+												onChange: (e) => setHomeFellowshipJoinDate(e.target.value),
+												placeholder: "ህብረቱን የተቀላቀሉበት ቀን",
+												className: inputCls
+											})
+										]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-3",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-xs font-bold text-[#8ef0d6]",
+											children: "የአገልግሎት ተሳትፎ መረጃ"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: currentMinistry,
+													onChange: (e) => setCurrentMinistry(e.target.value),
+													placeholder: "በአሁኑ ሰዓት የሚያገለግሉበት ክፍል",
+													className: inputCls
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: currentMinistryStartDate,
+													onChange: (e) => setCurrentMinistryStartDate(e.target.value),
+													placeholder: "አገልግሎቱን የጀመሩበት ቀን",
+													className: inputCls
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: currentMinistryRole,
+													onChange: (e) => setCurrentMinistryRole(e.target.value),
+													placeholder: "ድርሻ (ለምሳሌ፡ መሪ / አባል)",
+													className: inputCls
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "text",
+											value: talentsAndGifts,
+											onChange: (e) => setTalentsAndGifts(e.target.value),
+											placeholder: "ተሰጥኦ እና ችሎታ (ለምሳሌ፡ ስዕል፣ ሙዚቃ፣ ማስተማር...)",
+											className: inputCls
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-4 rounded-2xl bg-white/[0.05] border border-white/12 space-y-2.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between gap-2 mb-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+											className: "text-xs font-bold text-[#8ef0d6]",
+											children: "ማገልገል የሚፈልጉበት የአገልግሎት ክፍል"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-[11px] font-semibold text-white/65",
+											children: [servingInterests.length, " ተመርጧል"]
+										})]
+									}), SERVING_INTEREST_CATEGORIES.map((cat) => {
+										const isOpen = Boolean(openCategories[cat.id]);
+										const selectedInCat = cat.items.filter((i) => servingInterests.includes(i)).length;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "rounded-xl border border-white/12 bg-white/[0.03] overflow-hidden",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => toggleCategory(cat.id),
+												className: "w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-white hover:bg-white/[0.06] cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "inline-flex items-center gap-2",
+													children: [isOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "w-4 h-4 text-[#8ef0d6]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-4 h-4 text-white/60" }), cat.title]
+												}), selectedInCat > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#3cc4b4]/25 text-[#8ef0d6]",
+													children: selectedInCat
+												})]
+											}), isOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "px-3.5 pb-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5",
+												children: cat.items.map((item) => {
+													const checked = servingInterests.includes(item);
+													return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+														className: `px-2.5 py-2 rounded-lg text-xs flex items-center gap-2 cursor-pointer transition-colors ${checked ? "bg-[#3cc4b4]/20 text-[#8ef0d6] font-semibold" : "text-white/80 hover:bg-white/[0.05]"}`,
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+															type: "checkbox",
+															checked,
+															onChange: () => toggleServingInterest(item)
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: item })]
+													}, item);
+												})
+											})]
+										}, cat.id);
+									})]
+								})
+							]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "p-4 border-t border-white/12 bg-white/[0.04] flex flex-wrap items-center justify-between gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex items-center gap-2",
+						children: step > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setStep((s) => Math.max(1, s - 1)),
+							className: "min-h-[42px] px-4 py-2 rounded-xl border border-white/20 hover:bg-white/10 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "w-4 h-4" }), "ተመለስ"]
+						})
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2",
+						children: [step < 5 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setStep((s) => Math.min(5, s + 1)),
+							className: "min-h-[42px] px-5 py-2 rounded-xl bg-white/14 hover:bg-white/22 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer",
+							children: ["ቀጥል", /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, { className: "w-4 h-4" })]
+						}) : null, /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: handleFinalSubmit,
+							disabled: saving || processingPhoto || processingIdPhoto,
+							className: "min-h-[42px] px-5 py-2 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-4 h-4" }), saving ? "በማስቀመጥ ላይ..." : mode === "create" ? "ሙሉ ቅጽ መዝግብ" : "መረጃውን አስቀምጥ"]
+						})]
+					})]
+				})
+			]
+		})
+	});
+};
 // src/components/MembershipAdminPortal.tsx
 var CERTIFICATE_META = {
 	baptism: {
@@ -110645,6 +113480,8 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 	const [deleteTarget, setDeleteTarget] = (0, import_react.useState)(null);
 	const [deletingMember, setDeletingMember] = (0, import_react.useState)(false);
 	const [infoTarget, setInfoTarget] = (0, import_react.useState)(null);
+	const [showExtendedCreate, setShowExtendedCreate] = (0, import_react.useState)(false);
+	const [extendedEditTarget, setExtendedEditTarget] = (0, import_react.useState)(null);
 	const [search, setSearch] = (0, import_react.useState)("");
 	const [phoneFilter, setPhoneFilter] = (0, import_react.useState)("all");
 	const [zoneFilter, setZoneFilter] = (0, import_react.useState)("all");
@@ -111078,13 +113915,21 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 					className: "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 						className: "lg:col-span-5 glass-panel rounded-3xl p-6 space-y-4",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
-							className: "text-base font-bold text-white flex items-center gap-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-4 h-4 text-[#8ef0d6]" }), "አዲስ አባል ምዝገባ (ጽህፈት ቤት)"]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-							className: "text-xs text-white/62 mt-1",
-							children: "ስማርት ስልክ ያላቸውን በUsername/Password፣ የሌላቸውን ደግሞ ለቀጠና እና የእረኝነት ክትትል ይመዝግቡ።"
-						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-start justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+								className: "text-base font-bold text-white flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-4 h-4 text-[#8ef0d6]" }), "አዲስ አባል ምዝገባ (ጽህፈት ቤት)"]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-white/62 mt-1",
+								children: "ስማርት ስልክ ያላቸውን በUsername/Password፣ የሌላቸውን ደግሞ ለቀጠና እና የእረኝነት ክትትል ይመዝግቡ።"
+							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => setShowExtendedCreate(true),
+								className: "min-h-[36px] px-3 py-1.5 rounded-xl bg-[#3cc4b4]/18 hover:bg-[#3cc4b4]/28 border border-[#7ee8d0]/45 text-[#8ef0d6] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileText, { className: "w-3.5 h-3.5" }), "ሙሉ 5-ደረጃ ቅጽ"]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 							onSubmit: handleSubmit,
 							className: "space-y-3.5",
 							children: [
@@ -112764,7 +115609,51 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 				deptRoster,
 				onClose: () => setInfoTarget(null),
 				onSelectMember: (next) => setInfoTarget(next),
-				onOpenBadge
+				onOpenBadge,
+				onEditExtendedProfile: (m, profile) => {
+					setInfoTarget(null);
+					setExtendedEditTarget({
+						member: m,
+						profile
+					});
+				}
+			}),
+			showExtendedCreate && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExtendedMemberForm, {
+				mode: "create",
+				allMembers: activeRegistryMembers,
+				departments,
+				onClose: () => setShowExtendedCreate(false),
+				onNotify,
+				onCreateSubmit: async ({ core, extended }) => {
+					const slip = await onRegisterOfficeMember({
+						...core,
+						extendedProfile: extended
+					});
+					if (slip && slip.username) {
+						setCredentialSlip(slip);
+						setCopiedSlip(false);
+					}
+					return slip;
+				}
+			}),
+			extendedEditTarget && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExtendedMemberForm, {
+				mode: "edit-profile",
+				existingMember: extendedEditTarget.member,
+				initialProfile: extendedEditTarget.profile,
+				allMembers: activeRegistryMembers,
+				departments,
+				onClose: () => setExtendedEditTarget(null),
+				onNotify,
+				onSaveProfile: async (profile) => {
+					try {
+						await saveExtendedProfile(extendedEditTarget.member.id, profile);
+						onNotify(`የ${extendedEditTarget.member.fullName} ዝርዝር 5-ደረጃ መረጃ ተቀምጧል!`);
+						return true;
+					} catch (err) {
+						onNotify(err instanceof Error ? err.message : "ዝርዝር መረጃውን ማስቀመጥ አልተቻለም።", true);
+						return false;
+					}
+				}
 			})
 		]
 	});
@@ -116843,7 +119732,8 @@ function AppContent() {
 			createdAuthEmail = authRes.authEmail;
 		} catch (authErr) {
 			const code = typeof authErr === "object" && authErr !== null && "code" in authErr ? String(authErr.code || "") : "";
-			const msg = code === "auth/email-already-in-use" ? `ይህ የተጠቃሚ ስም (@${payload.username}) ቀድሞውኑ ተመዝግቧል። እባክዎ ሌላ ስም ይምረጡ።` : code === "auth/operation-not-allowed" ? "በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።" : authErr instanceof Error ? authErr.message : "የFirebase Auth አካውንት መፍጠር አልተቻለም።";
+			const cleanReal = (payload.realEmail || "").trim().toLowerCase();
+			const msg = code === "auth/email-already-in-use" ? cleanReal ? `ይህ ኢሜይል (${cleanReal}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ የአባሉን ኢሜይል ያስገቡ ወይም ባዶ ይተዉት።` : `ይህ የተጠቃሚ ስም (@${payload.username}) ቀድሞውኑ ተመዝግቧል። እባክዎ ሌላ ስም ይምረጡ።` : code === "auth/operation-not-allowed" ? "በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።" : authErr instanceof Error ? authErr.message : "የFirebase Auth አካውንት መፍጠር አልተቻለም።";
 			setRegistrationError(msg);
 			showToast(msg, true);
 			return null;
@@ -116961,6 +119851,10 @@ function AppContent() {
 					absences: 0,
 					updatedAt: serverTimestamp()
 				}).catch((rErr) => console.warn("Initial roster sync skipped:", rErr));
+				if (payload.extendedProfile) await saveExtendedProfile(memberId, payload.extendedProfile).catch((extErr) => {
+					console.warn("Extended profile save skipped:", extErr);
+					showToast("አባሉ ተመዝግበዋል፤ ነገር ግን ዝርዝር 5-ደረጃ መረጃውን ለማስቀመጥ የfirestore.rules መታደስን ያረጋግጡ።", true);
+				});
 				if (hasDigitalAccount && payload.username && payload.password) {
 					showToast(strippedOptionalFields ? `${payload.fullName} (@${payload.username}) በFirebase Auth ተመዝግበዋል! (${strippedNote})` : `${payload.fullName} (@${payload.username}) በFirebase Auth ተመዝግበዋል!`);
 					return {
@@ -117185,7 +120079,8 @@ function AppContent() {
 		} catch (err) {
 			const code = typeof err === "object" && err !== null && "code" in err ? String(err.code || "") : "";
 			const rawMsg = err instanceof Error ? err.message : String(err || "");
-			if (code === "auth/email-already-in-use") showToast(`ይህ የተጠቃሚ ስም (@${username}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ Username ይምረጡ።`, true);
+			const cleanReal = (realEmail || "").trim().toLowerCase();
+			if (code === "auth/email-already-in-use") showToast(cleanReal ? `ይህ ኢሜይል (${cleanReal}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ የአባሉን ኢሜይል ያስገቡ ወይም ባዶ ይተዉት።` : `ይህ የተጠቃሚ ስም (@${username}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ Username ይምረጡ።`, true);
 			else if (code === "auth/operation-not-allowed") showToast("በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።", true);
 			else if (createdAuthUid) {
 				showToast(`Firebase Auth ተፈጥሯል (@${username})፣ ግን ዳታቤዝ ላይ መጻፍ አልተቻለም (${code || rawMsg})።`, true);

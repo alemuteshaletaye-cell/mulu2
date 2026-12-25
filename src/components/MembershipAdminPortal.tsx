@@ -45,6 +45,7 @@ import {
   DepartmentRosterEntry,
   DeptId,
   Member,
+  MemberExtendedProfile,
   NameCorrectionRequest,
   PasswordResetRequest,
   SPIRITUAL_STAGES,
@@ -62,9 +63,11 @@ import {
   suggestUsername,
 } from '../utils/memberAuth';
 import { AnimatedCounter } from './AnimatedCounter';
+import { ExtendedMemberForm } from './ExtendedMemberForm';
 import { FamilyLinkInput } from './FamilyLinkInput';
 import { FgbcLogo } from './FgbcLogo';
 import { MemberInfoModal } from './MemberInfoModal';
+import { saveExtendedProfile } from '../utils/extendedProfile';
 
 export interface IssuedCredentialSlip {
   fullName: string;
@@ -98,6 +101,7 @@ interface MembershipAdminPortalProps {
     username?: string;
     password?: string;
     realEmail?: string;
+    extendedProfile?: Partial<MemberExtendedProfile>;
   }) => Promise<IssuedCredentialSlip | null>;
   registrationError?: string | null;
   onClearRegistrationError?: () => void;
@@ -266,6 +270,11 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
   // Member full info modal (linked family + attendance activity)
   const [infoTarget, setInfoTarget] = useState<Member | null>(null);
+  const [showExtendedCreate, setShowExtendedCreate] = useState(false);
+  const [extendedEditTarget, setExtendedEditTarget] = useState<{
+    member: Member;
+    profile: MemberExtendedProfile | null;
+  } | null>(null);
 
   // Directory filters
   const [search, setSearch] = useState('');
@@ -699,14 +708,24 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Registration Form (5 cols) */}
             <section className="lg:col-span-5 glass-panel rounded-3xl p-6 space-y-4">
-              <div>
-                <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <UserPlus className="w-4 h-4 text-[#8ef0d6]" />
-                  አዲስ አባል ምዝገባ (ጽህፈት ቤት)
-                </h2>
-                <p className="text-xs text-white/62 mt-1">
-                  ስማርት ስልክ ያላቸውን በUsername/Password፣ የሌላቸውን ደግሞ ለቀጠና እና የእረኝነት ክትትል ይመዝግቡ።
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-white flex items-center gap-2">
+                    <UserPlus className="w-4 h-4 text-[#8ef0d6]" />
+                    አዲስ አባል ምዝገባ (ጽህፈት ቤት)
+                  </h2>
+                  <p className="text-xs text-white/62 mt-1">
+                    ስማርት ስልክ ያላቸውን በUsername/Password፣ የሌላቸውን ደግሞ ለቀጠና እና የእረኝነት ክትትል ይመዝግቡ።
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowExtendedCreate(true)}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#3cc4b4]/18 hover:bg-[#3cc4b4]/28 border border-[#7ee8d0]/45 text-[#8ef0d6] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  ሙሉ 5-ደረጃ ቅጽ
+                </button>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -2344,6 +2363,53 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
           onClose={() => setInfoTarget(null)}
           onSelectMember={(next) => setInfoTarget(next)}
           onOpenBadge={onOpenBadge}
+          onEditExtendedProfile={(m, profile) => {
+            setInfoTarget(null);
+            setExtendedEditTarget({ member: m, profile });
+          }}
+        />
+      )}
+      {showExtendedCreate && (
+        <ExtendedMemberForm
+          mode="create"
+          allMembers={activeRegistryMembers}
+          departments={departments}
+          onClose={() => setShowExtendedCreate(false)}
+          onNotify={onNotify}
+          onCreateSubmit={async ({ core, extended }) => {
+            const slip = await onRegisterOfficeMember({
+              ...core,
+              extendedProfile: extended,
+            });
+            if (slip && slip.username) {
+              setCredentialSlip(slip);
+              setCopiedSlip(false);
+            }
+            return slip;
+          }}
+        />
+      )}
+      {extendedEditTarget && (
+        <ExtendedMemberForm
+          mode="edit-profile"
+          existingMember={extendedEditTarget.member}
+          initialProfile={extendedEditTarget.profile}
+          allMembers={activeRegistryMembers}
+          departments={departments}
+          onClose={() => setExtendedEditTarget(null)}
+          onNotify={onNotify}
+          onSaveProfile={async (profile) => {
+            try {
+              await saveExtendedProfile(extendedEditTarget.member.id, profile);
+              onNotify(`የ${extendedEditTarget.member.fullName} ዝርዝር 5-ደረጃ መረጃ ተቀምጧል!`);
+              return true;
+            } catch (err) {
+              const msg =
+                err instanceof Error ? err.message : 'ዝርዝር መረጃውን ማስቀመጥ አልተቻለም።';
+              onNotify(msg, true);
+              return false;
+            }
+          }}
         />
       )}
     </div>

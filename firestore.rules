@@ -352,6 +352,127 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function isValidExtendedProfile(data) {
+      return data.keys().hasAll(['memberId', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'memberId', 'title', 'firstName', 'fatherName', 'grandfatherName', 'gender', 'nationality',
+          'motherFirstName', 'motherFatherName', 'motherGrandfatherName',
+          'birthCountry', 'birthRegion', 'birthZone', 'birthCity', 'birthDate',
+          'idType', 'idNumber', 'idPhotoUrl', 'languages',
+          'hasPersonalPhone', 'officePhone', 'email', 'poBox', 'socialMedia',
+          'resCountry', 'resRegion', 'resSubCity', 'resWoreda', 'resKebele', 'resHouseNumber', 'resLandmark',
+          'emergencyName', 'emergencyFatherName', 'emergencyGrandfatherName', 'emergencyPhone', 'emergencyRelation',
+          'emergencyCountry', 'emergencyRegion', 'emergencyZone', 'emergencyCity',
+          'educationJson', 'employmentStatus', 'profession', 'workplace', 'monthlyIncome', 'sideJob',
+          'maritalStatus', 'marriageDate', 'marriageType', 'spouseIsBeliever', 'spouseSameChurch', 'spouseChurchName',
+          'spouseFirstName', 'spouseFatherName', 'spouseGrandfatherName', 'spousePhone', 'spouseBirthDate',
+          'spouseMotherFirstName', 'spouseMotherFatherName', 'spouseMotherGrandfatherName',
+          'spouseOccupation', 'spouseWorkplace', 'hasChildren', 'childrenJson',
+          'isTransfer', 'prevChurchName', 'prevChurchLeftDate', 'prevRefTitle', 'prevRefFullName', 'prevRefPhone',
+          'prevLeaveReason', 'prevLeaveReasonOther', 'prevTransferLetterNote',
+          'previousFaith', 'salvationDate', 'baptizedChurch', 'baptismDate', 'membershipDate',
+          'inHomeFellowship', 'homeFellowshipType', 'homeFellowshipLeader', 'homeFellowshipJoinDate',
+          'currentMinistry', 'currentMinistryStartDate', 'currentMinistryRole', 'talentsAndGifts', 'servingInterests',
+          'updatedAt'
+        ]) &&
+        isValidId(data.memberId) &&
+        isOptStr(data, 'title', 40) &&
+        isOptStr(data, 'firstName', 60) &&
+        isOptStr(data, 'fatherName', 60) &&
+        isOptStr(data, 'grandfatherName', 60) &&
+        (!('gender' in data) || data.gender == null || (data.gender is string && data.gender in ['ወንድ', 'ሴት', ''])) &&
+        isOptStr(data, 'nationality', 60) &&
+        isOptStr(data, 'motherFirstName', 60) &&
+        isOptStr(data, 'motherFatherName', 60) &&
+        isOptStr(data, 'motherGrandfatherName', 60) &&
+        isOptStr(data, 'birthCountry', 60) &&
+        isOptStr(data, 'birthRegion', 80) &&
+        isOptStr(data, 'birthZone', 80) &&
+        isOptStr(data, 'birthCity', 80) &&
+        isOptStr(data, 'birthDate', 32) &&
+        isOptStr(data, 'idType', 60) &&
+        isOptStr(data, 'idNumber', 60) &&
+        isOptStr(data, 'idPhotoUrl', 180000) &&
+        (!('languages' in data) || (data.languages is list && data.languages.size() <= 15 && (data.languages.size() == 0 || data.languages[0] is string))) &&
+        isOptBool(data, 'hasPersonalPhone') &&
+        isOptStr(data, 'officePhone', 24) &&
+        isOptStr(data, 'email', 160) &&
+        isOptStr(data, 'poBox', 40) &&
+        isOptStr(data, 'socialMedia', 200) &&
+        isOptStr(data, 'resCountry', 60) &&
+        isOptStr(data, 'resRegion', 80) &&
+        isOptStr(data, 'resSubCity', 80) &&
+        isOptStr(data, 'resWoreda', 60) &&
+        isOptStr(data, 'resKebele', 60) &&
+        isOptStr(data, 'resHouseNumber', 40) &&
+        isOptStr(data, 'resLandmark', 160) &&
+        isOptStr(data, 'emergencyName', 60) &&
+        isOptStr(data, 'emergencyFatherName', 60) &&
+        isOptStr(data, 'emergencyGrandfatherName', 60) &&
+        isOptStr(data, 'emergencyPhone', 24) &&
+        isOptStr(data, 'emergencyRelation', 60) &&
+        isOptStr(data, 'emergencyCountry', 60) &&
+        isOptStr(data, 'emergencyRegion', 80) &&
+        isOptStr(data, 'emergencyZone', 80) &&
+        isOptStr(data, 'emergencyCity', 80) &&
+        isOptStr(data, 'educationJson', 4000) &&
+        isOptStr(data, 'employmentStatus', 80) &&
+        isOptStr(data, 'profession', 120) &&
+        isOptStr(data, 'workplace', 120) &&
+        isOptStr(data, 'monthlyIncome', 60) &&
+        isOptStr(data, 'sideJob', 160) &&
+        isOptStr(data, 'maritalStatus', 60) &&
+        isOptStr(data, 'marriageDate', 32) &&
+        isOptStr(data, 'marriageType', 80) &&
+        isOptBool(data, 'spouseIsBeliever') &&
+        isOptBool(data, 'spouseSameChurch') &&
+        isOptStr(data, 'spouseChurchName', 120) &&
+        isOptStr(data, 'spouseFirstName', 60) &&
+        isOptStr(data, 'spouseFatherName', 60) &&
+        isOptStr(data, 'spouseGrandfatherName', 60) &&
+        isOptStr(data, 'spousePhone', 24) &&
+        isOptStr(data, 'spouseBirthDate', 32) &&
+        isOptStr(data, 'spouseMotherFirstName', 60) &&
+        isOptStr(data, 'spouseMotherFatherName', 60) &&
+        isOptStr(data, 'spouseMotherGrandfatherName', 60) &&
+        isOptStr(data, 'spouseOccupation', 120) &&
+        isOptStr(data, 'spouseWorkplace', 120) &&
+        isOptBool(data, 'hasChildren') &&
+        isOptStr(data, 'childrenJson', 6000) &&
+        isOptBool(data, 'isTransfer') &&
+        isOptStr(data, 'prevChurchName', 160) &&
+        isOptStr(data, 'prevChurchLeftDate', 32) &&
+        isOptStr(data, 'prevRefTitle', 40) &&
+        isOptStr(data, 'prevRefFullName', 120) &&
+        isOptStr(data, 'prevRefPhone', 24) &&
+        isOptStr(data, 'prevLeaveReason', 120) &&
+        isOptStr(data, 'prevLeaveReasonOther', 240) &&
+        isOptStr(data, 'prevTransferLetterNote', 300) &&
+        isOptStr(data, 'previousFaith', 80) &&
+        isOptStr(data, 'salvationDate', 32) &&
+        isOptStr(data, 'baptizedChurch', 160) &&
+        isOptStr(data, 'baptismDate', 32) &&
+        isOptStr(data, 'membershipDate', 32) &&
+        isOptBool(data, 'inHomeFellowship') &&
+        isOptStr(data, 'homeFellowshipType', 120) &&
+        isOptStr(data, 'homeFellowshipLeader', 120) &&
+        isOptStr(data, 'homeFellowshipJoinDate', 32) &&
+        isOptStr(data, 'currentMinistry', 120) &&
+        isOptStr(data, 'currentMinistryStartDate', 32) &&
+        isOptStr(data, 'currentMinistryRole', 80) &&
+        isOptStr(data, 'talentsAndGifts', 400) &&
+        (!('servingInterests' in data) || (data.servingInterests is list && data.servingInterests.size() <= 60 && (data.servingInterests.size() == 0 || data.servingInterests[0] is string))) &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidDirectMessage(data) {
       return data.keys().hasAll(['memberId', 'senderUid', 'senderName', 'text', 'read', 'createdAt']) &&
         data.keys().hasOnly(['memberId', 'senderUid', 'senderName', 'text', 'read', 'createdAt']) &&
@@ -859,6 +980,22 @@ service cloud.firestore {
              incoming().read == true)
           );
         allow delete: if (isAdmin() || isPastorRole()) && isValidId(memberId) && isValidId(msgId);
+      }
+
+      // Extended 5-step conditional member profile (PII isolated; Admin/Pastor/Owner get only, Admin write)
+      match /profile/{docId} {
+        allow get: if isValidId(memberId) && docId == 'details' && (
+          isAdmin() ||
+          isPastorRole() ||
+          isOwner(memberId)
+        );
+        allow list: if false;
+        allow create, update: if isAdmin() && isValidId(memberId) && docId == 'details' &&
+          isValidExtendedProfile(incoming()) &&
+          incoming().memberId == memberId &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/members/$(memberId));
+        allow delete: if isAdmin() && isValidId(memberId) && docId == 'details';
       }
     }
 

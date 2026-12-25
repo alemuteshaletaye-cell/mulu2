@@ -1,7 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  Briefcase,
   CheckCircle2,
+  ClipboardList,
+  GraduationCap,
+  Heart,
   Home,
   PhoneCall,
   QrCode,
@@ -17,7 +21,10 @@ import {
   DepartmentRosterEntry,
   DeptId,
   Member,
+  MemberExtendedProfile,
 } from '../types';
+import { loadExtendedProfile } from '../utils/extendedProfile';
+import { parseChildrenJson, parseEducationJson } from '../data/memberFormConstants';
 
 interface MemberInfoModalProps {
   member: Member;
@@ -27,6 +34,7 @@ interface MemberInfoModalProps {
   onClose: () => void;
   onSelectMember?: (member: Member) => void;
   onOpenBadge?: (member: Member) => void;
+  onEditExtendedProfile?: (member: Member, profile: MemberExtendedProfile | null) => void;
 }
 
 export const MemberInfoModal: React.FC<MemberInfoModalProps> = ({
@@ -37,8 +45,32 @@ export const MemberInfoModal: React.FC<MemberInfoModalProps> = ({
   onClose,
   onSelectMember,
   onOpenBadge,
+  onEditExtendedProfile,
 }) => {
   const householdName = (member.householdName || '').trim();
+  const [extProfile, setExtProfile] = useState<MemberExtendedProfile | null>(null);
+  const [loadingExt, setLoadingExt] = useState<boolean>(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingExt(true);
+    loadExtendedProfile(member.id)
+      .then((data) => {
+        if (active) setExtProfile(data);
+      })
+      .catch(() => {
+        if (active) setExtProfile(null);
+      })
+      .finally(() => {
+        if (active) setLoadingExt(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [member.id]);
+
+  const eduEntries = useMemo(() => parseEducationJson(extProfile?.educationJson), [extProfile?.educationJson]);
+  const childEntries = useMemo(() => parseChildrenJson(extProfile?.childrenJson), [extProfile?.childrenJson]);
 
   // All linked family members sharing the exact same householdName
   const linkedFamilyMembers = useMemo(() => {
@@ -311,10 +343,197 @@ export const MemberInfoModal: React.FC<MemberInfoModalProps> = ({
               </div>
             )}
           </section>
+
+          {/* EXTENDED 5-STEP PROFILE SUMMARY */}
+          <section className="rounded-2xl bg-white/[0.05] border border-white/12 p-4 space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-bold text-[#8ef0d6] flex items-center gap-1.5">
+                <ClipboardList className="w-4 h-4" />
+                ዝርዝር የአባልነት መረጃ (5 ደረጃ)
+              </h4>
+              {onEditExtendedProfile && (
+                <button
+                  type="button"
+                  onClick={() => onEditExtendedProfile(member, extProfile)}
+                  className="text-[11px] font-semibold text-[#e3fbb0] hover:underline cursor-pointer"
+                >
+                  {extProfile ? 'አስተካክል' : '+ ሙሉ ቅጽ ሙላ'}
+                </button>
+              )}
+            </div>
+
+            {loadingExt ? (
+              <p className="text-white/55 text-[11px]">በመጫን ላይ...</p>
+            ) : !extProfile ? (
+              <p className="text-white/60 text-[11px]">
+                ለዚህ አባል ተጨማሪ ዝርዝር መረጃ (ትምህርት፣ ስራ፣ ጋብቻ፣ የቀድሞ ቤ/ክ፣ የአገልግሎት ፍላጎት) ገና አልተሞላም።
+              </p>
+            ) : (
+              <div className="space-y-3 text-[11px]">
+                {(extProfile.gender || extProfile.birthDate || extProfile.idNumber || extProfile.languages?.length) && (
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pb-2 border-b border-white/10">
+                    {extProfile.gender && (
+                      <div>
+                        <span className="text-white/55">ጾታ፡ </span>
+                        <span className="text-white font-semibold">{extProfile.gender}</span>
+                      </div>
+                    )}
+                    {extProfile.birthDate && (
+                      <div>
+                        <span className="text-white/55">ልደት፡ </span>
+                        <span className="text-white font-semibold">{extProfile.birthDate}</span>
+                      </div>
+                    )}
+                    {extProfile.idNumber && (
+                      <div className="col-span-2">
+                        <span className="text-white/55">መታወቂያ፡ </span>
+                        <span className="text-white font-semibold font-mono-num">
+                          {extProfile.idType ? `${extProfile.idType} — ` : ''}
+                          {extProfile.idNumber}
+                        </span>
+                      </div>
+                    )}
+                    {extProfile.languages && extProfile.languages.length > 0 && (
+                      <div className="col-span-2">
+                        <span className="text-white/55">ቋንቋ፡ </span>
+                        <span className="text-white font-semibold">
+                          {extProfile.languages.join('፣ ')}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(eduEntries.length > 0 || extProfile.employmentStatus) && (
+                  <div className="space-y-1.5 pb-2 border-b border-white/10">
+                    {eduEntries.length > 0 && (
+                      <p className="text-white/90 flex items-start gap-1.5">
+                        <GraduationCap className="w-3.5 h-3.5 text-[#8ef0d6] shrink-0 mt-0.5" />
+                        <span>
+                          {eduEntries
+                            .map((e) =>
+                              e.fieldOfStudy ? `${e.level} (${e.fieldOfStudy})` : e.level
+                            )
+                            .join(' · ')}
+                        </span>
+                      </p>
+                    )}
+                    {extProfile.employmentStatus && (
+                      <p className="text-white/90 flex items-start gap-1.5">
+                        <Briefcase className="w-3.5 h-3.5 text-[#8ef0d6] shrink-0 mt-0.5" />
+                        <span>
+                          {extProfile.employmentStatus}
+                          {extProfile.profession ? ` · ${extProfile.profession}` : ''}
+                          {extProfile.workplace ? ` (${extProfile.workplace})` : ''}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {(extProfile.maritalStatus || childEntries.length > 0) && (
+                  <div className="space-y-1 pb-2 border-b border-white/10">
+                    {extProfile.maritalStatus && (
+                      <p className="text-white/90 flex items-start gap-1.5">
+                        <Heart className="w-3.5 h-3.5 text-rose-300 shrink-0 mt-0.5" />
+                        <span>
+                          {extProfile.maritalStatus}
+                          {extProfile.spouseFirstName
+                            ? ` — ${extProfile.spouseFirstName} ${extProfile.spouseFatherName || ''}`
+                            : ''}
+                          {extProfile.spouseSameChurch === false && extProfile.spouseChurchName
+                            ? ` (${extProfile.spouseChurchName})`
+                            : ''}
+                        </span>
+                      </p>
+                    )}
+                    {childEntries.length > 0 && (
+                      <p className="text-white/80">
+                        ልጆች ({childEntries.length})፡{' '}
+                        {childEntries.map((c) => c.fullName).join('፣ ')}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {(extProfile.isTransfer || extProfile.previousFaith || extProfile.baptizedChurch || extProfile.inHomeFellowship) && (
+                  <div className="space-y-1 pb-2 border-b border-white/10">
+                    {extProfile.isTransfer && extProfile.prevChurchName && (
+                      <p className="text-white/85">
+                        <span className="text-white/55">የቀድሞ ቤ/ክ፡ </span>
+                        {extProfile.prevChurchName}
+                        {extProfile.prevLeaveReason ? ` (${extProfile.prevLeaveReason})` : ''}
+                      </p>
+                    )}
+                    {extProfile.previousFaith && (
+                      <p className="text-white/85">
+                        <span className="text-white/55">የቀድሞ እምነት፡ </span>
+                        {extProfile.previousFaith}
+                        {extProfile.salvationDate ? ` · ደህንነት፡ ${extProfile.salvationDate}` : ''}
+                      </p>
+                    )}
+                    {extProfile.baptizedChurch && (
+                      <p className="text-white/85">
+                        <span className="text-white/55">ጥምቀት፡ </span>
+                        {extProfile.baptizedChurch}
+                        {extProfile.baptismDate ? ` (${extProfile.baptismDate})` : ''}
+                      </p>
+                    )}
+                    {extProfile.inHomeFellowship && (
+                      <p className="text-white/85">
+                        <span className="text-white/55">የቤት ህብረት፡ </span>
+                        {extProfile.homeFellowshipType || 'አዎ'}
+                        {extProfile.homeFellowshipLeader
+                          ? ` — አስተባባሪ፡ ${extProfile.homeFellowshipLeader}`
+                          : ''}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {extProfile.emergencyPhone && (
+                  <p className="text-white/85">
+                    <span className="text-white/55">የአደጋ ጊዜ ተጠሪ፡ </span>
+                    {[extProfile.emergencyName, extProfile.emergencyFatherName]
+                      .filter(Boolean)
+                      .join(' ')}{' '}
+                    ({extProfile.emergencyRelation || 'ተጠሪ'}) ·{' '}
+                    <span className="font-mono-num">{extProfile.emergencyPhone}</span>
+                  </p>
+                )}
+
+                {extProfile.servingInterests && extProfile.servingInterests.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-white/55">ማገልገል የሚፈልጉበት ክፍል፡</p>
+                    <div className="flex flex-wrap gap-1">
+                      {extProfile.servingInterests.map((item) => (
+                        <span
+                          key={item}
+                          className="px-2 py-0.5 rounded-md bg-[#3cc4b4]/18 text-[#8ef0d6] font-semibold"
+                        >
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
         </div>
 
         {/* FOOTER ACTIONS */}
         <div className="p-4 border-t border-white/12 flex flex-wrap items-center justify-end gap-2 bg-white/[0.03]">
+          {onEditExtendedProfile && (
+            <button
+              type="button"
+              onClick={() => onEditExtendedProfile(member, extProfile)}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#7ee8d0]/40 bg-[#3cc4b4]/15 hover:bg-[#3cc4b4]/25 text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              {extProfile ? 'ሙሉ ቅጽ አስተካክል' : 'ሙሉ ቅጽ ሙላ'}
+            </button>
+          )}
           <a
             href={`tel:${member.phone}`}
             className="min-h-[40px] px-4 py-2 rounded-xl spatial-mint-btn text-xs font-semibold inline-flex items-center gap-1.5"

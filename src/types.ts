@@ -217,6 +217,115 @@ export interface Member {
   updatedAt?: unknown;
 }
 
+export interface EducationEntry {
+  level: string;
+  fieldOfStudy: string;
+}
+
+export interface ChildEntry {
+  fullName: string;
+  gender: 'ወንድ' | 'ሴት' | '';
+  birthDate: string;
+  note: string;
+}
+
+export interface MemberExtendedProfile {
+  memberId: string;
+  // Step 1: Personal, Contact, Address & Emergency Contact
+  title?: string;
+  firstName?: string;
+  fatherName?: string;
+  grandfatherName?: string;
+  gender?: 'ወንድ' | 'ሴት' | '';
+  nationality?: string;
+  motherFirstName?: string;
+  motherFatherName?: string;
+  motherGrandfatherName?: string;
+  birthCountry?: string;
+  birthRegion?: string;
+  birthZone?: string;
+  birthCity?: string;
+  birthDate?: string;
+  idType?: string;
+  idNumber?: string;
+  idPhotoUrl?: string;
+  languages?: string[];
+  hasPersonalPhone?: boolean;
+  officePhone?: string;
+  email?: string;
+  poBox?: string;
+  socialMedia?: string;
+  resCountry?: string;
+  resRegion?: string;
+  resSubCity?: string;
+  resWoreda?: string;
+  resKebele?: string;
+  resHouseNumber?: string;
+  resLandmark?: string;
+  emergencyName?: string;
+  emergencyFatherName?: string;
+  emergencyGrandfatherName?: string;
+  emergencyPhone?: string;
+  emergencyRelation?: string;
+  emergencyCountry?: string;
+  emergencyRegion?: string;
+  emergencyZone?: string;
+  emergencyCity?: string;
+  // Step 2: Education & Employment
+  educationJson?: string;
+  employmentStatus?: string;
+  profession?: string;
+  workplace?: string;
+  monthlyIncome?: string;
+  sideJob?: string;
+  // Step 3: Marital Status & Children
+  maritalStatus?: string;
+  marriageDate?: string;
+  marriageType?: string;
+  spouseIsBeliever?: boolean;
+  spouseSameChurch?: boolean;
+  spouseChurchName?: string;
+  spouseFirstName?: string;
+  spouseFatherName?: string;
+  spouseGrandfatherName?: string;
+  spousePhone?: string;
+  spouseBirthDate?: string;
+  spouseMotherFirstName?: string;
+  spouseMotherFatherName?: string;
+  spouseMotherGrandfatherName?: string;
+  spouseOccupation?: string;
+  spouseWorkplace?: string;
+  hasChildren?: boolean;
+  childrenJson?: string;
+  // Step 4: Previous Church Info
+  isTransfer?: boolean;
+  prevChurchName?: string;
+  prevChurchLeftDate?: string;
+  prevRefTitle?: string;
+  prevRefFullName?: string;
+  prevRefPhone?: string;
+  prevLeaveReason?: string;
+  prevLeaveReasonOther?: string;
+  prevTransferLetterNote?: string;
+  // Step 5: Current Involvement & Serving Interests
+  previousFaith?: string;
+  salvationDate?: string;
+  baptizedChurch?: string;
+  baptismDate?: string;
+  membershipDate?: string;
+  inHomeFellowship?: boolean;
+  homeFellowshipType?: string;
+  homeFellowshipLeader?: string;
+  homeFellowshipJoinDate?: string;
+  currentMinistry?: string;
+  currentMinistryStartDate?: string;
+  currentMinistryRole?: string;
+  talentsAndGifts?: string;
+  servingInterests?: string[];
+  updatedAt?: unknown;
+}
+
+
 export interface DirectMessage {
   id: string;
   memberId: string;

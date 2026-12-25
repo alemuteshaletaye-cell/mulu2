@@ -120,6 +120,8 @@ import {
   IssuedCredentialSlip,
   MembershipAdminPortal,
 } from './components/MembershipAdminPortal';
+import { saveExtendedProfile } from './utils/extendedProfile';
+import type { MemberExtendedProfile } from './types';
 import { AllAdminPortal } from './components/AllAdminPortal';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { SpatialBackdrop } from './components/spatial/SpatialBackdrop';
@@ -2835,6 +2837,7 @@ function AppContent() {
     username?: string;
     password?: string;
     realEmail?: string;
+    extendedProfile?: Partial<MemberExtendedProfile>;
   }): Promise<IssuedCredentialSlip | null> => {
     setRegistrationError(null);
     if (!user) {
@@ -2875,9 +2878,12 @@ function AppContent() {
           typeof authErr === 'object' && authErr !== null && 'code' in authErr
             ? String((authErr as { code?: unknown }).code || '')
             : '';
+        const cleanReal = (payload.realEmail || '').trim().toLowerCase();
         const msg =
           code === 'auth/email-already-in-use'
-            ? `ይህ የተጠቃሚ ስም (@${payload.username}) ቀድሞውኑ ተመዝግቧል። እባክዎ ሌላ ስም ይምረጡ።`
+            ? cleanReal
+              ? `ይህ ኢሜይል (${cleanReal}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ የአባሉን ኢሜይል ያስገቡ ወይም ባዶ ይተዉት።`
+              : `ይህ የተጠቃሚ ስም (@${payload.username}) ቀድሞውኑ ተመዝግቧል። እባክዎ ሌላ ስም ይምረጡ።`
             : code === 'auth/operation-not-allowed'
             ? 'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።'
             : authErr instanceof Error
@@ -3026,6 +3032,17 @@ function AppContent() {
             absences: 0,
             updatedAt: serverTimestamp(),
           }).catch((rErr) => console.warn('Initial roster sync skipped:', rErr));
+        }
+
+        // Persist optional 5-step conditional extended profile in PII-isolated subcollection
+        if (payload.extendedProfile) {
+          await saveExtendedProfile(memberId, payload.extendedProfile).catch((extErr) => {
+            console.warn('Extended profile save skipped:', extErr);
+            showToast(
+              'አባሉ ተመዝግበዋል፤ ነገር ግን ዝርዝር 5-ደረጃ መረጃውን ለማስቀመጥ የfirestore.rules መታደስን ያረጋግጡ።',
+              true
+            );
+          });
         }
 
         if (hasDigitalAccount && payload.username && payload.password) {
@@ -3379,9 +3396,12 @@ function AppContent() {
           ? String((err as { code?: unknown }).code || '')
           : '';
       const rawMsg = err instanceof Error ? err.message : String(err || '');
+      const cleanReal = (realEmail || '').trim().toLowerCase();
       if (code === 'auth/email-already-in-use') {
         showToast(
-          `ይህ የተጠቃሚ ስም (@${username}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ Username ይምረጡ።`,
+          cleanReal
+            ? `ይህ ኢሜይል (${cleanReal}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ የአባሉን ኢሜይል ያስገቡ ወይም ባዶ ይተዉት።`
+            : `ይህ የተጠቃሚ ስም (@${username}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ Username ይምረጡ።`,
           true
         );
       } else if (code === 'auth/operation-not-allowed') {
