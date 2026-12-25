@@ -2,6 +2,7 @@ import { deleteApp, FirebaseOptions, initializeApp } from 'firebase/app';
 import {
   EmailAuthProvider,
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   reauthenticateWithCredential,
   sendPasswordResetEmail,
@@ -107,6 +108,32 @@ export async function createMemberAccountWithoutAdminLogout(
     await signOut(secondaryAuth);
     return { uid, authEmail };
   } finally {
+    await deleteApp(secondaryApp).catch(() => {});
+  }
+}
+
+/**
+ * Deletes a newly created orphan member Auth account via a temporary secondary app
+ * (used strictly on rollback when the matching Firestore `members/{uid}` write fails).
+ * Never signs out the primary admin session.
+ */
+export async function deleteOrphanMemberAuthAccount(
+  firebaseConfig: FirebaseOptions,
+  authEmail: string,
+  temporaryPassword: string
+): Promise<boolean> {
+  if (!authEmail || !temporaryPassword) return false;
+  const secondaryApp = initializeApp(firebaseConfig, `member-rollback-${Date.now()}`);
+  const secondaryAuth = getAuth(secondaryApp);
+  try {
+    const cred = await signInWithEmailAndPassword(secondaryAuth, authEmail, temporaryPassword);
+    await deleteUser(cred.user);
+    return true;
+  } catch (err) {
+    console.warn('Orphan Auth rollback skipped:', err);
+    return false;
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
     await deleteApp(secondaryApp).catch(() => {});
   }
 }

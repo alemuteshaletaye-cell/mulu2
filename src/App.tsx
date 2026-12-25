@@ -92,6 +92,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 import {
   completeFirstLoginPasswordChange,
   createMemberAccountWithoutAdminLogout,
+  deleteOrphanMemberAuthAccount,
   isPasswordChangeError,
   isSyntheticMemberEmail,
   isValidRealEmail,
@@ -1295,7 +1296,10 @@ function AppContent() {
           await signOut(auth).catch(() => {});
           setMemberSession(null);
           setCurrentMember(null);
-          showToast('የአባልነት መዝገብዎ አልተገኘም፤ እባክዎ ጽህፈት ቤቱን ያነጋግሩ።', true);
+          showToast(
+            `በ「${cleanId}」 መግባት ተችሏል፤ ግን የአባልነት መዝገቡ (members/${memberUid.slice(0, 8)}…) በዳታቤዝ አልተገኘም። መለያው ተሰርዞ ወይም የቀድሞ ምዝገባው ተቋርጦ ሊሆን ይችላል — ጽህፈት ቤት ያነጋግሩ።`,
+            true
+          );
           return;
         }
         const mData = { ...(mSnap.data() as Member), id: mSnap.id };
@@ -3082,6 +3086,9 @@ function AppContent() {
         if (createdMember) {
           await deleteDoc(memberRef).catch(() => {});
         }
+        if (hasDigitalAccount && createdAuthEmail && payload.password) {
+          await deleteOrphanMemberAuthAccount(firebaseConfig, createdAuthEmail, payload.password);
+        }
         throw innerErr;
       }
     } catch (err) {
@@ -3410,13 +3417,19 @@ function AppContent() {
           true
         );
       } else if (createdAuthUid) {
+        const rolledBack = createdAuthEmail
+          ? await deleteOrphanMemberAuthAccount(firebaseConfig, createdAuthEmail, password)
+          : false;
         showToast(
-          `Firebase Auth ተፈጥሯል (@${username})፣ ግን ዳታቤዝ ላይ መጻፍ አልተቻለም (${code || rawMsg})።`,
+          rolledBack
+            ? `ዳታቤዝ ላይ መጻፍ ስላልተቻለ (@${username}) ጊዜያዊ አካውንቱ ተሰርዟል (${code || rawMsg})። እባክዎ እንደገና ይሞክሩ።`
+            : `Firebase Auth ተፈጥሯል (@${username})፣ ግን ዳታቤዝ ላይ መጻፍ አልተቻለም (${code || rawMsg})።`,
           true
         );
         console.error('Migration Firestore write failed after Auth create:', {
           createdAuthUid,
           memberId: member.id,
+          rolledBack,
           code,
           rawMsg,
           err,

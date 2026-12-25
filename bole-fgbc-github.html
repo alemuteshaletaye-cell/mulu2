@@ -1811,6 +1811,10 @@
     column-gap: calc(var(--spacing) * 3);
   }
 
+  .gap-y-1 {
+    row-gap: var(--spacing);
+  }
+
   .gap-y-1\.5 {
     row-gap: calc(var(--spacing) * 1.5);
   }
@@ -25872,6 +25876,21 @@ function onAuthStateChanged(auth, nextOrObserver, error, completed) {
 */
 function signOut(auth) {
 	return getModularInstance(auth).signOut();
+}
+/**
+* Deletes and signs out the user.
+*
+* @remarks
+* Important: this is a security-sensitive operation that requires the user to have recently
+* signed in. If this requirement isn't met, ask the user to authenticate again and then call
+* {@link reauthenticateWithCredential}.
+*
+* @param user - The user.
+*
+* @public
+*/
+async function deleteUser(user) {
+	return getModularInstance(user).delete();
 }
 /**
 * @license
@@ -58766,6 +58785,26 @@ async function createMemberAccountWithoutAdminLogout(firebaseConfig, memberIdOrU
 			authEmail
 		};
 	} finally {
+		await deleteApp(secondaryApp).catch(() => {});
+	}
+}
+/**
+* Deletes a newly created orphan member Auth account via a temporary secondary app
+* (used strictly on rollback when the matching Firestore `members/{uid}` write fails).
+* Never signs out the primary admin session.
+*/
+async function deleteOrphanMemberAuthAccount(firebaseConfig, authEmail, temporaryPassword) {
+	if (!authEmail || !temporaryPassword) return false;
+	const secondaryApp = initializeApp(firebaseConfig, `member-rollback-${Date.now()}`);
+	const secondaryAuth = getAuth(secondaryApp);
+	try {
+		await deleteUser((await signInWithEmailAndPassword(secondaryAuth, authEmail, temporaryPassword)).user);
+		return true;
+	} catch (err) {
+		console.warn("Orphan Auth rollback skipped:", err);
+		return false;
+	} finally {
+		await signOut(secondaryAuth).catch(() => {});
 		await deleteApp(secondaryApp).catch(() => {});
 	}
 }
@@ -118598,7 +118637,7 @@ function AppContent() {
 					await signOut(auth).catch(() => {});
 					setMemberSession(null);
 					setCurrentMember(null);
-					showToast("የአባልነት መዝገብዎ አልተገኘም፤ እባክዎ ጽህፈት ቤቱን ያነጋግሩ።", true);
+					showToast(`በ「${cleanId}」 መግባት ተችሏል፤ ግን የአባልነት መዝገቡ (members/${memberUid.slice(0, 8)}…) በዳታቤዝ አልተገኘም። መለያው ተሰርዞ ወይም የቀድሞ ምዝገባው ተቋርጦ ሊሆን ይችላል — ጽህፈት ቤት ያነጋግሩ።`, true);
 					return;
 				}
 				const mData = {
@@ -119874,6 +119913,7 @@ function AppContent() {
 				};
 			} catch (innerErr) {
 				if (createdMember) await deleteDoc(memberRef).catch(() => {});
+				if (hasDigitalAccount && createdAuthEmail && payload.password) await deleteOrphanMemberAuthAccount(firebase_applet_config_default, createdAuthEmail, payload.password);
 				throw innerErr;
 			}
 		} catch (err) {
@@ -120083,10 +120123,12 @@ function AppContent() {
 			if (code === "auth/email-already-in-use") showToast(cleanReal ? `ይህ ኢሜይል (${cleanReal}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ የአባሉን ኢሜይል ያስገቡ ወይም ባዶ ይተዉት።` : `ይህ የተጠቃሚ ስም (@${username}) ቀድሞውኑ በFirebase Auth ተመዝግቧል። እባክዎ ሌላ Username ይምረጡ።`, true);
 			else if (code === "auth/operation-not-allowed") showToast("በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት።", true);
 			else if (createdAuthUid) {
-				showToast(`Firebase Auth ተፈጥሯል (@${username})፣ ግን ዳታቤዝ ላይ መጻፍ አልተቻለም (${code || rawMsg})።`, true);
+				const rolledBack = createdAuthEmail ? await deleteOrphanMemberAuthAccount(firebase_applet_config_default, createdAuthEmail, password) : false;
+				showToast(rolledBack ? `ዳታቤዝ ላይ መጻፍ ስላልተቻለ (@${username}) ጊዜያዊ አካውንቱ ተሰርዟል (${code || rawMsg})። እባክዎ እንደገና ይሞክሩ።` : `Firebase Auth ተፈጥሯል (@${username})፣ ግን ዳታቤዝ ላይ መጻፍ አልተቻለም (${code || rawMsg})።`, true);
 				console.error("Migration Firestore write failed after Auth create:", {
 					createdAuthUid,
 					memberId: member.id,
+					rolledBack,
 					code,
 					rawMsg,
 					err
