@@ -188,6 +188,54 @@ export interface WorshipSong {
   updatedAt?: unknown;
 }
 
+export interface MemberApplication {
+  id: string;
+  fullName: string;
+  gender?: 'ወንድ' | 'ሴት' | '';
+  phone: string;
+  email?: string;
+  zone?: string;
+  address?: string;
+  householdName?: string;
+  hasSmartphone?: boolean;
+  baptized?: boolean;
+  spiritualStage?: SpiritualStage;
+  deptId?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewedByEmail?: string;
+  reviewNote?: string;
+  profileJson?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MessageTemplate {
+  id: string;
+  title: string;
+  body: string;
+  category?: string;
+  createdByUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface BroadcastLog {
+  id: string;
+  subject: string;
+  body: string;
+  channel: 'in_app' | 'department' | 'share_link' | 'negarit_sms';
+  status: 'sent' | 'draft' | 'scheduled';
+  recipientType: 'members' | 'departments' | 'partners' | 'mixed';
+  recipientCount: number;
+  recipientSummary: string;
+  recipientIdsJson?: string;
+  scheduledFor?: string;
+  sentByUid: string;
+  sentByEmail?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export const CHURCH_OFFICIAL_NAME = 'ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ';
 
 export interface Member {

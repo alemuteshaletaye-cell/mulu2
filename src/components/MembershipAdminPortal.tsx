@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -12,13 +15,17 @@ import {
   Award,
   Camera,
   Check,
+  Columns,
   Copy,
   Download,
+  Eye,
   FileText,
   Home,
   Info,
   KeyRound,
+  Link2,
   Mail,
+  MessageSquare,
   Package,
   Pencil,
   PhoneOff,
@@ -26,6 +33,7 @@ import {
   QrCode,
   RefreshCw,
   Search,
+  Share2,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -45,6 +53,7 @@ import {
   DepartmentRosterEntry,
   DeptId,
   Member,
+  MemberApplication,
   MemberExtendedProfile,
   NameCorrectionRequest,
   PasswordResetRequest,
@@ -53,8 +62,10 @@ import {
   VALIDATION_LIMITS,
   formatTimestamp,
 } from '../types';
+import { parseChildrenJson } from '../data/memberFormConstants';
 import { compressSquarePhoto } from '../utils/photoCompress';
 import { exportToCsv } from '../utils/exportCsv';
+import { exportToExcel, printTableAsPdf } from '../utils/exportExcel';
 import { exportToWord } from '../utils/exportWord';
 import {
   generateOfficePassword,
@@ -67,7 +78,9 @@ import { ExtendedMemberForm } from './ExtendedMemberForm';
 import { FamilyLinkInput } from './FamilyLinkInput';
 import { FgbcLogo } from './FgbcLogo';
 import { MemberInfoModal } from './MemberInfoModal';
-import { saveExtendedProfile } from '../utils/extendedProfile';
+import { MessagingHub, PartnerContact } from './MessagingHub';
+import { PrintableMembershipForms } from './PrintableMembershipForms';
+import { loadExtendedProfile, saveExtendedProfile } from '../utils/extendedProfile';
 
 export interface IssuedCredentialSlip {
   fullName: string;
@@ -86,6 +99,15 @@ interface MembershipAdminPortalProps {
   assets: ChurchAsset[];
   nameRequests?: NameCorrectionRequest[];
   passwordResetRequests?: PasswordResetRequest[];
+  memberApplications?: MemberApplication[];
+  userUid?: string;
+  userEmail?: string;
+  onDecideApplication?: (
+    app: MemberApplication,
+    status: 'approved' | 'rejected',
+    note?: string
+  ) => Promise<void>;
+  onDeleteApplication?: (appId: string) => Promise<void>;
   onSeedStarterData?: () => Promise<void>;
   onRegisterOfficeMember: (payload: {
     fullName: string;
@@ -191,6 +213,11 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   assets,
   nameRequests = [],
   passwordResetRequests = [],
+  memberApplications = [],
+  userUid = '',
+  userEmail = '',
+  onDecideApplication,
+  onDeleteApplication,
   onSeedStarterData,
   onRegisterOfficeMember,
   registrationError,
@@ -206,9 +233,13 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   onOpenBadge,
   onNotify,
 }) => {
-  const [deskTab, setDeskTab] = useState<'registry' | 'requests' | 'assets' | 'certificates'>('registry');
+  const [deskTab, setDeskTab] = useState<'registry' | 'messaging' | 'requests' | 'assets' | 'certificates'>('registry');
   const [decidingReqId, setDecidingReqId] = useState<string | null>(null);
   const [decidingResetId, setDecidingResetId] = useState<string | null>(null);
+  const pendingApplications = useMemo(
+    () => memberApplications.filter((a) => a.status === 'pending'),
+    [memberApplications]
+  );
   const pendingNameRequests = useMemo(
     () => nameRequests.filter((r) => r.status === 'pending'),
     [nameRequests]
@@ -219,6 +250,40 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   );
   const totalPendingRequests = pendingNameRequests.length + pendingResetRequests.length;
   const [seedingStarter, setSeedingStarter] = useState(false);
+
+  // Batch 2 Members Hub state (Sub-tabs, Application Options, Printable Forms, Share Link, Bulk CSV, Export, Columns)
+  const [memberSubTab, setMemberSubTab] = useState<'applications' | 'active' | 'former' | 'children' | 'partners'>('active');
+  const [showAppOptions, setShowAppOptions] = useState(false);
+  const [printableFormType, setPrintableFormType] = useState<'member' | 'child' | null>(null);
+  const [showShareLinkModal, setShowShareLinkModal] = useState(false);
+  const [copiedAppLink, setCopiedAppLink] = useState(false);
+  const [viewAppTarget, setViewAppTarget] = useState<MemberApplication | null>(null);
+  const [approvingApp, setApprovingApp] = useState<MemberApplication | null>(null);
+
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportFormat, setExportFormat] = useState<'excel' | 'pdf' | 'csv' | 'word'>('excel');
+  const [exportOrientation, setExportOrientation] = useState<'landscape' | 'portrait'>('landscape');
+
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importRows, setImportRows] = useState<Array<{ fullName: string; phone: string; zone: string; address: string; householdName: string }>>([]);
+  const [importingCsv, setImportingCsv] = useState(false);
+
+  const [showColumnsMenu, setShowColumnsMenu] = useState(false);
+  const [visibleCols, setVisibleCols] = useState({
+    gender: false,
+    team: false,
+    email: false,
+    dob: false,
+    country: false,
+    region: false,
+    city: false,
+    idType: false,
+  });
+
+  // On-demand extended profile cache (ZERO per-member onSnapshot listeners!)
+  const [extProfilesCache, setExtProfilesCache] = useState<Record<string, MemberExtendedProfile | null>>({});
+  const [loadingExtProfiles, setLoadingExtProfiles] = useState(false);
+  const [extCacheLoaded, setExtCacheLoaded] = useState(false);
 
   // New member registration state
   const [fullName, setFullName] = useState('');
@@ -333,9 +398,133 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     });
   }, [activeRegistryMembers]);
 
+  const loadAllExtendedProfilesOnDemand = useCallback(async () => {
+    if (loadingExtProfiles) return;
+    const missing = activeRegistryMembers.filter((m) => !(m.id in extProfilesCache) && !m.id.startsWith('m_'));
+    if (missing.length === 0) {
+      setExtCacheLoaded(true);
+      return;
+    }
+    setLoadingExtProfiles(true);
+    try {
+      const next: Record<string, MemberExtendedProfile | null> = {};
+      const batchSize = 10;
+      for (let i = 0; i < Math.min(missing.length, 150); i += batchSize) {
+        const chunk = missing.slice(i, i + batchSize);
+        const results = await Promise.all(
+          chunk.map(async (m) => {
+            try {
+              return [m.id, await loadExtendedProfile(m.id)] as const;
+            } catch {
+              return [m.id, null] as const;
+            }
+          })
+        );
+        results.forEach(([id, prof]) => {
+          next[id] = prof;
+        });
+      }
+      setExtProfilesCache((prev) => ({ ...prev, ...next }));
+      setExtCacheLoaded(true);
+    } finally {
+      setLoadingExtProfiles(false);
+    }
+  }, [activeRegistryMembers, extProfilesCache, loadingExtProfiles]);
+
+  const derivedChildren = useMemo(() => {
+    const rows: Array<{
+      key: string;
+      fullName: string;
+      gender: string;
+      birthDate: string;
+      note: string;
+      parentId: string;
+      parentName: string;
+      parentPhone: string;
+    }> = [];
+    activeRegistryMembers.forEach((m) => {
+      const prof = extProfilesCache[m.id];
+      if (!prof?.childrenJson) return;
+      parseChildrenJson(prof.childrenJson).forEach((child, idx) => {
+        if (!child.fullName.trim()) return;
+        rows.push({
+          key: `${m.id}-c-${idx}`,
+          fullName: child.fullName,
+          gender: child.gender || '-',
+          birthDate: child.birthDate || '-',
+          note: child.note || '-',
+          parentId: m.id,
+          parentName: m.fullName,
+          parentPhone: m.phone,
+        });
+      });
+    });
+    return rows;
+  }, [activeRegistryMembers, extProfilesCache]);
+
+  const derivedPartners = useMemo<PartnerContact[]>(() => {
+    const list: PartnerContact[] = [];
+    activeRegistryMembers.forEach((m) => {
+      const prof = extProfilesCache[m.id];
+      if (!prof) return;
+      const spouseFull = [prof.spouseFirstName, prof.spouseFatherName, prof.spouseGrandfatherName]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      if (!spouseFull && !prof.spousePhone) return;
+      list.push({
+        key: `${m.id}-sp`,
+        name: spouseFull || 'ያልተገለጸ ስም',
+        phone: prof.spousePhone || '',
+        relationLabel: 'የትዳር አጋር',
+        memberId: m.id,
+        memberName: m.fullName,
+      });
+    });
+    return list;
+  }, [activeRegistryMembers, extProfilesCache]);
+
+  const growthChartData = useMemo(() => {
+    const monthNames = ['ጃንዋሪ', 'ፌብ', 'ማርች', 'ኤፕሪል', 'ሜይ', 'ጁን', 'ጁላይ', 'ኦገስት', 'ሴፕ', 'ኦክት', 'ኖቭ', 'ዲሴ'];
+    const now = new Date();
+    const buckets: Array<{ key: string; name: string; የተጨመሩ: number; የለቀቁ: number }> = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      buckets.push({
+        key: `${d.getFullYear()}-${d.getMonth()}`,
+        name: monthNames[d.getMonth()],
+        የተጨመሩ: 0,
+        የለቀቁ: 0,
+      });
+    }
+    const bucketMap = new Map(buckets.map((b) => [b.key, b]));
+    activeRegistryMembers.forEach((m) => {
+      const ts = m.createdAt as { toDate?: () => Date } | number | undefined;
+      let dt: Date | null = null;
+      if (ts && typeof ts === 'object' && typeof ts.toDate === 'function') dt = ts.toDate();
+      else if (typeof ts === 'number') dt = new Date(ts);
+      if (!dt) return;
+      const key = `${dt.getFullYear()}-${dt.getMonth()}`;
+      const bucket = bucketMap.get(key);
+      if (!bucket) return;
+      bucket.የተጨመሩ += 1;
+      if (m.active === false) bucket.የለቀቁ += 1;
+    });
+    return buckets;
+  }, [activeRegistryMembers]);
+
+  const formerMembers = useMemo(
+    () => members.filter((m) => m.active === false || migratedOldIds.has(m.id)),
+    [members, migratedOldIds]
+  );
+
   const filteredMembers = useMemo(() => {
+    const source =
+      memberSubTab === 'former'
+        ? formerMembers
+        : activeRegistryMembers.filter((m) => m.active !== false);
     const q = search.trim().toLowerCase();
-    return members.filter((m) => {
+    return source.filter((m) => {
       const matchText =
         !q ||
         m.fullName.toLowerCase().includes(q) ||
@@ -351,7 +540,16 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
       if (zoneFilter !== 'all' && m.zone !== zoneFilter) return false;
       return true;
     });
-  }, [members, phoneFilter, search, zoneFilter]);
+  }, [activeRegistryMembers, formerMembers, memberSubTab, phoneFilter, search, zoneFilter]);
+
+  const hasAnyExtColEnabled = Object.entries(visibleCols).some(
+    ([k, v]) => v && k !== 'team'
+  );
+
+  const shareableApplyUrl = useMemo(() => {
+    const base = window.location.origin + window.location.pathname;
+    return `${base}?apply=1`;
+  }, []);
 
   const handleAutoFillCredentials = () => {
     const suffix = String(Math.floor(1000 + Math.random() * 9000));
@@ -592,6 +790,214 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     onNotify('የአባላት መዝገብ በWord (.doc) ወርዷል!');
   };
 
+  const getMemberTeamsLabel = (m: Member): string => {
+    const joined: string[] = [];
+    ALL_DEPT_IDS.forEach((did) => {
+      const st = m.deptStatus?.[did];
+      const onRoster = (deptRoster[did] || []).some((e) => e.memberId === m.id);
+      if (st === 'approved' || onRoster) {
+        const dName = departments.find((d) => d.id === did)?.name || did;
+        joined.push(dName);
+      }
+    });
+    return joined.join(', ') || '-';
+  };
+
+  const buildExportTable = (): { headers: string[]; rows: (string | number)[][] } => {
+    const headers: string[] = ['መለያ ባጅ', 'ሙሉ ስም', 'ስማርት ስልክ', 'Username', 'ስልክ', 'ቀጠና', 'ቤተሰብ', 'አድራሻ'];
+    if (visibleCols.gender) headers.push('ጾታ');
+    if (visibleCols.team) headers.push('የአገልግሎት ቡድን');
+    if (visibleCols.email) headers.push('ኢሜይል');
+    if (visibleCols.dob) headers.push('የትውልድ ቀን');
+    if (visibleCols.country) headers.push('ሀገር');
+    if (visibleCols.region) headers.push('ክልል');
+    if (visibleCols.city) headers.push('ክፍለ ከተማ');
+    if (visibleCols.idType) headers.push('የመታወቂያ አይነት');
+
+    const rows = filteredMembers.map((m) => {
+      const prof = extProfilesCache[m.id];
+      const row: (string | number)[] = [
+        m.badgeCode,
+        m.fullName,
+        m.hasSmartphone === false ? 'የለውም (Offline)' : 'አለው (App)',
+        m.username || '-',
+        m.phone,
+        m.zone || '-',
+        m.householdName || '-',
+        m.address,
+      ];
+      if (visibleCols.gender) row.push(prof?.gender || '-');
+      if (visibleCols.team) row.push(getMemberTeamsLabel(m));
+      if (visibleCols.email) row.push(prof?.email || '-');
+      if (visibleCols.dob) row.push(prof?.birthDate || '-');
+      if (visibleCols.country) row.push(prof?.resCountry || '-');
+      if (visibleCols.region) row.push(prof?.resRegion || '-');
+      if (visibleCols.city) row.push(prof?.resSubCity || '-');
+      if (visibleCols.idType) row.push(prof?.idType || '-');
+      return row;
+    });
+    return { headers, rows };
+  };
+
+  const handleRunExport = () => {
+    const { headers, rows } = buildExportTable();
+    const stamp = new Date().toISOString().slice(0, 10);
+    const title = memberSubTab === 'former' ? 'የቀድሞ አባላት መዝገብ' : 'የቤተክርስቲያን አባላት መዝገብ';
+    if (exportFormat === 'excel') {
+      exportToExcel({
+        filename: `bole-ecms-members-${stamp}.xls`,
+        title,
+        subtitle: 'የጽህፈት ቤት ይፋዊ ሪፖርት',
+        headers,
+        rows,
+        summaryText: `ጠቅላላ፡ ${rows.length}`,
+      });
+      onNotify('የአባላት መዝገብ በExcel (.xls) ወርዷል!');
+    } else if (exportFormat === 'pdf') {
+      printTableAsPdf({
+        filename: `bole-ecms-members-${stamp}.pdf`,
+        title,
+        subtitle: 'የጽህፈት ቤት ይፋዊ ሪፖርት',
+        headers,
+        rows,
+        summaryText: `ጠቅላላ፡ ${rows.length}`,
+        orientation: exportOrientation,
+      });
+      onNotify('ለPDF ማተሚያ ገጽ ተዘጋጅቷል — "Save as PDF" ይምረጡ።');
+    } else if (exportFormat === 'csv') {
+      exportToCsv(`bole-ecms-members-${stamp}.csv`, headers, rows);
+      onNotify('የአባላት መዝገብ በCSV ወርዷል!');
+    } else {
+      exportToWord({
+        filename: `bole-ecms-members-${stamp}.doc`,
+        title,
+        subtitle: 'የጽህፈት ቤት ይፋዊ ሪፖርት',
+        headers,
+        rows,
+        summaryText: `ጠቅላላ፡ ${rows.length}`,
+        orientation: exportOrientation,
+      });
+      onNotify('የአባላት መዝገብ በWord (.doc) ወርዷል!');
+    }
+    setShowExportModal(false);
+  };
+
+  const parseCsvLine = (line: string): string[] => {
+    const cols: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        cols.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    cols.push(cur.trim());
+    return cols;
+  };
+
+  const handleDownloadSampleCsv = () => {
+    exportToCsv(
+      'bole-members-sample-template.csv',
+      ['FullName', 'Phone', 'Zone', 'Address', 'Household'],
+      [
+        ['አበበ ከበደ ታደሰ', '0911223344', BOLE_ZONES[0], 'ቦሌ ሚካኤል ወረዳ 03', 'የከበደ ቤተሰብ'],
+        ['ሰላማዊት ተስፋዬ', '0922334455', BOLE_ZONES[1] || BOLE_ZONES[0], 'ቦሌ ሩዋንዳ', ''],
+      ]
+    );
+    onNotify('የናሙና CSV ቅጽ ወርዷል!');
+  };
+
+  const handleCsvFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = (await file.text()).replace(/^\uFEFF/, '');
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) {
+        onNotify('ፋይሉ ከርዕስ መስመር በተጨማሪ ቢያንስ 1 አባል መያዝ አለበት።', true);
+        return;
+      }
+      const parsed: Array<{ fullName: string; phone: string; zone: string; address: string; householdName: string }> = [];
+      for (let i = 1; i < lines.length && parsed.length < 100; i++) {
+        const cols = parseCsvLine(lines[i]);
+        const rowName = (cols[0] || '').trim();
+        const rowPhone = (cols[1] || '').trim();
+        if (!rowName || !rowPhone) continue;
+        parsed.push({
+          fullName: rowName.slice(0, VALIDATION_LIMITS.fullNameMax),
+          phone: rowPhone.slice(0, VALIDATION_LIMITS.phoneMax),
+          zone: (cols[2] || BOLE_ZONES[0]).trim().slice(0, VALIDATION_LIMITS.zoneMax) || BOLE_ZONES[0],
+          address: (cols[3] || 'ቦሌ አጥቢያ').trim().slice(0, VALIDATION_LIMITS.addressMax) || 'ቦሌ አጥቢያ',
+          householdName: (cols[4] || '').trim().slice(0, VALIDATION_LIMITS.householdMax),
+        });
+      }
+      if (parsed.length === 0) {
+        onNotify('ትክክለኛ የስም እና የስልክ መረጃ አልተገኘም።', true);
+        return;
+      }
+      setImportRows(parsed);
+    } catch {
+      onNotify('CSV ፋይሉን ማንበብ አልተቻለም።', true);
+    }
+  };
+
+  const handleBulkImportCsv = async () => {
+    if (importRows.length === 0 || importingCsv) return;
+    setImportingCsv(true);
+    let okCount = 0;
+    let failCount = 0;
+    try {
+      for (const row of importRows) {
+        const slip = await onRegisterOfficeMember({
+          fullName: row.fullName,
+          phone: row.phone,
+          zone: row.zone,
+          address: row.address,
+          householdName: row.householdName,
+          hasSmartphone: false,
+          baptized: false,
+          spiritualStage: 'አዲስ አማኝ',
+          deptId: '',
+        });
+        if (slip) okCount++;
+        else failCount++;
+      }
+      if (okCount > 0) {
+        onNotify(`${okCount} አባላት በተሳካ ሁኔታ ተመዝግበዋል${failCount > 0 ? ` (${failCount} አልተሳኩም)` : ''}።`);
+      } else {
+        onNotify('አባላቱን በጅምላ ማስገባት አልተቻለም።', true);
+      }
+      if (okCount > 0) {
+        setImportRows([]);
+        setShowImportModal(false);
+      }
+    } finally {
+      setImportingCsv(false);
+    }
+  };
+
+  const parseAppProfileJson = (jsonStr?: string): Partial<MemberExtendedProfile> | null => {
+    if (!jsonStr) return null;
+    try {
+      const parsed = JSON.parse(jsonStr);
+      return parsed && typeof parsed === 'object' ? (parsed as Partial<MemberExtendedProfile>) : null;
+    } catch {
+      return null;
+    }
+  };
+
   const certMeta = CERTIFICATE_META[certType];
 
   return (
@@ -676,7 +1082,8 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
       <div className="flex items-center gap-1 p-1 rounded-[24px] bg-white/[0.08] border border-white/12 w-full sm:w-fit overflow-x-auto no-scrollbar">
         {(
           [
-            ['registry', 'የአባላት ምዝገባ እና ቀጠና', 0],
+            ['registry', 'አባላት እና ማመልከቻዎች', pendingApplications.length],
+            ['messaging', 'መልዕክት (Messaging)', 0],
             ['requests', 'የስም እና ፓስወርድ ጥያቄዎች', totalPendingRequests],
             ['assets', `የቤተክርስቲያን ንብረት (${assets.length})`, 0],
             ['certificates', 'የምስክር ወረቀቶች እና ደብዳቤዎች', 0],
@@ -686,12 +1093,13 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             key={id}
             type="button"
             onClick={() => setDeskTab(id)}
-            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
               deskTab === id
                 ? 'bg-white text-[#0c2b27] shadow-sm'
                 : 'text-white/72 hover:text-white'
             }`}
           >
+            {id === 'messaging' && <MessageSquare className="w-3.5 h-3.5" />}
             <span>{label}</span>
             {badgeCount > 0 && (
               <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
@@ -705,6 +1113,47 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
       {/* TAB 1: MEMBER REGISTRATION (SMARTPHONE vs NON-SMARTPHONE) + ZONES + DIRECTORY */}
       {deskTab === 'registry' && (
         <div className="space-y-6">
+          {/* Batch 2 Top Members Hub Action Bar */}
+          <div className="glass-panel rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAppOptions(true)}
+                className="min-h-[40px] px-4 py-2 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileText className="w-4 h-4" />
+                የማመልከቻ ቅጽ
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportRows([]);
+                  setShowImportModal(true);
+                }}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-white/20 hover:bg-white/10 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                የአባላትን መረጃ በጅምላ አስገባ
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(true)}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-white/20 hover:bg-white/10 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                የአባላትን መረጃ አስወጣ
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDeskTab('messaging')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-sky-500/18 hover:bg-sky-500/28 border border-sky-300/35 text-sky-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              ለአባላት / ቡድኖች / አጋሮች መልዕክት ላክ
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Registration Form (5 cols) */}
             <section className="lg:col-span-5 glass-panel rounded-3xl p-6 space-y-4">
@@ -999,7 +1448,72 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                 </div>
               </section>
 
+              {/* Member Growth Status Chart (Batch 2) */}
+              <section className="glass-panel rounded-[24px] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-white">
+                      የአባላት እድገት ሁኔታ (Member Growth Status)
+                    </h3>
+                    <p className="text-xs text-white/62">ባለፉት 6 ወራት የተጨመሩ እና የለቀቁ አባላት</p>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] font-bold">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#3cc4b4]/20 border border-[#7ee8d0]/35 text-[#8ef0d6]">
+                      የተጨመሩ: {activeRegistryMembers.filter((m) => m.active !== false).length}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-300/35 text-rose-200">
+                      የለቀቁ: {activeRegistryMembers.filter((m) => m.active === false).length}
+                    </span>
+                  </div>
+                </div>
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={growthChartData} margin={{ top: 6, right: 12, left: -18, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.25} />
+                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#cbd5e1' }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#cbd5e1' }} />
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Line type="monotone" dataKey="የተጨመሩ" stroke="#3cc4b4" strokeWidth={2.5} dot={{ r: 3 }} />
+                      <Line type="monotone" dataKey="የለቀቁ" stroke="#f472b6" strokeWidth={2} dot={{ r: 3 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </section>
+
               <section className="glass-panel rounded-[24px] overflow-hidden">
+                {/* Batch 2 5 Sub-Tabs */}
+                <div className="p-2.5 bg-[#0f766e]/25 border-b border-white/12 flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  {(
+                    [
+                      ['applications', `የማመልከቻ ጥያቄ (${pendingApplications.length})`],
+                      ['active', `አባላት (${activeRegistryMembers.filter((m) => m.active !== false).length})`],
+                      ['former', `የቀድሞ አባላት (${formerMembers.length})`],
+                      ['children', `ልጆች (${derivedChildren.length})`],
+                      ['partners', `አጋሮች (${derivedPartners.length})`],
+                    ] as const
+                  ).map(([id, lbl]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setMemberSubTab(id);
+                        if ((id === 'children' || id === 'partners') && !extCacheLoaded) {
+                          void loadAllExtendedProfilesOnDemand();
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        memberSubTab === id
+                          ? 'bg-white text-[#0c2b27] shadow-sm'
+                          : 'text-white/80 hover:bg-white/10'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+
+                {(memberSubTab === 'active' || memberSubTab === 'former') && (
                 <div className="p-4 border-b border-white/12 flex flex-wrap items-center justify-between gap-2.5">
                   <div className="relative flex-1 min-w-[180px]">
                     <Search className="w-3.5 h-3.5 text-white/55 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1037,7 +1551,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                         key={k}
                         type="button"
                         onClick={() => setPhoneFilter(k)}
-                        className={`px-2 py-1 rounded text-[11px] font-semibold ${
+                        className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
                           phoneFilter === k
                             ? 'bg-white text-[#0c2b27] shadow-sm'
                             : 'text-white/62'
@@ -1050,22 +1564,265 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
                   <button
                     type="button"
+                    onClick={() => setShowColumnsMenu((v) => !v)}
+                    className="px-2.5 py-1.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Columns className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                    ዕይታ
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={handleExportCsv}
-                    className="px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-semibold inline-flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Excel/CSV
+                    CSV
                   </button>
                   <button
                     type="button"
                     onClick={handleExportWord}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-[#e3fbb0] text-xs font-semibold inline-flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-[#e3fbb0] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     Word
                   </button>
                 </div>
+                )}
 
+                {/* Column Visibility Picker */}
+                {(memberSubTab === 'active' || memberSubTab === 'former') && showColumnsMenu && (
+                  <div className="px-4 py-3 bg-white/[0.04] border-b border-white/12 flex flex-wrap items-center gap-3 text-[11px]">
+                    <span className="font-bold text-[#8ef0d6]">የሚታዩ ዓምዶች፡</span>
+                    {(
+                      [
+                        ['gender', 'ጾታ'],
+                        ['team', 'ህብረት'],
+                        ['email', 'ኢሜይል'],
+                        ['dob', 'የትውልድ ቀን'],
+                        ['country', 'ሀገር'],
+                        ['region', 'ክልል'],
+                        ['city', 'ከተማ'],
+                        ['idType', 'መታወቂያ አይነት'],
+                      ] as const
+                    ).map(([k, lbl]) => (
+                      <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer text-white/85">
+                        <input
+                          type="checkbox"
+                          checked={visibleCols[k]}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setVisibleCols((prev) => ({ ...prev, [k]: checked }));
+                            if (checked && k !== 'team' && !extCacheLoaded) {
+                              void loadAllExtendedProfilesOnDemand();
+                            }
+                          }}
+                        />
+                        {lbl}
+                      </label>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleCols({
+                          gender: false,
+                          team: false,
+                          email: false,
+                          dob: false,
+                          country: false,
+                          region: false,
+                          city: false,
+                          idType: false,
+                        })
+                      }
+                      className="text-rose-200 hover:underline ml-auto cursor-pointer"
+                    >
+                      ዳግም አስጀምር
+                    </button>
+                  </div>
+                )}
+
+                {/* PENDING APPLICATIONS SUB-TAB */}
+                {memberSubTab === 'applications' && (
+                  <div className="divide-y divide-white/10 max-h-[420px] overflow-y-auto">
+                    {memberApplications.length === 0 ? (
+                      <div className="py-10 px-4 text-center space-y-2">
+                        <p className="text-xs text-white/65">ገና የገባ የኦንላይን ማመልከቻ የለም።</p>
+                        <button
+                          type="button"
+                          onClick={() => setShowShareLinkModal(true)}
+                          className="px-3.5 py-2 rounded-xl bg-[#3cc4b4]/20 border border-[#7ee8d0]/40 text-[#8ef0d6] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Link2 className="w-3.5 h-3.5" />
+                          የቅጽ አገናኝ ፍጠር / አጋራ
+                        </button>
+                      </div>
+                    ) : (
+                      memberApplications.map((app) => (
+                        <div key={app.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-white/[0.04]">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="font-bold text-white">{app.fullName}</span>
+                              {app.gender && <span className="text-white/60">{app.gender}</span>}
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                  app.status === 'approved'
+                                    ? 'bg-emerald-500/20 text-[#8ef0d6]'
+                                    : app.status === 'rejected'
+                                    ? 'bg-rose-500/20 text-rose-200'
+                                    : 'bg-amber-500/20 text-[#fde68a]'
+                                }`}
+                              >
+                                {app.status === 'approved'
+                                  ? 'ጸድቋል'
+                                  : app.status === 'rejected'
+                                  ? 'ውድቅ'
+                                  : 'pending'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-white/65 font-mono-num">
+                              {app.phone} {app.email ? `· ${app.email}` : ''} · {formatTimestamp(app.createdAt)}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setViewAppTarget(app)}
+                              className="p-2 rounded-lg border border-white/20 hover:bg-white/10 text-[#8ef0d6] cursor-pointer"
+                              title="ዝርዝር እይ"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            {app.status === 'pending' && (
+                              <button
+                                type="button"
+                                onClick={() => setApprovingApp(app)}
+                                className="px-3 py-1.5 rounded-lg spatial-mint-btn text-[11px] font-bold cursor-pointer"
+                              >
+                                አጽድቅ እና መዝግብ
+                              </button>
+                            )}
+                            {app.status === 'pending' && onDecideApplication && (
+                              <button
+                                type="button"
+                                onClick={() => onDecideApplication(app, 'rejected')}
+                                className="px-2.5 py-1.5 rounded-lg bg-rose-500/20 border border-rose-300/30 text-rose-200 text-[11px] font-semibold cursor-pointer"
+                              >
+                                ውድቅ
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {/* CHILDREN SUB-TAB */}
+                {memberSubTab === 'children' && (
+                  <div className="max-h-[420px] overflow-y-auto">
+                    {loadingExtProfiles ? (
+                      <p className="py-10 text-center text-xs text-white/65">የልጆች መረጃ ከ5-ደረጃ ቅጾች በመጫን ላይ...</p>
+                    ) : derivedChildren.length === 0 ? (
+                      <div className="py-10 px-4 text-center space-y-2">
+                        <p className="text-xs text-white/65">በ5-ደረጃው ቅጽ የተመዘገቡ ልጆች እዚህ በራስ-ሰር ይታያሉ።</p>
+                        <button
+                          type="button"
+                          onClick={() => void loadAllExtendedProfilesOnDemand()}
+                          className="px-3 py-1.5 rounded-lg border border-white/20 text-xs text-[#8ef0d6] cursor-pointer"
+                        >
+                          መረጃ አድስ
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-white/[0.04] border-b border-white/12 text-white/65">
+                              <th className="py-2.5 px-3">የልጅ ስም</th>
+                              <th className="py-2.5 px-3">ጾታ</th>
+                              <th className="py-2.5 px-3">የትውልድ ቀን</th>
+                              <th className="py-2.5 px-3">ወላጅ / ስልክ</th>
+                              <th className="py-2.5 px-3">ማስታወሻ</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/10">
+                            {derivedChildren.map((c) => (
+                              <tr key={c.key} className="hover:bg-white/[0.04]">
+                                <td className="py-2.5 px-3 font-bold text-white">{c.fullName}</td>
+                                <td className="py-2.5 px-3 text-white/80">{c.gender}</td>
+                                <td className="py-2.5 px-3 font-mono-num text-white/75">{c.birthDate}</td>
+                                <td className="py-2.5 px-3 text-white/80">
+                                  {c.parentName} <span className="font-mono-num text-white/55">({c.parentPhone})</span>
+                                </td>
+                                <td className="py-2.5 px-3 text-white/65">{c.note}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* PARTNERS / SPOUSES SUB-TAB */}
+                {memberSubTab === 'partners' && (
+                  <div className="max-h-[420px] overflow-y-auto">
+                    {loadingExtProfiles ? (
+                      <p className="py-10 text-center text-xs text-white/65">የአጋሮች መረጃ ከ5-ደረጃ ቅጾች በመጫን ላይ...</p>
+                    ) : derivedPartners.length === 0 ? (
+                      <div className="py-10 px-4 text-center space-y-2">
+                        <p className="text-xs text-white/65">በ5-ደረጃው ቅጽ (ደረጃ 3) የተመዘገቡ የትዳር አጋሮች እዚህ በራስ-ሰር ይታያሉ።</p>
+                        <button
+                          type="button"
+                          onClick={() => void loadAllExtendedProfilesOnDemand()}
+                          className="px-3 py-1.5 rounded-lg border border-white/20 text-xs text-[#8ef0d6] cursor-pointer"
+                        >
+                          መረጃ አድስ
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-white/[0.04] border-b border-white/12 text-white/65">
+                              <th className="py-2.5 px-3">የአጋር ስም</th>
+                              <th className="py-2.5 px-3">ስልክ</th>
+                              <th className="py-2.5 px-3">የተያያዘ አባል</th>
+                              <th className="py-2.5 px-3 text-right">እርምጃ</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/10">
+                            {derivedPartners.map((p) => (
+                              <tr key={p.key} className="hover:bg-white/[0.04]">
+                                <td className="py-2.5 px-3 font-bold text-white">{p.name}</td>
+                                <td className="py-2.5 px-3 font-mono-num text-white/80">{p.phone || '-'}</td>
+                                <td className="py-2.5 px-3 text-white/80">{p.memberName}</td>
+                                <td className="py-2.5 px-3 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeskTab('messaging')}
+                                    className="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-300/30 text-sky-100 text-[10.5px] font-semibold cursor-pointer"
+                                  >
+                                    መልዕክት ላክ
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(memberSubTab === 'active' || memberSubTab === 'former') && hasAnyExtColEnabled && (
+                  <div className="px-4 py-2 bg-white/[0.03] border-b border-white/10 flex flex-wrap gap-3 text-[10.5px] text-[#8ef0d6]">
+                    {loadingExtProfiles ? 'ተጨማሪ ዓምዶች በመጫን ላይ...' : 'የተመረጡ ተጨማሪ መረጃዎች በእያንዳንዱ አባል ስር ይታያሉ።'}
+                  </div>
+                )}
+
+                {(memberSubTab === 'active' || memberSubTab === 'former') && (
                 <div className="divide-y divide-white/12 max-h-[420px] overflow-y-auto">
                   {filteredMembers.length === 0 ? (
                     <p className="py-10 text-center text-xs text-white/62">
@@ -1164,6 +1921,34 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                                 );
                               })()}
                             </p>
+                            {Object.values(visibleCols).some(Boolean) && (() => {
+                              const prof = extProfilesCache[m.id];
+                              const chips: string[] = [];
+                              if (visibleCols.gender && prof?.gender) chips.push(`ጾታ፡ ${prof.gender}`);
+                              if (visibleCols.team) {
+                                const t = getMemberTeamsLabel(m);
+                                if (t !== '-') chips.push(`ቡድን፡ ${t}`);
+                              }
+                              if (visibleCols.email && prof?.email) chips.push(`ኢሜይል፡ ${prof.email}`);
+                              if (visibleCols.dob && prof?.birthDate) chips.push(`ልደት፡ ${prof.birthDate}`);
+                              if (visibleCols.country && prof?.resCountry) chips.push(`ሀገር፡ ${prof.resCountry}`);
+                              if (visibleCols.region && prof?.resRegion) chips.push(`ክልል፡ ${prof.resRegion}`);
+                              if (visibleCols.city && prof?.resSubCity) chips.push(`ክ/ከተማ፡ ${prof.resSubCity}`);
+                              if (visibleCols.idType && prof?.idType) chips.push(`መታወቂያ፡ ${prof.idType}`);
+                              if (chips.length === 0) return null;
+                              return (
+                                <div className="flex flex-wrap gap-1 pt-1">
+                                  {chips.map((c) => (
+                                    <span
+                                      key={c}
+                                      className="px-1.5 py-0.5 rounded bg-white/8 border border-white/12 text-[10px] text-white/78"
+                                    >
+                                      {c}
+                                    </span>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
 
@@ -1248,10 +2033,27 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                     ))
                   )}
                 </div>
+                )}
               </section>
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB: CONNECTED MESSAGING HUB */}
+      {deskTab === 'messaging' && (
+        <MessagingHub
+          members={activeRegistryMembers}
+          departments={departments}
+          partners={derivedPartners}
+          onEnsurePartnersLoaded={() => {
+            if (!extCacheLoaded) void loadAllExtendedProfilesOnDemand();
+          }}
+          loadingPartners={loadingExtProfiles}
+          userUid={userUid}
+          userEmail={userEmail}
+          onNotify={onNotify}
+        />
       )}
 
       {/* TAB 2: CHURCH ASSETS & INVENTORY TRACKER */}
@@ -2411,6 +3213,489 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             }
           }}
         />
+      )}
+
+      {/* BATCH 2 MODAL 1: APPLICATION FORM OPTIONS */}
+      {showAppOptions && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-md glass-panel rounded-[26px] border border-white/20 p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-white/12 pb-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-[#8ef0d6]" />
+                የማመልከቻ ቅጽ አማራጮች
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAppOptions(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 cursor-pointer"
+                aria-label="ዝጋ"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAppOptions(false);
+                  setShowExtendedCreate(true);
+                }}
+                className="w-full py-3 px-4 rounded-xl spatial-mint-btn text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                አባል መዝግብ (5-ደረጃ ቅጽ)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAppOptions(false);
+                  setPrintableFormType('member');
+                }}
+                className="w-full py-3 px-4 rounded-xl bg-white/10 hover:bg-white/16 border border-white/18 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-[#8ef0d6]" />
+                የአባልነት ቅጽ ያትሙ (ባዶ A4)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAppOptions(false);
+                  setPrintableFormType('child');
+                }}
+                className="w-full py-3 px-4 rounded-xl bg-white/10 hover:bg-white/16 border border-white/18 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-[#8ef0d6]" />
+                የሕፃን ቅጽ ያትሙ (ባዶ A4)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAppOptions(false);
+                  setShowShareLinkModal(true);
+                }}
+                className="w-full py-3 px-4 rounded-xl bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-[#8ef0d6] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                የቅጽ አገናኝ ይፍጠሩ እና ያጋሩ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BATCH 2 MODAL 2: PRINTABLE BLANK FORMS (MEMBER / CHILD) */}
+      {printableFormType && (
+        <PrintableMembershipForms
+          formType={printableFormType}
+          onClose={() => setPrintableFormType(null)}
+        />
+      )}
+
+      {/* BATCH 2 MODAL 3: SHAREABLE PUBLIC APPLICATION LINK */}
+      {showShareLinkModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-md glass-panel rounded-[26px] border border-white/20 p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-white/12 pb-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-[#8ef0d6]" />
+                የማመልከቻ ቅጽ አገናኝ
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowShareLinkModal(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 cursor-pointer"
+                aria-label="ዝጋ"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-white/72 leading-relaxed">
+              አዲስ አመልካቾች በስልካቸው እንዲሞሉ ይህን አገናኝ ያጋሩ። የላኩት ማመልከቻ በቀጥታ «የማመልከቻ ጥያቄ» ውስጥ ይደርሳል።
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={shareableApplyUrl}
+                className="flex-1 min-w-0 px-3 py-2.5 rounded-xl ecms-input text-xs font-mono-num"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(shareableApplyUrl);
+                  setCopiedAppLink(true);
+                  onNotify('የማመልከቻ ቅጽ አገናኝ ተቀድቷል!');
+                  setTimeout(() => setCopiedAppLink(false), 2000);
+                }}
+                className="px-3.5 py-2.5 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                {copiedAppLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedAppLink ? 'ተቀድቷል' : 'ቅዳ'}
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <a
+                href={`mailto:?subject=${encodeURIComponent('የቦሌ አጥቢያ የአባልነት ማመልከቻ ቅጽ')}&body=${encodeURIComponent(`እባክዎ የአባልነት ማመልከቻ ቅጹን በዚህ አገናኝ ይሙሉ፡\n${shareableApplyUrl}`)}`}
+                className="py-2.5 rounded-xl bg-white/10 hover:bg-white/16 border border-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                ኢሜይል
+              </a>
+              <a
+                href={`https://t.me/share/url?url=${encodeURIComponent(shareableApplyUrl)}&text=${encodeURIComponent('የቦሌ አጥቢያ የአባልነት ማመልከቻ ቅጽ')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/30 text-xs font-semibold text-sky-100 flex items-center justify-center gap-1.5"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Telegram
+              </a>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`የቦሌ አጥቢያ የአባልነት ማመልከቻ ቅጽ፡ ${shareableApplyUrl}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/30 text-xs font-semibold text-emerald-100 flex items-center justify-center gap-1.5"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BATCH 2 MODAL 4: APPLICATION PREVIEW */}
+      {viewAppTarget && (() => {
+        const parsedProf = parseAppProfileJson(viewAppTarget.profileJson);
+        const deptName = viewAppTarget.deptId
+          ? departments.find((d) => d.id === viewAppTarget.deptId)?.name || viewAppTarget.deptId
+          : '-';
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+            <div className="w-full max-w-lg glass-panel rounded-[26px] border border-white/20 p-6 space-y-4 my-4">
+              <div className="flex items-center justify-between border-b border-white/12 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white">{viewAppTarget.fullName}</h3>
+                  <p className="text-[11px] text-white/65">
+                    የማመልከቻ ዝርዝር · {formatTimestamp(viewAppTarget.createdAt)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewAppTarget(null)}
+                  className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 cursor-pointer"
+                  aria-label="ዝጋ"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-xs bg-white/[0.04] rounded-2xl p-4 border border-white/10">
+                <div>
+                  <p className="text-[10px] text-white/55">ስልክ</p>
+                  <p className="font-semibold text-white font-mono-num">{viewAppTarget.phone}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-white/55">ጾታ</p>
+                  <p className="font-semibold text-white">{viewAppTarget.gender || parsedProf?.gender || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-white/55">ኢሜይል</p>
+                  <p className="font-semibold text-white truncate">{viewAppTarget.email || parsedProf?.email || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-white/55">ቀጠና</p>
+                  <p className="font-semibold text-white">{viewAppTarget.zone || '-'}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-[10px] text-white/55">አድራሻ</p>
+                  <p className="font-semibold text-white">{viewAppTarget.address || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-white/55">ቤተሰብ</p>
+                  <p className="font-semibold text-white">{viewAppTarget.householdName || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-white/55">የአገልግሎት ምርጫ</p>
+                  <p className="font-semibold text-white">{deptName}</p>
+                </div>
+                {parsedProf?.birthDate && (
+                  <div>
+                    <p className="text-[10px] text-white/55">የትውልድ ቀን</p>
+                    <p className="font-semibold text-white">{parsedProf.birthDate}</p>
+                  </div>
+                )}
+                {parsedProf?.maritalStatus && (
+                  <div>
+                    <p className="text-[10px] text-white/55">የጋብቻ ሁኔታ</p>
+                    <p className="font-semibold text-white">{parsedProf.maritalStatus}</p>
+                  </div>
+                )}
+                {parsedProf?.employmentStatus && (
+                  <div className="col-span-2">
+                    <p className="text-[10px] text-white/55">ስራ / ሙያ</p>
+                    <p className="font-semibold text-white">
+                      {parsedProf.employmentStatus}
+                      {parsedProf.profession ? ` — ${parsedProf.profession}` : ''}
+                    </p>
+                  </div>
+                )}
+                {parsedProf?.emergencyName && (
+                  <div className="col-span-2">
+                    <p className="text-[10px] text-white/55">የአደጋ ጊዜ ተጠሪ</p>
+                    <p className="font-semibold text-white">
+                      {parsedProf.emergencyName} {parsedProf.emergencyPhone ? `(${parsedProf.emergencyPhone})` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                {onDeleteApplication ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await onDeleteApplication(viewAppTarget.id);
+                      setViewAppTarget(null);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-300/30 text-rose-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    አጥፋ
+                  </button>
+                ) : <span />}
+                <div className="flex items-center gap-2">
+                  {viewAppTarget.status === 'pending' && onDecideApplication && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onDecideApplication(viewAppTarget, 'rejected');
+                        setViewAppTarget(null);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-rose-500/20 border border-rose-300/30 text-rose-200 text-xs font-semibold cursor-pointer"
+                    >
+                      ውድቅ አድርግ
+                    </button>
+                  )}
+                  {viewAppTarget.status === 'pending' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = viewAppTarget;
+                        setViewAppTarget(null);
+                        setApprovingApp(target);
+                      }}
+                      className="px-4 py-2 rounded-xl spatial-mint-btn text-xs font-bold cursor-pointer"
+                    >
+                      አጽድቅ እና መዝግብ
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* BATCH 2 MODAL 5: APPROVE APPLICATION -> 5-STEP REGISTRATION WIZARD */}
+      {approvingApp && (
+        <ExtendedMemberForm
+          mode="create"
+          initialCore={{
+            fullName: approvingApp.fullName,
+            phone: approvingApp.phone,
+            zone: approvingApp.zone || BOLE_ZONES[0],
+            address: approvingApp.address || '',
+            householdName: approvingApp.householdName || '',
+            hasSmartphone: approvingApp.hasSmartphone ?? true,
+            spiritualStage: approvingApp.spiritualStage || 'አዲስ አማኝ',
+            deptId: (approvingApp.deptId as DeptId | '') || '',
+          }}
+          initialProfile={parseAppProfileJson(approvingApp.profileJson) as MemberExtendedProfile | null}
+          allMembers={activeRegistryMembers}
+          departments={departments}
+          onClose={() => setApprovingApp(null)}
+          onNotify={onNotify}
+          onCreateSubmit={async ({ core, extended }) => {
+            const slip = await onRegisterOfficeMember({
+              ...core,
+              extendedProfile: extended,
+            });
+            if (slip) {
+              if (onDecideApplication) {
+                await onDecideApplication(approvingApp, 'approved');
+              }
+              setApprovingApp(null);
+              if (slip.username) {
+                setCredentialSlip(slip);
+                setCopiedSlip(false);
+              }
+            }
+            return slip;
+          }}
+        />
+      )}
+
+      {/* BATCH 2 MODAL 6: BULK CSV IMPORT */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl glass-panel rounded-[26px] border border-white/20 p-6 space-y-4 my-4">
+            <div className="flex items-center justify-between border-b border-white/12 pb-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Upload className="w-4 h-4 text-[#8ef0d6]" />
+                አባላትን በጅምላ አስገባ (CSV)
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!importingCsv) setShowImportModal(false);
+                }}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 cursor-pointer"
+                aria-label="ዝጋ"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-white/72 leading-relaxed">
+              የCSV ፋይልዎ እነዚህን ዓምዶች መያዝ አለበት፡ <span className="font-mono-num text-[#8ef0d6]">FullName, Phone, Zone, Address, Household</span>። በጅምላ የሚገቡ አባላት «ስማርት ስልክ የሌላቸው» ሆነው ይመዘገባሉ፤ በኋላ መግቢያ መስጠት ይችላሉ።
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadSampleCsv}
+                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 border border-white/18 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[#8ef0d6]" />
+                የናሙና CSV አውርድ
+              </button>
+              <label className="px-3.5 py-2 rounded-xl bg-[#3cc4b4]/20 hover:bg-[#3cc4b4]/30 border border-[#7ee8d0]/40 text-xs font-semibold text-[#8ef0d6] inline-flex items-center gap-1.5 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                CSV ፋይል ምረጥ
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleCsvFileChange}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {importRows.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#8ef0d6]">
+                  ለማስገባት የተዘጋጁ ({importRows.length}) አባላት ቅድመ እይታ፡
+                </p>
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-white/12">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-white/10 text-white/75">
+                      <tr>
+                        <th className="px-3 py-2">ሙሉ ስም</th>
+                        <th className="px-3 py-2">ስልክ</th>
+                        <th className="px-3 py-2">ቀጠና</th>
+                        <th className="px-3 py-2">ቤተሰብ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/10 text-white/85">
+                      {importRows.map((r, i) => (
+                        <tr key={`${r.phone}-${i}`}>
+                          <td className="px-3 py-1.5">{r.fullName}</td>
+                          <td className="px-3 py-1.5 font-mono-num">{r.phone}</td>
+                          <td className="px-3 py-1.5">{r.zone}</td>
+                          <td className="px-3 py-1.5">{r.householdName || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={importingCsv}
+                onClick={() => setShowImportModal(false)}
+                className="px-4 py-2 rounded-xl border border-white/20 text-xs text-white/80 cursor-pointer"
+              >
+                ተው
+              </button>
+              <button
+                type="button"
+                disabled={importingCsv || importRows.length === 0}
+                onClick={handleBulkImportCsv}
+                className="px-4 py-2 rounded-xl spatial-mint-btn text-xs font-bold disabled:opacity-50 cursor-pointer"
+              >
+                {importingCsv ? 'በማስገባት ላይ...' : `${importRows.length} አባላትን አስገባ`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BATCH 2 MODAL 7: EXPORT MODAL (EXCEL / PDF / CSV / WORD) */}
+      {showExportModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-md glass-panel rounded-[26px] border border-white/20 p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-white/12 pb-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Download className="w-4 h-4 text-[#8ef0d6]" />
+                የአባላት መረጃ አስወጣ
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 cursor-pointer"
+                aria-label="ዝጋ"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-white/75 mb-1">የፋይል አይነት</label>
+                <select
+                  value={exportFormat}
+                  onChange={(e) => setExportFormat(e.target.value as 'excel' | 'pdf' | 'csv' | 'word')}
+                  className="w-full px-3 py-2.5 rounded-xl ecms-input text-xs"
+                >
+                  <option value="excel">Excel (.xls — የአማርኛ ፊደል ድጋፍ)</option>
+                  <option value="pdf">PDF (A4 ማተሚያ / Save as PDF)</option>
+                  <option value="csv">CSV (.csv)</option>
+                  <option value="word">Word (.doc)</option>
+                </select>
+              </div>
+              {(exportFormat === 'pdf' || exportFormat === 'word') && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-white/75 mb-1">የገጽ አቀማመጥ</label>
+                  <select
+                    value={exportOrientation}
+                    onChange={(e) => setExportOrientation(e.target.value as 'landscape' | 'portrait')}
+                    className="w-full px-3 py-2.5 rounded-xl ecms-input text-xs"
+                  >
+                    <option value="landscape">በአግድም (Landscape)</option>
+                    <option value="portrait">በቁም (Portrait)</option>
+                  </select>
+                </div>
+              )}
+              <p className="text-[11px] text-white/62">
+                አሁን በተመረጠው ማጣሪያ ({filteredMembers.length} አባላት) እና በ«ዕይታ» የተመረጡ ዓምዶች ይካተታሉ።
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="px-4 py-2 rounded-xl border border-white/20 text-xs text-white/80 cursor-pointer"
+              >
+                ተው
+              </button>
+              <button
+                type="button"
+                onClick={handleRunExport}
+                className="px-4 py-2 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                አውርድ / አትም
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

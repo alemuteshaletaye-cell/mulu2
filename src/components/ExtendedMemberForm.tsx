@@ -88,13 +88,25 @@ export interface ExtendedCreateSubmitPayload {
 }
 
 interface ExtendedMemberFormProps {
-  mode: 'create' | 'edit-profile';
+  mode: 'create' | 'edit-profile' | 'apply';
+  inline?: boolean;
   existingMember?: Member;
   initialProfile?: MemberExtendedProfile | null;
+  initialCore?: {
+    fullName?: string;
+    phone?: string;
+    zone?: string;
+    address?: string;
+    householdName?: string;
+    hasSmartphone?: boolean;
+    spiritualStage?: SpiritualStage;
+    deptId?: DeptId | '';
+  };
   allMembers: Member[];
   departments: Department[];
   onCreateSubmit?: (payload: ExtendedCreateSubmitPayload) => Promise<IssuedCredentialSlip | null>;
   onSaveProfile?: (profile: Partial<MemberExtendedProfile>) => Promise<boolean>;
+  onApplySubmit?: (payload: ExtendedCreateSubmitPayload) => Promise<boolean>;
   onClose: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -105,12 +117,15 @@ const labelCls = 'block text-[11px] font-semibold text-white/78 mb-1';
 
 export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
   mode,
+  inline = false,
   existingMember,
   initialProfile,
+  initialCore,
   allMembers,
   departments,
   onCreateSubmit,
   onSaveProfile,
+  onApplySubmit,
   onClose,
   onNotify,
 }) => {
@@ -122,23 +137,30 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
 
   // Split existing fullName if editing without saved extended name parts
   const defaultNameParts = useMemo(() => {
-    const raw = (existingMember?.fullName || '').trim().split(/\s+/).filter(Boolean);
+    const raw = (existingMember?.fullName || initialCore?.fullName || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
     return {
       first: initialProfile?.firstName || raw[0] || '',
       father: initialProfile?.fatherName || raw[1] || '',
       grand: initialProfile?.grandfatherName || raw.slice(2).join(' ') || '',
     };
-  }, [existingMember?.fullName, initialProfile]);
+  }, [existingMember?.fullName, initialCore?.fullName, initialProfile]);
 
-  // Core fields (used mainly in create mode)
+  // Core fields (used mainly in create / apply mode)
   const [photoUrl, setPhotoUrl] = useState(existingMember?.photoUrl || '');
-  const [hasSmartphone, setHasSmartphone] = useState(existingMember?.hasSmartphone ?? true);
-  const [zone, setZone] = useState(existingMember?.zone || BOLE_ZONES[0]);
-  const [householdName, setHouseholdName] = useState(existingMember?.householdName || '');
-  const [spiritualStage, setSpiritualStage] = useState<SpiritualStage>(
-    existingMember?.spiritualStage || 'አዲስ አማኝ'
+  const [hasSmartphone, setHasSmartphone] = useState(
+    initialCore?.hasSmartphone ?? existingMember?.hasSmartphone ?? true
   );
-  const [deptId, setDeptId] = useState<DeptId | ''>('');
+  const [zone, setZone] = useState(initialCore?.zone || existingMember?.zone || BOLE_ZONES[0]);
+  const [householdName, setHouseholdName] = useState(
+    initialCore?.householdName || existingMember?.householdName || ''
+  );
+  const [spiritualStage, setSpiritualStage] = useState<SpiritualStage>(
+    initialCore?.spiritualStage || existingMember?.spiritualStage || 'አዲስ አማኝ'
+  );
+  const [deptId, setDeptId] = useState<DeptId | ''>(initialCore?.deptId || '');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState(() => generateOfficePassword(8));
   const [realEmail, setRealEmail] = useState('');
@@ -169,7 +191,7 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
   const [hasPersonalPhone, setHasPersonalPhone] = useState<boolean>(
     initialProfile?.hasPersonalPhone ?? true
   );
-  const [phone, setPhone] = useState(existingMember?.phone || '');
+  const [phone, setPhone] = useState(initialCore?.phone || existingMember?.phone || '');
   const [officePhone, setOfficePhone] = useState(initialProfile?.officePhone || '');
   const [email, setEmail] = useState(initialProfile?.email || '');
   const [poBox, setPoBox] = useState(initialProfile?.poBox || '');
@@ -181,7 +203,7 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
   const [resKebele, setResKebele] = useState(initialProfile?.resKebele || '');
   const [resHouseNumber, setResHouseNumber] = useState(initialProfile?.resHouseNumber || '');
   const [resLandmark, setResLandmark] = useState(
-    initialProfile?.resLandmark || existingMember?.address || ''
+    initialProfile?.resLandmark || initialCore?.address || existingMember?.address || ''
   );
   const [emergencyName, setEmergencyName] = useState(initialProfile?.emergencyName || '');
   const [emergencyFatherName, setEmergencyFatherName] = useState(
@@ -470,6 +492,54 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
       return;
     }
 
+    if (mode === 'apply') {
+      if (!onApplySubmit) return;
+      if (!firstName.trim() || composedFullName.length < 2) {
+        setStep(1);
+        const msg = 'እባክዎ ቢያንስ ስምዎን እና የአባትዎን ስም በደረጃ 1 ላይ ያስገቡ።';
+        setErrorMsg(msg);
+        onNotify(msg, true);
+        return;
+      }
+      const effectivePhone = (phone || officePhone || emergencyPhone).trim();
+      if (!effectivePhone || effectivePhone.length < 7) {
+        setStep(1);
+        const msg = 'እባክዎ ትክክለኛ ስልክ ቁጥር ያስገቡ።';
+        setErrorMsg(msg);
+        onNotify(msg, true);
+        return;
+      }
+      const composedAddress = [
+        resSubCity,
+        resWoreda,
+        resHouseNumber ? `ቤት ቁ. ${resHouseNumber}` : '',
+        resLandmark,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+        .slice(0, VALIDATION_LIMITS.addressMax);
+      setSaving(true);
+      try {
+        await onApplySubmit({
+          core: {
+            fullName: composedFullName.slice(0, VALIDATION_LIMITS.fullNameMax),
+            phone: effectivePhone.slice(0, VALIDATION_LIMITS.phoneMax),
+            address: composedAddress || 'ቦሌ',
+            zone,
+            householdName: householdName.trim().slice(0, VALIDATION_LIMITS.householdMax),
+            hasSmartphone,
+            baptized,
+            spiritualStage,
+            deptId,
+          },
+          extended: buildExtendedPayload(),
+        });
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (!onCreateSubmit) return;
     if (!firstName.trim() || composedFullName.length < 2) {
       setStep(1);
@@ -566,33 +636,45 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
+      className={
+        inline
+          ? 'max-w-4xl mx-auto p-3 sm:p-5'
+          : 'fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-4'
+      }
       onClick={(e) => {
-        if (e.target === e.currentTarget && !saving) onClose();
+        if (!inline && e.target === e.currentTarget && !saving) onClose();
       }}
     >
-      <div className="glass-panel rounded-[26px] max-w-4xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl border border-[#7ee8d0]/28">
+      <div
+        className={`glass-panel rounded-[26px] max-w-4xl w-full flex flex-col overflow-hidden shadow-2xl border border-[#7ee8d0]/28 ${
+          inline ? '' : 'max-h-[94vh]'
+        }`}
+      >
         {/* TOP HEADER */}
         <div className="p-4 sm:p-5 border-b border-white/12 bg-white/[0.04] flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-white">
               {mode === 'create'
                 ? 'የአባልነት መመዝገቢያ ቅጽ (ሙሉ 5 ደረጃ)'
+                : mode === 'apply'
+                ? 'የአባልነት ማመልከቻ ቅጽ (5 ደረጃ)'
                 : `ሙሉ መረጃ ማስተካከያ — ${existingMember?.fullName || ''}`}
             </h2>
             <p className="text-[11px] sm:text-xs text-white/65 mt-0.5">
               መልስ ሲመርጡ ተያያዥ ክፍሎች በአውቶ ይከፈታሉ። ማንኛውንም ደረጃ በነጻነት ጠቅ አድርገው መዝለል ይችላሉ።
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="p-1.5 rounded-lg text-white/65 hover:text-white hover:bg-white/10 shrink-0"
-            aria-label="ዝጋ"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!inline && (
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="p-1.5 rounded-lg text-white/65 hover:text-white hover:bg-white/10 shrink-0"
+              aria-label="ዝጋ"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* 5-STEP PROGRESS CHEVRON BAR */}
@@ -1189,7 +1271,7 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
                   </div>
                 </div>
 
-                {mode === 'create' && (
+                {(mode === 'create' || mode === 'apply') && (
                   <div className="pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className={labelCls}>የቦሌ አጥቢያ ቀጠና</label>
@@ -2292,6 +2374,8 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
                 ? 'በማስቀመጥ ላይ...'
                 : mode === 'create'
                 ? 'ሙሉ ቅጽ መዝግብ'
+                : mode === 'apply'
+                ? 'ማመልከቻ ላክ'
                 : 'መረጃውን አስቀምጥ'}
             </button>
           </div>

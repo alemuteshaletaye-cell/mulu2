@@ -581,6 +581,37 @@
     box-shadow: none !important;
   }
 
+  body.print-blank-form-mode,
+  body.print-blank-form-mode #root {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  body.print-blank-form-mode * {
+    visibility: hidden;
+  }
+
+  body.print-blank-form-mode #printable-blank-form,
+  body.print-blank-form-mode #printable-blank-form * {
+    visibility: visible;
+  }
+
+  body.print-blank-form-mode #printable-blank-form {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 16px 20px !important;
+    box-shadow: none !important;
+    border: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
   .no-print {
     display: none !important;
   }

@@ -70,6 +70,7 @@ import {
   EventCategory,
   ExpenseCategory,
   Member,
+  MemberApplication,
   MemberLoginDoc,
   MemberSession,
   MinistryReport,
@@ -128,6 +129,7 @@ import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { SpatialBackdrop } from './components/spatial/SpatialBackdrop';
 import { SpatialToast } from './components/spatial/SpatialWidgets';
 import { StandaloneBadgeView } from './components/StandaloneBadgeView';
+import { PublicApplicationView } from './components/PublicApplicationView';
 import { CommunityChat } from './components/CommunityChat';
 import { toMillis, useAppIconBadge, useSeenTimestamp } from './hooks/useAppNotifications';
 
@@ -280,6 +282,7 @@ function AppContent() {
   const [worshipSongs, setWorshipSongs] = useState<WorshipSong[]>([]);
   const [nameRequests, setNameRequests] = useState<NameCorrectionRequest[]>([]);
   const [passwordResetRequests, setPasswordResetRequests] = useState<PasswordResetRequest[]>([]);
+  const [memberApplications, setMemberApplications] = useState<MemberApplication[]>([]);
   const [myNameRequests, setMyNameRequests] = useState<NameCorrectionRequest[]>([]);
   const [myPrivatePrayers, setMyPrivatePrayers] = useState<PrayerRequest[]>([]);
   const [myAmenPrayerIds, setMyAmenPrayerIds] = useState<Record<string, boolean>>({});
@@ -971,6 +974,20 @@ function AppContent() {
             setPasswordResetRequests(sortDescByCreatedAt(list));
           },
           (err) => console.warn('Password reset requests read skipped:', err.message)
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'member_applications'), limit(100)),
+          (snap) => {
+            const list: MemberApplication[] = [];
+            snap.forEach((d) =>
+              list.push({ ...(d.data() as MemberApplication), id: d.id })
+            );
+            setMemberApplications(sortDescByCreatedAt(list));
+          },
+          (err) => console.warn('Member applications read skipped:', err.message)
         )
       );
     } else if (user?.emailVerified && user.email) {
@@ -2079,6 +2096,52 @@ function AppContent() {
         OperationType.UPDATE,
         `password_reset_requests/${req.id}`,
         'የፓስወርድ ጥያቄ ሁኔታ'
+      );
+    }
+  };
+
+  const handleDecideApplication = async (
+    app: MemberApplication,
+    status: 'approved' | 'rejected',
+    note?: string
+  ) => {
+    if (!user || !isMembershipAdmin) return;
+    try {
+      const payload: Record<string, unknown> = {
+        status,
+        reviewedByEmail: (user.email || '').trim().toLowerCase(),
+        updatedAt: serverTimestamp(),
+      };
+      if (note && note.trim()) {
+        payload.reviewNote = note.trim().slice(0, 500);
+      }
+      await updateDoc(doc(db, 'member_applications', app.id), payload);
+      showToast(
+        status === 'approved'
+          ? `የ${app.fullName} ማመልከቻ ጸድቋል ✓`
+          : `የ${app.fullName} ማመልከቻ ውድቅ ተደርጓል።`
+      );
+    } catch (err) {
+      reportMutationError(
+        err,
+        OperationType.UPDATE,
+        `member_applications/${app.id}`,
+        'የአባልነት ማመልከቻ ሁኔታ'
+      );
+    }
+  };
+
+  const handleDeleteApplication = async (appId: string) => {
+    if (!user || !isMembershipAdmin) return;
+    try {
+      await deleteDoc(doc(db, 'member_applications', appId));
+      showToast('ማመልከቻው ተሰርዟል።');
+    } catch (err) {
+      reportMutationError(
+        err,
+        OperationType.DELETE,
+        `member_applications/${appId}`,
+        'የአባልነት ማመልከቻ ስረዛ'
       );
     }
   };
@@ -4962,6 +5025,11 @@ function AppContent() {
                   assets={churchAssets}
                   nameRequests={nameRequests}
                   passwordResetRequests={passwordResetRequests}
+                  memberApplications={memberApplications}
+                  userUid={user?.uid || ''}
+                  userEmail={user?.email || ''}
+                  onDecideApplication={handleDecideApplication}
+                  onDeleteApplication={handleDeleteApplication}
                   onSeedStarterData={handleSeedStarterData}
                   onRegisterOfficeMember={handleRegisterOfficeMember}
                   registrationError={registrationError}
@@ -5334,10 +5402,23 @@ export default function App() {
   const [standaloneBadgeId, setStandaloneBadgeId] = useState<string | null>(() =>
     parseBadgeHashId()
   );
+  const [isPublicApplyRoute, setIsPublicApplyRoute] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      new URLSearchParams(window.location.search).get('apply') === '1' ||
+      window.location.hash === '#/apply' ||
+      window.location.hash.startsWith('#/apply?')
+    );
+  });
 
   useEffect(() => {
     const syncBadgeRoute = () => {
       setStandaloneBadgeId(parseBadgeHashId());
+      setIsPublicApplyRoute(
+        new URLSearchParams(window.location.search).get('apply') === '1' ||
+          window.location.hash === '#/apply' ||
+          window.location.hash.startsWith('#/apply?')
+      );
     };
     window.addEventListener('hashchange', syncBadgeRoute);
     return () => window.removeEventListener('hashchange', syncBadgeRoute);
@@ -5347,6 +5428,14 @@ export default function App() {
     return (
       <ErrorBoundary>
         <StandaloneBadgeView memberId={standaloneBadgeId} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (isPublicApplyRoute) {
+    return (
+      <ErrorBoundary>
+        <PublicApplicationView />
       </ErrorBoundary>
     );
   }

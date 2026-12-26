@@ -723,6 +723,65 @@ service cloud.firestore {
         data.exportedAt is timestamp;
     }
 
+    function isValidMemberApplication(data) {
+      return data.keys().hasAll(['fullName', 'phone', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'fullName', 'gender', 'phone', 'email', 'zone', 'address', 'householdName',
+          'hasSmartphone', 'baptized', 'spiritualStage', 'deptId', 'status',
+          'reviewedByEmail', 'reviewNote', 'profileJson', 'createdAt', 'updatedAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        (!('gender' in data) || data.gender == null || (data.gender is string && data.gender in ['ወንድ', 'ሴት', ''])) &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+        isOptStr(data, 'email', 160) &&
+        isOptStr(data, 'zone', 80) &&
+        isOptStr(data, 'address', 160) &&
+        isOptStr(data, 'householdName', 120) &&
+        isOptBool(data, 'hasSmartphone') &&
+        isOptBool(data, 'baptized') &&
+        (!('spiritualStage' in data) || data.spiritualStage == null || (data.spiritualStage is string && data.spiritualStage in ['አዲስ አማኝ', 'የድህነት ትምህርት', 'ደቀ መዝሙር', 'አገልጋይ'])) &&
+        isOptStr(data, 'deptId', 40) &&
+        data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+        isOptStr(data, 'reviewedByEmail', 200) &&
+        isOptStr(data, 'reviewNote', 400) &&
+        isOptStr(data, 'profileJson', 25000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessageTemplate(data) {
+      return data.keys().hasAll(['title', 'body', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'body', 'category', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+        isOptStr(data, 'category', 80) &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBroadcastLog(data) {
+      return data.keys().hasAll(['subject', 'body', 'channel', 'status', 'recipientType', 'recipientCount', 'recipientSummary', 'sentByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'subject', 'body', 'channel', 'status', 'recipientType', 'recipientCount',
+          'recipientSummary', 'recipientIdsJson', 'scheduledFor', 'sentByUid', 'sentByEmail',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.subject is string && data.subject.size() <= 160 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+        data.channel is string && data.channel in ['in_app', 'department', 'share_link', 'negarit_sms'] &&
+        data.status is string && data.status in ['sent', 'draft', 'scheduled'] &&
+        data.recipientType is string && data.recipientType in ['members', 'departments', 'partners', 'mixed'] &&
+        data.recipientCount is int && data.recipientCount >= 0 && data.recipientCount <= 50000 &&
+        data.recipientSummary is string && data.recipientSummary.size() <= 400 &&
+        isOptStr(data, 'recipientIdsJson', 8000) &&
+        isOptStr(data, 'scheduledFor', 40) &&
+        data.sentByUid is string && data.sentByUid.size() >= 1 && data.sentByUid.size() <= 128 &&
+        isOptStr(data, 'sentByEmail', 200) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isOptedInChatCaller(chatId) {
       return isValidId(chatId) &&
         (isActiveMember() || isAdmin()) &&
@@ -1342,6 +1401,55 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByEmail', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(reqId);
+    }
+
+    // 24. Public Shareable Membership Applications (Unauthenticated create ONLY; zero public reads; Admin reviews/approves)
+    match /member_applications/{appId} {
+      allow get: if isAdmin() && isValidId(appId);
+      allow list: if isAdmin() && request.query.limit <= 100;
+      allow create: if isValidId(appId) && isValidMemberApplication(incoming()) &&
+        incoming().status == 'pending' &&
+        !('reviewedByEmail' in incoming()) &&
+        !('reviewNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(appId) && isValidMemberApplication(incoming()) &&
+        incoming().fullName == existing().fullName &&
+        incoming().phone == existing().phone &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByEmail', 'reviewNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    // 25. Church Messaging Hub Templates (Admin / Pastor only)
+    match /message_templates/{tplId} {
+      allow get: if (isAdmin() || isPastorRole()) && isValidId(tplId);
+      allow list: if (isAdmin() || isPastorRole()) && request.query.limit <= 100;
+      allow create: if (isAdmin() || isPastorRole()) && isValidId(tplId) && isValidMessageTemplate(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if (isAdmin() || isPastorRole()) && isValidId(tplId) && isValidMessageTemplate(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if (isAdmin() || isPastorRole()) && isValidId(tplId);
+    }
+
+    // 26. Church Messaging Hub Broadcast Logs, Drafts & Scheduled Records (Admin / Pastor only)
+    match /broadcast_logs/{logId} {
+      allow get: if (isAdmin() || isPastorRole()) && isValidId(logId);
+      allow list: if (isAdmin() || isPastorRole()) && request.query.limit <= 200;
+      allow create: if (isAdmin() || isPastorRole()) && isValidId(logId) && isValidBroadcastLog(incoming()) &&
+        incoming().sentByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if (isAdmin() || isPastorRole()) && isValidId(logId) && isValidBroadcastLog(incoming()) &&
+        incoming().sentByUid == existing().sentByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if (isAdmin() || isPastorRole()) && isValidId(logId);
     }
   }
 }

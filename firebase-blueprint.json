@@ -550,6 +550,66 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["fullName", "identifier", "phone", "status", "createdAt", "updatedAt"]
+    },
+    "MemberApplication": {
+      "title": "MemberApplication",
+      "description": "Publicly submitted membership application pending Secretariat review and conversion into a full member.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["ወንድ", "ሴት", ""] },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 160 },
+        "zone": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 160 },
+        "householdName": { "type": "string", "maxLength": 120 },
+        "hasSmartphone": { "type": "boolean" },
+        "baptized": { "type": "boolean" },
+        "spiritualStage": { "type": "string", "enum": ["አዲስ አማኝ", "የድህነት ትምህርት", "ደቀ መዝሙር", "አገልጋይ"] },
+        "deptId": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewedByEmail": { "type": "string", "maxLength": 200 },
+        "reviewNote": { "type": "string", "maxLength": 400 },
+        "profileJson": { "type": "string", "maxLength": 25000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "phone", "status", "createdAt", "updatedAt"]
+    },
+    "MessageTemplate": {
+      "title": "MessageTemplate",
+      "description": "Reusable church messaging template created by Secretariat or Senior Pastor.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BroadcastLog": {
+      "title": "BroadcastLog",
+      "description": "Record of sent, drafted, or scheduled church messages across members, departments, and partners.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "channel": { "type": "string", "enum": ["in_app", "department", "share_link", "negarit_sms"] },
+        "status": { "type": "string", "enum": ["sent", "draft", "scheduled"] },
+        "recipientType": { "type": "string", "enum": ["members", "departments", "partners", "mixed"] },
+        "recipientCount": { "type": "integer", "minimum": 0, "maximum": 50000 },
+        "recipientSummary": { "type": "string", "maxLength": 400 },
+        "recipientIdsJson": { "type": "string", "maxLength": 8000 },
+        "scheduledFor": { "type": "string", "maxLength": 40 },
+        "sentByUid": { "type": "string", "maxLength": 128 },
+        "sentByEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "body", "channel", "status", "recipientType", "recipientCount", "recipientSummary", "sentByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -580,6 +640,9 @@
     "/chat_threads/{threadId}": { "schema": "ChatThread", "description": "Private 1-to-1 chat threads between opted-in users" },
     "/chat_threads/{threadId}/messages/{msgId}": { "schema": "ChatDirectMessage", "description": "Private 1-to-1 chat messages" },
     "/name_correction_requests/{reqId}": { "schema": "NameCorrectionRequest", "description": "Member requests to fix name typos, reviewed by Secretariat" },
-    "/password_reset_requests/{reqId}": { "schema": "PasswordResetRequest", "description": "Secretariat queue for email-less member password reset requests" }
+    "/password_reset_requests/{reqId}": { "schema": "PasswordResetRequest", "description": "Secretariat queue for email-less member password reset requests" },
+    "/member_applications/{appId}": { "schema": "MemberApplication", "description": "Public shareable 5-step membership application queue (admin read/review only)" },
+    "/message_templates/{tplId}": { "schema": "MessageTemplate", "description": "Reusable church message templates for Secretariat and Pastors" },
+    "/broadcast_logs/{logId}": { "schema": "BroadcastLog", "description": "Sent, drafted, and scheduled church messaging hub logs" }
   }
 }
