@@ -242,6 +242,7 @@ function AppContent() {
   // 2. Office-Issued Username + Password -> Members ONLY (strictly in React memory)
   const [memberSession, setMemberSession] = useState<MemberSession | null>(null);
   const [signingInMember, setSigningInMember] = useState(false);
+  const [memberLoginError, setMemberLoginError] = useState<string | null>(null);
 
   // Real Firestore Live State
   const [churchConfig, setChurchConfig] = useState<ChurchConfig>({
@@ -345,7 +346,7 @@ function AppContent() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 3800);
+    const t = window.setTimeout(() => setToast(null), toast.isError ? 8000 : 3800);
     return () => window.clearTimeout(t);
   }, [toast]);
 
@@ -484,43 +485,56 @@ function AppContent() {
         initialStaffRoutedRef.current = false;
         setMemberSession(null);
         setCurrentMember(null);
-      } else if (isSyntheticMemberEmail(firebaseUser.email)) {
-        // Wait for handleMemberLogin to verify members/{uid} when signing in manually
-        if (verifyingMemberLoginRef.current) return;
-        const derivedUsername = (firebaseUser.email || '').split('@')[0] || 'member';
-        getDoc(doc(db, 'members', firebaseUser.uid))
-          .then((snap) => {
-            if (!snap.exists()) {
+      } else {
+        const emailLower = (firebaseUser.email || '').toLowerCase();
+        const isLikelyStaff =
+          BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower) && Boolean(firebaseUser.emailVerified);
+        if (!isLikelyStaff && (isSyntheticMemberEmail(firebaseUser.email) || !firebaseUser.emailVerified)) {
+          // Wait for handleMemberLogin to verify members/{uid} when signing in manually
+          if (verifyingMemberLoginRef.current) return;
+          const derivedUsername = (firebaseUser.email || '').split('@')[0] || 'member';
+          getDoc(doc(db, 'members', firebaseUser.uid))
+            .then((snap) => {
+              if (!snap.exists()) {
+                signOut(auth).catch(() => {});
+                setMemberSession(null);
+                setCurrentMember(null);
+                return;
+              }
+              const mData = { ...(snap.data() as Member), id: snap.id };
+              if (mData.active === false) {
+                signOut(auth).catch(() => {});
+                setMemberSession(null);
+                setCurrentMember(null);
+                return;
+              }
+              setCurrentMember(mData);
+              setMemberSession((prev) =>
+                prev && prev.memberId === firebaseUser.uid
+                  ? prev
+                  : {
+                      memberId: firebaseUser.uid,
+                      username: mData.username || derivedUsername,
+                      badgeCode: mData.badgeCode || '',
+                      loginKey: 'firebase-auth',
+                    }
+              );
+            })
+            .catch((err) => {
+              const code =
+                typeof err === 'object' && err !== null && 'code' in err
+                  ? String((err as { code?: unknown }).code || '')
+                  : '';
+              console.warn('Could not verify persisted member session:', err);
+              // Do NOT sign the member out on transient offline / unavailable errors
+              if (code === 'unavailable' || code === 'failed-precondition') {
+                return;
+              }
               signOut(auth).catch(() => {});
               setMemberSession(null);
               setCurrentMember(null);
-              return;
-            }
-            const mData = { ...(snap.data() as Member), id: snap.id };
-            if (mData.active === false) {
-              signOut(auth).catch(() => {});
-              setMemberSession(null);
-              setCurrentMember(null);
-              return;
-            }
-            setCurrentMember(mData);
-            setMemberSession((prev) =>
-              prev && prev.memberId === firebaseUser.uid
-                ? prev
-                : {
-                    memberId: firebaseUser.uid,
-                    username: mData.username || derivedUsername,
-                    badgeCode: mData.badgeCode || '',
-                    loginKey: 'firebase-auth',
-                  }
-            );
-          })
-          .catch((err) => {
-            console.warn('Could not verify persisted member session:', err);
-            signOut(auth).catch(() => {});
-            setMemberSession(null);
-            setCurrentMember(null);
-          });
+            });
+        }
       }
     });
     return () => unsub();
@@ -1500,37 +1514,75 @@ function AppContent() {
 
   // ================= AUTH HANDLERS =================
   const handleMemberLogin = async (rawIdentifier: string, rawPassword: string) => {
+    setMemberLoginError(null);
     const trimmed = rawIdentifier.trim();
-    const isEmailAttempt = trimmed.includes('@');
+    // Only treat as email when '@' separates a local part and domain (so "@abebe.k" is still handled as a username)
+    const isEmailAttempt = /^[^\s@]+@[^\s@]+$/.test(trimmed);
     const cleanId = isEmailAttempt ? trimmed.toLowerCase() : normalizeUsername(trimmed);
     const validId = isEmailAttempt ? isValidRealEmail(cleanId) : isValidUsername(cleanId);
     if (!validId || rawPassword.length < 6) {
-      showToast(
-        isEmailAttempt
-          ? 'እባክዎ ትክክለኛ ኢሜይል እና የይለፍ ቃል (ቢያንስ 6 ፊደላት/ቁጥሮች) ያስገቡ።'
-          : 'የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል ነው (ቢያንስ 6 ፊደላት/ቁጥሮች)።',
-        true
-      );
+      const msg = isEmailAttempt
+        ? 'እባክዎ ትክክለኛ ኢሜይል እና የይለፍ ቃል (ቢያንስ 6 ፊደላት/ቁጥሮች) ያስገቡ።'
+        : 'የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል ነው (ቢያንስ 6 ፊደላት/ቁጥሮች)።';
+      setMemberLoginError(msg);
+      showToast(msg, true);
       return;
     }
     setSigningInMember(true);
     verifyingMemberLoginRef.current = true;
     try {
       // Authenticate via real Firebase Authentication (either REAL email OR synthetic `<username>@members.bolefgbc.app`)
-      const cred = await signInMemberWithId(cleanId, rawPassword);
+      let cred;
+      try {
+        cred = await signInMemberWithId(cleanId, rawPassword);
+      } catch (firstAuthErr) {
+        const firstCode =
+          typeof firstAuthErr === 'object' && firstAuthErr !== null && 'code' in firstAuthErr
+            ? String((firstAuthErr as { code?: unknown }).code || '')
+            : '';
+        // Retry once with trimmed password if user accidentally pasted trailing/leading whitespace
+        if (
+          (firstCode === 'auth/invalid-credential' || firstCode === 'auth/wrong-password') &&
+          rawPassword.trim() !== rawPassword &&
+          rawPassword.trim().length >= 6
+        ) {
+          cred = await signInMemberWithId(cleanId, rawPassword.trim());
+        } else {
+          throw firstAuthErr;
+        }
+      }
       const memberUid = cred.user.uid;
 
       let badgeCode = '';
       try {
-        const mSnap = await getDoc(doc(db, 'members', memberUid));
+        let mSnap;
+        try {
+          mSnap = await getDoc(doc(db, 'members', memberUid));
+        } catch (readErr) {
+          const readCode =
+            typeof readErr === 'object' && readErr !== null && 'code' in readErr
+              ? String((readErr as { code?: unknown }).code || '')
+              : '';
+          // Retry once after token refresh on transient permission/connectivity delays right after sign-in
+          if (
+            readCode === 'permission-denied' ||
+            readCode === 'unavailable' ||
+            readCode === 'failed-precondition'
+          ) {
+            await cred.user.getIdToken(true).catch(() => {});
+            await new Promise((r) => setTimeout(r, 400));
+            mSnap = await getDocFromServer(doc(db, 'members', memberUid));
+          } else {
+            throw readErr;
+          }
+        }
         if (!mSnap.exists()) {
           await signOut(auth).catch(() => {});
           setMemberSession(null);
           setCurrentMember(null);
-          showToast(
-            `በ「${cleanId}」 መግባት ተችሏል፤ ግን የአባልነት መዝገቡ (members/${memberUid.slice(0, 8)}…) በዳታቤዝ አልተገኘም። መለያው ተሰርዞ ወይም የቀድሞ ምዝገባው ተቋርጦ ሊሆን ይችላል — ጽህፈት ቤት ያነጋግሩ።`,
-            true
-          );
+          const msg = `በ「${cleanId}」 መግባት ተችሏል፤ ግን የአባልነት መዝገቡ (members/${memberUid.slice(0, 8)}…) በዳታቤዝ አልተገኘም። መለያው ተሰርዞ ወይም የቀድሞ ምዝገባው ተቋርጦ ሊሆን ይችላል — ጽህፈት ቤት ያነጋግሩ።`;
+          setMemberLoginError(msg);
+          showToast(msg, true);
           return;
         }
         const mData = { ...(mSnap.data() as Member), id: mSnap.id };
@@ -1538,7 +1590,9 @@ function AppContent() {
           await signOut(auth).catch(() => {});
           setMemberSession(null);
           setCurrentMember(null);
-          showToast('ይህ የአባልነት መግቢያ በጽህፈት ቤት ታግዷል።', true);
+          const msg = 'ይህ የአባልነት መግቢያ በጽህፈት ቤት ታግዷል።';
+          setMemberLoginError(msg);
+          showToast(msg, true);
           return;
         }
         badgeCode = mData.badgeCode || '';
@@ -1552,13 +1606,16 @@ function AppContent() {
         setMemberSession(null);
         setCurrentMember(null);
         console.warn('Member profile load after Firebase Auth login failed:', err);
-        showToast(
-          `መገለጫዎን ማንበብ አልተቻለም (${errCode || 'unknown'})። እባክዎ እንደገና ይሞክሩ።`,
-          true
-        );
+        const msg =
+          errCode === 'unavailable'
+            ? 'የኢንተርኔት ወይም የFirestore ግንኙነት ለጊዜው ተቋርጧል (unavailable)። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።'
+            : `መገለጫዎን ማንበብ አልተቻለም (${errCode || 'unknown'})። እባክዎ እንደገና ይሞክሩ።`;
+        setMemberLoginError(msg);
+        showToast(msg, true);
         return;
       }
 
+      setMemberLoginError(null);
       setMemberSession({
         memberId: memberUid,
         username: isEmailAttempt ? cleanId : cleanId,
@@ -1572,26 +1629,28 @@ function AppContent() {
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code || '')
           : '';
+      let msg: string;
       if (code === 'auth/operation-not-allowed') {
-        showToast(
-          'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት። (auth/operation-not-allowed)',
-          true
-        );
+        msg =
+          'በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት። (auth/operation-not-allowed)';
       } else if (
         code === 'auth/invalid-credential' ||
         code === 'auth/wrong-password' ||
         code === 'auth/user-not-found'
       ) {
-        showToast(
-          `የተጠቃሚ ስም ወይም ኮድ አልተዛመደም። የድሮ (m_...) መለያ ከሆነ በጽህፈት ቤት ገጽ "ወደ Auth አዛውር"ን ይጫኑ። (${code})`,
-          true
-        );
+        msg = isEmailAttempt
+          ? `ኢሜይሉ ወይም የይለፍ ቃሉ አልተዛመደም። እባክዎ በምዝገባ ጊዜ የተሰጠውን ኢሜይልና ፓስወርድ ያረጋግጡ። (${code})`
+          : `የተጠቃሚ ስም ወይም ኮድ አልተዛመደም። 1) በምዝገባ ወቅት Gmail/ኢሜይል ከተሰጠዎት በUsername ሳይሆን በኢሜይልዎ ይግቡ። 2) የድሮ (m_...) መለያ ከሆነ በጽህፈት ቤት ገጽ «ወደ Auth አዛውር»ን ይጫኑ። (${code})`;
       } else if (code === 'auth/too-many-requests') {
-        showToast(`በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። ትንሽ ቆይተው እንደገና ይሞክሩ። (${code})`, true);
+        msg = `በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። ትንሽ ቆይተው እንደገና ይሞክሩ። (${code})`;
+      } else if (code === 'auth/network-request-failed') {
+        msg = `የኢንተርኔት ግንኙነት ችግር ተከስቷል። እባክዎ ኔትዎርክዎን አረጋግጠው እንደገና ይሞክሩ። (${code})`;
       } else {
         const message = err instanceof Error ? err.message : 'መግባት አልተቻለም።';
-        showToast(`የመግቢያ ስህተት (${code || 'unknown'})፡ ${message}`, true);
+        msg = `የመግቢያ ስህተት (${code || 'unknown'})፡ ${message}`;
       }
+      setMemberLoginError(msg);
+      showToast(msg, true);
     } finally {
       verifyingMemberLoginRef.current = false;
       setSigningInMember(false);
@@ -4714,6 +4773,8 @@ function AppContent() {
           onChangeAmbiance={setAmbiance}
           onChangeWorshipVideoUrl={setWorshipVideoUrl}
           onMemberLogin={handleMemberLogin}
+          memberLoginError={memberLoginError}
+          onClearMemberLoginError={() => setMemberLoginError(null)}
           onSubmitPasswordResetRequest={handleSubmitPasswordResetRequest}
           onGoogleStaffSignIn={handleGoogleStaffSignIn}
           onRsvpEvent={handleRsvpEvent}

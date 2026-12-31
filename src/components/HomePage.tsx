@@ -86,6 +86,8 @@ interface HomePageProps {
   onChangeAmbiance: (theme: AmbianceTheme) => void;
   onChangeWorshipVideoUrl: (url: string) => void;
   onMemberLogin: (username: string, password: string) => Promise<void>;
+  memberLoginError?: string | null;
+  onClearMemberLoginError?: () => void;
   onSubmitPasswordResetRequest?: (payload: {
     fullName: string;
     identifier: string;
@@ -120,6 +122,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   onChangeAmbiance,
   onChangeWorshipVideoUrl,
   onMemberLogin,
+  memberLoginError,
+  onClearMemberLoginError,
   onSubmitPasswordResetRequest,
   onGoogleStaffSignIn,
   onRsvpEvent,
@@ -1013,8 +1017,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                               type="text"
                               required
                               autoComplete="username"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
                               value={username}
-                              onChange={(e) => setUsername(e.target.value)}
+                              onChange={(e) => {
+                                setUsername(e.target.value);
+                                onClearMemberLoginError?.();
+                              }}
                               placeholder="abebe.k ወይም name@gmail.com"
                               className="spatial-input w-full min-h-[48px] pl-10 pr-4 py-2.5 rounded-2xl text-base sm:text-sm font-mono-num focus:outline-none"
                             />
@@ -1036,7 +1046,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                               required
                               autoComplete="current-password"
                               value={password}
-                              onChange={(e) => setPassword(e.target.value)}
+                              onChange={(e) => {
+                                setPassword(e.target.value);
+                                onClearMemberLoginError?.();
+                              }}
                               placeholder="••••••••"
                               className="spatial-input w-full min-h-[48px] pl-10 pr-12 py-2.5 rounded-2xl text-base sm:text-sm font-mono-num focus:outline-none"
                             />
@@ -1055,6 +1068,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                           </div>
                         </div>
                       </div>
+
+                      {memberLoginError && (
+                        <div
+                          role="alert"
+                          className="rounded-2xl bg-rose-500/18 border border-rose-300/45 px-3.5 py-2.5 text-xs text-rose-100 leading-relaxed"
+                        >
+                          {memberLoginError}
+                        </div>
+                      )}
 
                       <button
                         type="submit"

@@ -61090,7 +61090,7 @@ var SpatialToast = ({ msg, isError }) => /* @__PURE__ */ (0, import_jsx_runtime.
 	})
 });
 // src/components/HomePage.tsx
-var HomePage = ({ stats, pastorPost, departments, events, worshipSongs = [], darkMode, ambiance, worshipVideoUrl, signingInGoogle, signingInMember, brightness, lightsOn, musicPlaying, parallaxRef, onChangeBrightness, onToggleLights, onToggleMusic, onToggleDark, onChangeAmbiance, onChangeWorshipVideoUrl, onMemberLogin, onSubmitPasswordResetRequest, onGoogleStaffSignIn, onRsvpEvent, onNotify, loginMode = "both" }) => {
+var HomePage = ({ stats, pastorPost, departments, events, worshipSongs = [], darkMode, ambiance, worshipVideoUrl, signingInGoogle, signingInMember, brightness, lightsOn, musicPlaying, parallaxRef, onChangeBrightness, onToggleLights, onToggleMusic, onToggleDark, onChangeAmbiance, onChangeWorshipVideoUrl, onMemberLogin, memberLoginError, onClearMemberLoginError, onSubmitPasswordResetRequest, onGoogleStaffSignIn, onRsvpEvent, onNotify, loginMode = "both" }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("sanctuary");
 	const [authTab, setAuthTab] = (0, import_react.useState)(() => loginMode === "staff-only" ? "staff" : "member");
 	(0, import_react.useEffect)(() => {
@@ -61957,8 +61957,14 @@ var HomePage = ({ stats, pastorPost, departments, events, worshipSongs = [], dar
 															type: "text",
 															required: true,
 															autoComplete: "username",
+															autoCapitalize: "none",
+															autoCorrect: "off",
+															spellCheck: false,
 															value: username,
-															onChange: (e) => setUsername(e.target.value),
+															onChange: (e) => {
+																setUsername(e.target.value);
+																onClearMemberLoginError?.();
+															},
 															placeholder: "abebe.k ወይም name@gmail.com",
 															className: "spatial-input w-full min-h-[48px] pl-10 pr-4 py-2.5 rounded-2xl text-base sm:text-sm font-mono-num focus:outline-none"
 														})]
@@ -61976,7 +61982,10 @@ var HomePage = ({ stats, pastorPost, departments, events, worshipSongs = [], dar
 																required: true,
 																autoComplete: "current-password",
 																value: password,
-																onChange: (e) => setPassword(e.target.value),
+																onChange: (e) => {
+																	setPassword(e.target.value);
+																	onClearMemberLoginError?.();
+																},
 																placeholder: "••••••••",
 																className: "spatial-input w-full min-h-[48px] pl-10 pr-12 py-2.5 rounded-2xl text-base sm:text-sm font-mono-num focus:outline-none"
 															}),
@@ -61989,6 +61998,11 @@ var HomePage = ({ stats, pastorPost, departments, events, worshipSongs = [], dar
 															})
 														]
 													})] })]
+												}),
+												memberLoginError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													role: "alert",
+													className: "rounded-2xl bg-rose-500/18 border border-rose-300/45 px-3.5 py-2.5 text-xs text-rose-100 leading-relaxed",
+													children: memberLoginError
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 													type: "submit",
@@ -123840,6 +123854,7 @@ function AppContent() {
 	const [signingInGoogle, setSigningInGoogle] = (0, import_react.useState)(false);
 	const [memberSession, setMemberSession] = (0, import_react.useState)(null);
 	const [signingInMember, setSigningInMember] = (0, import_react.useState)(false);
+	const [memberLoginError, setMemberLoginError] = (0, import_react.useState)(null);
 	const [churchConfig, setChurchConfig] = (0, import_react.useState)({
 		pastorEmails: BOOTSTRAPPED_ADMIN_EMAILS,
 		financeEmails: BOOTSTRAPPED_ADMIN_EMAILS,
@@ -123916,7 +123931,7 @@ function AppContent() {
 	}, []);
 	(0, import_react.useEffect)(() => {
 		if (!toast) return;
-		const t = window.setTimeout(() => setToast(null), 3800);
+		const t = window.setTimeout(() => setToast(null), toast.isError ? 8e3 : 3800);
 		return () => window.clearTimeout(t);
 	}, [toast]);
 	(0, import_react.useEffect)(() => {
@@ -124024,39 +124039,44 @@ function AppContent() {
 				initialStaffRoutedRef.current = false;
 				setMemberSession(null);
 				setCurrentMember(null);
-			} else if (isSyntheticMemberEmail(firebaseUser.email)) {
-				if (verifyingMemberLoginRef.current) return;
-				const derivedUsername = (firebaseUser.email || "").split("@")[0] || "member";
-				getDoc(doc(db, "members", firebaseUser.uid)).then((snap) => {
-					if (!snap.exists()) {
+			} else {
+				const emailLower = (firebaseUser.email || "").toLowerCase();
+				if (!(BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower) && Boolean(firebaseUser.emailVerified)) && (isSyntheticMemberEmail(firebaseUser.email) || !firebaseUser.emailVerified)) {
+					if (verifyingMemberLoginRef.current) return;
+					const derivedUsername = (firebaseUser.email || "").split("@")[0] || "member";
+					getDoc(doc(db, "members", firebaseUser.uid)).then((snap) => {
+						if (!snap.exists()) {
+							signOut(auth).catch(() => {});
+							setMemberSession(null);
+							setCurrentMember(null);
+							return;
+						}
+						const mData = {
+							...snap.data(),
+							id: snap.id
+						};
+						if (mData.active === false) {
+							signOut(auth).catch(() => {});
+							setMemberSession(null);
+							setCurrentMember(null);
+							return;
+						}
+						setCurrentMember(mData);
+						setMemberSession((prev) => prev && prev.memberId === firebaseUser.uid ? prev : {
+							memberId: firebaseUser.uid,
+							username: mData.username || derivedUsername,
+							badgeCode: mData.badgeCode || "",
+							loginKey: "firebase-auth"
+						});
+					}).catch((err) => {
+						const code = typeof err === "object" && err !== null && "code" in err ? String(err.code || "") : "";
+						console.warn("Could not verify persisted member session:", err);
+						if (code === "unavailable" || code === "failed-precondition") return;
 						signOut(auth).catch(() => {});
 						setMemberSession(null);
 						setCurrentMember(null);
-						return;
-					}
-					const mData = {
-						...snap.data(),
-						id: snap.id
-					};
-					if (mData.active === false) {
-						signOut(auth).catch(() => {});
-						setMemberSession(null);
-						setCurrentMember(null);
-						return;
-					}
-					setCurrentMember(mData);
-					setMemberSession((prev) => prev && prev.memberId === firebaseUser.uid ? prev : {
-						memberId: firebaseUser.uid,
-						username: mData.username || derivedUsername,
-						badgeCode: mData.badgeCode || "",
-						loginKey: "firebase-auth"
 					});
-				}).catch((err) => {
-					console.warn("Could not verify persisted member session:", err);
-					signOut(auth).catch(() => {});
-					setMemberSession(null);
-					setCurrentMember(null);
-				});
+				}
 			}
 		});
 		return () => unsub();
@@ -124794,25 +124814,48 @@ function AppContent() {
 		isAuthenticated
 	]);
 	const handleMemberLogin = async (rawIdentifier, rawPassword) => {
+		setMemberLoginError(null);
 		const trimmed = rawIdentifier.trim();
-		const isEmailAttempt = trimmed.includes("@");
+		const isEmailAttempt = /^[^\s@]+@[^\s@]+$/.test(trimmed);
 		const cleanId = isEmailAttempt ? trimmed.toLowerCase() : normalizeUsername(trimmed);
 		if (!(isEmailAttempt ? isValidRealEmail(cleanId) : isValidUsername(cleanId)) || rawPassword.length < 6) {
-			showToast(isEmailAttempt ? "እባክዎ ትክክለኛ ኢሜይል እና የይለፍ ቃል (ቢያንስ 6 ፊደላት/ቁጥሮች) ያስገቡ።" : "የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል ነው (ቢያንስ 6 ፊደላት/ቁጥሮች)።", true);
+			const msg = isEmailAttempt ? "እባክዎ ትክክለኛ ኢሜይል እና የይለፍ ቃል (ቢያንስ 6 ፊደላት/ቁጥሮች) ያስገቡ።" : "የተሳሳተ የተጠቃሚ ስም ወይም የይለፍ ቃል ነው (ቢያንስ 6 ፊደላት/ቁጥሮች)።";
+			setMemberLoginError(msg);
+			showToast(msg, true);
 			return;
 		}
 		setSigningInMember(true);
 		verifyingMemberLoginRef.current = true;
 		try {
-			const memberUid = (await signInMemberWithId(cleanId, rawPassword)).user.uid;
+			let cred;
+			try {
+				cred = await signInMemberWithId(cleanId, rawPassword);
+			} catch (firstAuthErr) {
+				const firstCode = typeof firstAuthErr === "object" && firstAuthErr !== null && "code" in firstAuthErr ? String(firstAuthErr.code || "") : "";
+				if ((firstCode === "auth/invalid-credential" || firstCode === "auth/wrong-password") && rawPassword.trim() !== rawPassword && rawPassword.trim().length >= 6) cred = await signInMemberWithId(cleanId, rawPassword.trim());
+				else throw firstAuthErr;
+			}
+			const memberUid = cred.user.uid;
 			let badgeCode = "";
 			try {
-				const mSnap = await getDoc(doc(db, "members", memberUid));
+				let mSnap;
+				try {
+					mSnap = await getDoc(doc(db, "members", memberUid));
+				} catch (readErr) {
+					const readCode = typeof readErr === "object" && readErr !== null && "code" in readErr ? String(readErr.code || "") : "";
+					if (readCode === "permission-denied" || readCode === "unavailable" || readCode === "failed-precondition") {
+						await cred.user.getIdToken(true).catch(() => {});
+						await new Promise((r) => setTimeout(r, 400));
+						mSnap = await getDocFromServer(doc(db, "members", memberUid));
+					} else throw readErr;
+				}
 				if (!mSnap.exists()) {
 					await signOut(auth).catch(() => {});
 					setMemberSession(null);
 					setCurrentMember(null);
-					showToast(`በ「${cleanId}」 መግባት ተችሏል፤ ግን የአባልነት መዝገቡ (members/${memberUid.slice(0, 8)}…) በዳታቤዝ አልተገኘም። መለያው ተሰርዞ ወይም የቀድሞ ምዝገባው ተቋርጦ ሊሆን ይችላል — ጽህፈት ቤት ያነጋግሩ።`, true);
+					const msg = `በ「${cleanId}」 መግባት ተችሏል፤ ግን የአባልነት መዝገቡ (members/${memberUid.slice(0, 8)}…) በዳታቤዝ አልተገኘም። መለያው ተሰርዞ ወይም የቀድሞ ምዝገባው ተቋርጦ ሊሆን ይችላል — ጽህፈት ቤት ያነጋግሩ።`;
+					setMemberLoginError(msg);
+					showToast(msg, true);
 					return;
 				}
 				const mData = {
@@ -124823,7 +124866,9 @@ function AppContent() {
 					await signOut(auth).catch(() => {});
 					setMemberSession(null);
 					setCurrentMember(null);
-					showToast("ይህ የአባልነት መግቢያ በጽህፈት ቤት ታግዷል።", true);
+					const msg = "ይህ የአባልነት መግቢያ በጽህፈት ቤት ታግዷል።";
+					setMemberLoginError(msg);
+					showToast(msg, true);
 					return;
 				}
 				badgeCode = mData.badgeCode || "";
@@ -124834,9 +124879,12 @@ function AppContent() {
 				setMemberSession(null);
 				setCurrentMember(null);
 				console.warn("Member profile load after Firebase Auth login failed:", err);
-				showToast(`መገለጫዎን ማንበብ አልተቻለም (${errCode || "unknown"})። እባክዎ እንደገና ይሞክሩ።`, true);
+				const msg = errCode === "unavailable" ? "የኢንተርኔት ወይም የFirestore ግንኙነት ለጊዜው ተቋርጧል (unavailable)። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።" : `መገለጫዎን ማንበብ አልተቻለም (${errCode || "unknown"})። እባክዎ እንደገና ይሞክሩ።`;
+				setMemberLoginError(msg);
+				showToast(msg, true);
 				return;
 			}
+			setMemberLoginError(null);
 			setMemberSession({
 				memberId: memberUid,
 				username: isEmailAttempt ? cleanId : cleanId,
@@ -124847,13 +124895,17 @@ function AppContent() {
 			showToast(`እንኳን ደህና መጡ ${isEmailAttempt ? cleanId : `@${cleanId}`}!`);
 		} catch (err) {
 			const code = typeof err === "object" && err !== null && "code" in err ? String(err.code || "") : "";
-			if (code === "auth/operation-not-allowed") showToast("በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት። (auth/operation-not-allowed)", true);
-			else if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") showToast(`የተጠቃሚ ስም ወይም ኮድ አልተዛመደም። የድሮ (m_...) መለያ ከሆነ በጽህፈት ቤት ገጽ "ወደ Auth አዛውር"ን ይጫኑ። (${code})`, true);
-			else if (code === "auth/too-many-requests") showToast(`በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። ትንሽ ቆይተው እንደገና ይሞክሩ። (${code})`, true);
+			let msg;
+			if (code === "auth/operation-not-allowed") msg = "በFirebase Console → Authentication → Sign-in method ውስጥ Email/Password መብራት አለበት። (auth/operation-not-allowed)";
+			else if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") msg = isEmailAttempt ? `ኢሜይሉ ወይም የይለፍ ቃሉ አልተዛመደም። እባክዎ በምዝገባ ጊዜ የተሰጠውን ኢሜይልና ፓስወርድ ያረጋግጡ። (${code})` : `የተጠቃሚ ስም ወይም ኮድ አልተዛመደም። 1) በምዝገባ ወቅት Gmail/ኢሜይል ከተሰጠዎት በUsername ሳይሆን በኢሜይልዎ ይግቡ። 2) የድሮ (m_...) መለያ ከሆነ በጽህፈት ቤት ገጽ «ወደ Auth አዛውር»ን ይጫኑ። (${code})`;
+			else if (code === "auth/too-many-requests") msg = `በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። ትንሽ ቆይተው እንደገና ይሞክሩ። (${code})`;
+			else if (code === "auth/network-request-failed") msg = `የኢንተርኔት ግንኙነት ችግር ተከስቷል። እባክዎ ኔትዎርክዎን አረጋግጠው እንደገና ይሞክሩ። (${code})`;
 			else {
 				const message = err instanceof Error ? err.message : "መግባት አልተቻለም።";
-				showToast(`የመግቢያ ስህተት (${code || "unknown"})፡ ${message}`, true);
+				msg = `የመግቢያ ስህተት (${code || "unknown"})፡ ${message}`;
 			}
+			setMemberLoginError(msg);
+			showToast(msg, true);
 		} finally {
 			verifyingMemberLoginRef.current = false;
 			setSigningInMember(false);
@@ -127079,6 +127131,8 @@ function AppContent() {
 				onChangeAmbiance: setAmbiance,
 				onChangeWorshipVideoUrl: setWorshipVideoUrl,
 				onMemberLogin: handleMemberLogin,
+				memberLoginError,
+				onClearMemberLoginError: () => setMemberLoginError(null),
 				onSubmitPasswordResetRequest: handleSubmitPasswordResetRequest,
 				onGoogleStaffSignIn: handleGoogleStaffSignIn,
 				onRsvpEvent: handleRsvpEvent,
