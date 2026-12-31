@@ -1015,7 +1015,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                               autoComplete="username"
                               value={username}
                               onChange={(e) => setUsername(e.target.value)}
-                              placeholder="bole.member ወይም name@gmail.com"
+                              placeholder="abebe.k ወይም name@gmail.com"
                               className="spatial-input w-full min-h-[48px] pl-10 pr-4 py-2.5 rounded-2xl text-base sm:text-sm font-mono-num focus:outline-none"
                             />
                           </div>

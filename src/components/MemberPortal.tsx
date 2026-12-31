@@ -94,6 +94,18 @@ interface MemberPortalProps {
   myPrivatePrayers?: PrayerRequest[];
   myAmenPrayerIds?: Record<string, boolean>;
   prayerUnreadCount?: number;
+  hasMoreDeptMessages?: boolean;
+  loadingMoreDeptMessages?: boolean;
+  onLoadMoreDeptMessages?: () => Promise<void>;
+  hasMoreDirectMessages?: boolean;
+  loadingMoreDirectMessages?: boolean;
+  onLoadMoreDirectMessages?: () => Promise<void>;
+  hasMorePublicPrayers?: boolean;
+  loadingMorePublicPrayers?: boolean;
+  onLoadMorePublicPrayers?: () => Promise<void>;
+  hasMorePrivatePrayers?: boolean;
+  loadingMorePrivatePrayers?: boolean;
+  onLoadMorePrivatePrayers?: () => Promise<void>;
   onMarkPrayersSeen?: () => void;
   onRequestJoinDept: (deptId: DeptId) => Promise<boolean | void>;
   onPrayDailyTopic: () => Promise<void>;
@@ -143,6 +155,18 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   myPrivatePrayers = [],
   myAmenPrayerIds = {},
   prayerUnreadCount = 0,
+  hasMoreDeptMessages = false,
+  loadingMoreDeptMessages = false,
+  onLoadMoreDeptMessages,
+  hasMoreDirectMessages = false,
+  loadingMoreDirectMessages = false,
+  onLoadMoreDirectMessages,
+  hasMorePublicPrayers = false,
+  loadingMorePublicPrayers = false,
+  onLoadMorePublicPrayers,
+  hasMorePrivatePrayers = false,
+  loadingMorePrivatePrayers = false,
+  onLoadMorePrivatePrayers,
   onMarkPrayersSeen,
   onRequestJoinDept,
   onPrayDailyTopic,
@@ -1304,6 +1328,18 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     </p>
                   </div>
                 ))}
+                {hasMoreDeptMessages && onLoadMoreDeptMessages && (
+                  <div className="pt-1 text-center">
+                    <button
+                      type="button"
+                      disabled={loadingMoreDeptMessages}
+                      onClick={() => void onLoadMoreDeptMessages()}
+                      className="px-4 py-2 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#8ef0d6] cursor-pointer"
+                    >
+                      {loadingMoreDeptMessages ? 'በመጫን ላይ...' : 'የቆዩ 20 ማስታወቂያዎች አሳይ'}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </motion.section>
@@ -1661,6 +1697,18 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                       </span>
                     </div>
                   ))}
+                  {hasMorePrivatePrayers && onLoadMorePrivatePrayers && (
+                    <div className="pt-1 text-center">
+                      <button
+                        type="button"
+                        disabled={loadingMorePrivatePrayers}
+                        onClick={() => void onLoadMorePrivatePrayers()}
+                        className="px-3.5 py-1.5 rounded-xl border border-[#fda4cf]/30 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#fda4cf] cursor-pointer"
+                      >
+                        {loadingMorePrivatePrayers ? 'በመጫን ላይ...' : 'የቆዩ 20 የግል ጸሎቶች አሳይ'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1668,7 +1716,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <div className="pt-1 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/62 evening-muted">
                 <span className="font-semibold">
-                  የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ (በ24 ሰዓት ይጸዳል)
+                  የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ (እስከ 1 ዓመት ይቆያል)
                 </span>
                 <span className="font-mono-num">{activePublicPrayers.length} ርዕሶች</span>
               </div>
@@ -1736,6 +1784,18 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   })}
                 </div>
               )}
+              {hasMorePublicPrayers && onLoadMorePublicPrayers && (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    disabled={loadingMorePublicPrayers}
+                    onClick={() => void onLoadMorePublicPrayers()}
+                    className="px-4 py-2 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#8ef0d6] cursor-pointer"
+                  >
+                    {loadingMorePublicPrayers ? 'በመጫን ላይ...' : 'የቆዩ 20 የጸሎት ርዕሶች አሳይ'}
+                  </button>
+                </div>
+              )}
             </div>
           </motion.section>
         </div>
@@ -1768,7 +1828,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </p>
             ) : activeDirectMessages.length === 0 ? (
               <p className="text-xs text-white/72 evening-muted leading-relaxed py-6 text-center">
-                እስካሁን ከዋና መጋቢው የተላከ የግል የእረኝነት መልዕክት የለም። አዲስ መልዕክት ሲላክልዎ ወዲያውኑ እዚህ ይታያል (በ24 ሰዓት ይጸዳል)።
+                እስካሁን ከዋና መጋቢው የተላከ የግል የእረኝነት መልዕክት የለም። አዲስ መልዕክት ሲላክልዎ ወዲያውኑ እዚህ ይታያል (እስከ 1 ዓመት ይቆያል)።
               </p>
             ) : (
               <div className="space-y-3">
@@ -1804,6 +1864,18 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     )}
                   </div>
                 ))}
+                {hasMoreDirectMessages && onLoadMoreDirectMessages && (
+                  <div className="pt-1 text-center">
+                    <button
+                      type="button"
+                      disabled={loadingMoreDirectMessages}
+                      onClick={() => void onLoadMoreDirectMessages()}
+                      className="px-4 py-2 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#8ef0d6] cursor-pointer"
+                    >
+                      {loadingMoreDirectMessages ? 'በመጫን ላይ...' : 'የቆዩ 20 መልዕክቶች አሳይ'}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </motion.section>

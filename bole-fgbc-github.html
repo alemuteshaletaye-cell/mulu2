@@ -995,6 +995,10 @@
     overflow: hidden;
   }
 
+  .\!inline {
+    display: inline !important;
+  }
+
   .block {
     display: block;
   }
@@ -1646,6 +1650,10 @@
 
   .list-decimal {
     list-style-type: decimal;
+  }
+
+  .columns-2 {
+    columns: 2;
   }
 
   .grid-cols-1 {
@@ -3394,6 +3402,10 @@
     background-color: var(--color-rose-800);
   }
 
+  .bg-rose-900 {
+    background-color: var(--color-rose-900);
+  }
+
   .bg-rose-900\/95 {
     background-color: #8b0836f2;
   }
@@ -4214,6 +4226,10 @@
 
   .pr-12 {
     padding-right: calc(var(--spacing) * 12);
+  }
+
+  .pb-0 {
+    padding-bottom: 0;
   }
 
   .pb-0\.5 {
@@ -54896,12 +54912,27 @@ async function __PRIVATE_setOnlineComponentProvider(e, t) {
 async function __PRIVATE_ensureOnlineComponents(e) {
 	return e._onlineComponents || (e._uninitializedComponentsProvider ? (__PRIVATE_logDebug(Jr, "Using user provided OnlineComponentProvider"), await __PRIVATE_setOnlineComponentProvider(e, e._uninitializedComponentsProvider._online)) : (__PRIVATE_logDebug(Jr, "Using default OnlineComponentProvider"), await __PRIVATE_setOnlineComponentProvider(e, new OnlineComponentProvider()))), e._onlineComponents;
 }
+function __PRIVATE_getPersistence(e) {
+	return __PRIVATE_ensureOfflineComponents(e).then(((e) => e.persistence));
+}
+function __PRIVATE_getRemoteStore(e) {
+	return __PRIVATE_ensureOnlineComponents(e).then(((e) => e.remoteStore));
+}
 function __PRIVATE_getSyncEngine(e) {
 	return __PRIVATE_ensureOnlineComponents(e).then(((e) => e.syncEngine));
 }
 async function __PRIVATE_getEventManager(e) {
 	const t = await __PRIVATE_ensureOnlineComponents(e), n = t.eventManager;
 	return n.onListen = __PRIVATE_syncEngineListen.bind(null, t.syncEngine), n.onUnlisten = __PRIVATE_syncEngineUnlisten.bind(null, t.syncEngine), n.onFirstRemoteStoreListen = __PRIVATE_triggerRemoteStoreListen.bind(null, t.syncEngine), n.onLastRemoteStoreUnlisten = __PRIVATE_triggerRemoteStoreUnlisten.bind(null, t.syncEngine), n;
+}
+/** Enables the network connection and re-enqueues all pending operations. */ function __PRIVATE_firestoreClientEnableNetwork(e) {
+	return e.asyncQueue.enqueue((async () => {
+		const t = await __PRIVATE_getPersistence(e), n = await __PRIVATE_getRemoteStore(e);
+		return t.setNetworkEnabled(true), function __PRIVATE_remoteStoreEnableNetwork(e) {
+			const t = __PRIVATE_debugCast(e);
+			return t.xu.delete(0), __PRIVATE_enableNetworkInternal(t);
+		}(n);
+	}));
 }
 /**
 * Returns a Promise that resolves when all writes that were pending at the time
@@ -55411,6 +55442,32 @@ var __PRIVATE_AsyncQueueImpl = class {
 		}
 	}
 };
+/**
+* Initializes a new instance of {@link Firestore} with the provided settings.
+* Can only be called before any other function, including
+* {@link (getFirestore:1)}. If the custom settings are empty, this function is
+* equivalent to calling {@link (getFirestore:1)}.
+*
+* @param app - The {@link @firebase/app#FirebaseApp} with which the {@link Firestore} instance will
+* be associated.
+* @param settings - A settings object to configure the {@link Firestore} instance.
+* @param databaseId - The name of the database.
+* @returns A newly initialized {@link Firestore} instance.
+*/ function initializeFirestore(e, t, n) {
+	n || (n = qe$1);
+	const r = _getProvider(e, "firestore");
+	if (r.isInitialized(n)) {
+		const e = r.getImmediate({ identifier: n });
+		if (deepEqual(r.getOptions(n), t)) return e;
+		throw new J(K$1.FAILED_PRECONDITION, "initializeFirestore() has already been called with different options. To avoid this error, call initializeFirestore() with the same options as when it was originally called, or call getFirestore() to return the already initialized instance.");
+	}
+	if (void 0 !== t.cacheSizeBytes && void 0 !== t.localCache) throw new J(K$1.INVALID_ARGUMENT, "cache and cacheSizeBytes cannot be specified at the same time as cacheSizeBytes willbe deprecated. Instead, specify the cache size in the cache object");
+	if (void 0 !== t.cacheSizeBytes && -1 !== t.cacheSizeBytes && t.cacheSizeBytes < nn) throw new J(K$1.INVALID_ARGUMENT, "cacheSizeBytes must be at least 1048576");
+	return t.host && isCloudWorkstation(t.host) && pingServer(t.host), r.initialize({
+		options: t,
+		instanceIdentifier: n
+	});
+}
 function getFirestore(e, t) {
 	const n = "object" == typeof e ? e : getApp(), r = "string" == typeof e ? e : t || qe$1, i = _getProvider(n, "firestore").getImmediate({ identifier: r });
 	if (!i._initialized) {
@@ -55437,6 +55494,14 @@ function __PRIVATE_configureFirestore(e) {
 			_online: t
 		};
 	}(e._componentsProvider));
+}
+/**
+* Re-enables use of the network for this {@link Firestore} instance after a prior
+* call to {@link disableNetwork}.
+*
+* @returns A `Promise` that is resolved once the network has been enabled.
+*/ function enableNetwork(e) {
+	return __PRIVATE_firestoreClientEnableNetwork(ha(e = ua(e, fa)));
 }
 /**
 * @license
@@ -58770,7 +58835,15 @@ var firebase_applet_config_default = {
 };
 // src/firebase.ts
 var app = initializeApp(firebase_applet_config_default);
-var db = getFirestore(app, firebase_applet_config_default.firestoreDatabaseId);
+function createFirestoreInstance() {
+	if (typeof window !== "undefined") try {
+		return initializeFirestore(app, { experimentalForceLongPolling: true }, firebase_applet_config_default.firestoreDatabaseId);
+	} catch {
+		return getFirestore(app, firebase_applet_config_default.firestoreDatabaseId);
+	}
+	return getFirestore(app, firebase_applet_config_default.firestoreDatabaseId);
+}
+var db = createFirestoreInstance();
 var auth = getAuth(app);
 var googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
@@ -58804,18 +58877,25 @@ function handleFirestoreError(error, operationType, path) {
 	throw new Error(JSON.stringify(errInfo));
 }
 async function testConnection() {
+	if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
 	try {
 		await getDocFromServer(doc(db, "test", "connection"));
 		return true;
 	} catch (error) {
-		if (error instanceof Error && error.message.includes("the client is offline")) {
-			console.error("Please check your Firebase configuration: the client is offline.");
+		const code = typeof error === "object" && error !== null && "code" in error ? String(error.code || "") : "";
+		const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+		if (code === "permission-denied" || code === "not-found") return true;
+		if (code === "unavailable" || msg.includes("the client is offline") || msg.includes("offline")) {
+			console.warn("Firestore backend temporarily unreachable; client will reconnect automatically.");
 			return false;
 		}
 		return true;
 	}
 }
 testConnection();
+if (typeof window !== "undefined") window.addEventListener("online", () => {
+	enableNetwork(db).then(() => testConnection()).catch(() => void 0);
+});
 // src/types.ts
 var CHURCH_OFFICIAL_NAME = "ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ";
 var BOOTSTRAPPED_ADMIN_EMAILS = ["alemuteshaletaye@gmail.com", "teshaletayealemu@gmail.com"];
@@ -58893,19 +58973,6 @@ var DEFAULT_PASTOR_POST = {
 	announcement: "",
 	prayer: "",
 	updatedBy: "none"
-};
-var SAMPLE_PASTOR_POST = {
-	title: "በጸሎት እና በአንድነት የምንጸናበት ወቅት",
-	verse: "1ኛ ቆሮንቶስ 16፡13 — በእምነት ጸንታችሁ ቁሙ፤ ጎልምሱ፤ ጠንክሩ።",
-	body: "የተወደዳችሁ የቦሌ አጥቢያ ቅዱሳን፣ በዚህ ሳምንት በየቤታችን እና በየህብረታችን በአንድ ልብ ሆነን ስለ ቤተክርስቲያናችን መንፈሳዊ መነቃቃት እና ስለ ሀገራችን ሰላም እንድንጸልይ አሳስባለሁ። አርብ ምሽት 11፡30 ላይ በዋናው አዳራሽ ልዩ የጸሎት ጊዜ ይኖረናል።",
-	bibleReading: "መዝሙረ ዳዊት 91፡1-16 እና ፊልጵስዩስ 4፡4-9 — በእግዚአብሔር ጥበቃና ሰላም መኖር",
-	urgentAnnouncement: "አስቸኳይ ማስታወቂያ፦ እሁድ ጠዋት 2:30 ጀምሮ የጌታ እራት እና የህብረት ምስጋና ስርዓት ስለሚኖር ሁሉም ምዕመናን በሰዓቱ እንድትገኙ እናሳስባለን።",
-	dailyPrayerCount: 0,
-	weeklyProgram: "ረቡዕ 11:30 የቃል ጥናት · አርብ 11:30 የጸሎት ጊዜ · እሁድ 2:30 ዋናው አምልኮ",
-	specialProgram: "የወሩ መጨረሻ ቅዳሜ ከጠዋቱ 3:00 ጀምሮ ልዩ የአገልጋዮች እና የቤተሰብ ኮንፈረንስ",
-	announcement: "የአዲስ አባላት እና የደቀ መዛሙርት ትምህርት ምዝገባ በጽህፈት ቤት እና በመተግበሪያው ተጀምሯል።",
-	prayer: "ለአዲስ አማኞች መጽናት፣ ለታመሙ ቅዱሳን ፈውስ እና ለወጣቶች መንፈሳዊ እድገት እንጸልይ።",
-	updatedBy: "sample"
 };
 var DEFAULT_DEPARTMENTS = [
 	{
@@ -59074,44 +59141,6 @@ var SPIRITUAL_STAGES = [
 	"አገልጋይ"
 ];
 var DEFAULT_CHURCH_EVENTS = [];
-var SAMPLE_CHURCH_EVENTS = [
-	{
-		id: "evt_sunday_worship",
-		title: "የእሁድ ዋና የአምልኮ እና የጌታ እራት ፕሮግራም",
-		category: "አምልኮ (Worship)",
-		dateLabel: "እሁድ · ጠዋት 2:30 — 6:00",
-		location: "ዋናው አዳራሽ — ቦሌ መድኃኔዓለም",
-		speaker: "ዋና መጋቢ እና የኳየር ህብረት",
-		description: "ሁሉም ምዕመናን በሰዓቱ እንድትገኙ በፍቅር እንጋብዛለን።",
-		allowRsvp: true,
-		rsvpCount: 0,
-		declinedCount: 0
-	},
-	{
-		id: "evt_wednesday_word",
-		title: "የረቡዕ የምሽት የመጽሐፍ ቅዱስ ጥናትና የቃል ጊዜ",
-		category: "ትምህርት (Teaching)",
-		dateLabel: "ረቡዕ · ምሽት 11:30 — 1:30",
-		location: "ዋናው አዳራሽ — ቦሌ",
-		speaker: "መምህር ኤፍሬም ተስፋዬ",
-		description: "የመጽሐፍ ቅዱስ ጥናት እና የጥያቄና መልስ ጊዜ።",
-		allowRsvp: true,
-		rsvpCount: 0,
-		declinedCount: 0
-	},
-	{
-		id: "evt_friday_prayer",
-		title: "የአርብ የምልጃ ጸሎትና የመንፈሳዊ መነቃቃት ምሽት",
-		category: "ጸሎት (Prayer)",
-		dateLabel: "አርብ · ምሽት 11:30 — 2:00",
-		location: "የጸሎት ቤት አዳራሽ",
-		speaker: "ወንድም ዮናስ ከበደ",
-		description: "ለአጥቢያችን እና ለሀገራችን በአንድ ልብ የምንጸልይበት ምሽት።",
-		allowRsvp: true,
-		rsvpCount: 0,
-		declinedCount: 0
-	}
-];
 var VALIDATION_LIMITS = {
 	fullNameMax: 120,
 	phoneMax: 24,
@@ -59514,20 +59543,21 @@ function useSeenTimestamp(storageKey) {
 }
 // src/utils/retention.ts
 /**
-* Tiered message retention windows by weight to keep Firestore free-tier lean
-* and prevent stale temporary messages from piling up.
+* Retention windows set to 1 year (365 days) paired with 20-at-a-time pagination
+* to preserve church history while staying inside Firestore free-tier limits.
 */
+var ONE_YEAR_MS = 31536e6;
 var RETENTION_MS = {
-	/** Quick fellowship group chat messages: 30 minutes */
-	groupChat: 18e5,
-	/** Private 1-to-1 chat messages: 2 hours */
-	directChat: 72e5,
-	/** Congregational & private prayer requests: 24 hours */
-	prayer: 864e5,
-	/** Department announcements & fellowship notes: 24 hours */
-	departmentMessage: 864e5,
-	/** Direct pastoral follow-up inbox messages: 24 hours */
-	directMessage: 864e5
+	/** Fellowship group chat messages: 1 year */
+	groupChat: ONE_YEAR_MS,
+	/** Private 1-to-1 chat messages: 1 year */
+	directChat: ONE_YEAR_MS,
+	/** Congregational & private prayer requests: 1 year */
+	prayer: ONE_YEAR_MS,
+	/** Department announcements & fellowship notes: 1 year */
+	departmentMessage: ONE_YEAR_MS,
+	/** Direct pastoral follow-up inbox messages: 1 year */
+	directMessage: ONE_YEAR_MS
 };
 function isExpired(createdAt, ttlMs, now = Date.now()) {
 	const ts = toMillis$2(createdAt);
@@ -59541,9 +59571,14 @@ function formatRemainingTime(createdAt, ttlMs, now = Date.now()) {
 	if (remainingMs <= 0) return "ጊዜው አልፏል";
 	const totalMin = Math.ceil(remainingMs / 6e4);
 	if (totalMin < 60) return `${totalMin} ደቂቃ ቀርቷል`;
-	const hours = Math.floor(totalMin / 60);
-	const mins = totalMin % 60;
-	return mins > 0 ? `${hours} ሰዓት ${mins} ደቂቃ` : `${hours} ሰዓት ቀርቷል`;
+	const totalHours = Math.floor(totalMin / 60);
+	if (totalHours < 24) {
+		const mins = totalMin % 60;
+		return mins > 0 ? `${totalHours} ሰዓት ${mins} ደቂቃ` : `${totalHours} ሰዓት ቀርቷል`;
+	}
+	const totalDays = Math.floor(totalHours / 24);
+	if (totalDays < 30) return `${totalDays} ቀን ቀርቷል`;
+	return `${Math.floor(totalDays / 30)} ወር ቀርቷል`;
 }
 /**
 * Lightweight periodic clock tick for live message expiry filtering and countdown labels.
@@ -59557,13 +59592,6 @@ function useNowTick(intervalMs = 6e4) {
 	return now;
 }
 // src/utils/memberAuth.ts
-/**
-* Secure Web Crypto utilities for Office-Issued Member Username & Password authentication.
-* Passwords are NEVER stored in plaintext; a 256-bit PBKDF2-HMAC-SHA256 key is derived
-* client-side using a domain-separated salt bound to the normalized username.
-*/
-var AUTH_SALT_PREFIX = "bole-fgbc-office-auth-v1:";
-var PBKDF2_ITERATIONS = 12e4;
 var USERNAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
 function normalizeUsername(raw) {
 	return raw.trim().replace(/^@+/, "").toLowerCase().replace(/\s+/g, "");
@@ -59573,19 +59601,6 @@ function isValidUsername(username) {
 }
 function bytesToHex(bytes) {
 	return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function deriveMemberLoginKey(username, password) {
-	const normalizedUser = normalizeUsername(username);
-	const enc = new TextEncoder();
-	const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveBits"]);
-	const saltBytes = enc.encode(`${AUTH_SALT_PREFIX}${normalizedUser}`);
-	const derivedBits = await crypto.subtle.deriveBits({
-		name: "PBKDF2",
-		salt: saltBytes,
-		iterations: PBKDF2_ITERATIONS,
-		hash: "SHA-256"
-	}, keyMaterial, 256);
-	return bytesToHex(new Uint8Array(derivedBits));
 }
 function generateMemberDocId() {
 	const bytes = /* @__PURE__ */ new Uint8Array(16);
@@ -61944,7 +61959,7 @@ var HomePage = ({ stats, pastorPost, departments, events, worshipSongs = [], dar
 															autoComplete: "username",
 															value: username,
 															onChange: (e) => setUsername(e.target.value),
-															placeholder: "bole.member ወይም name@gmail.com",
+															placeholder: "abebe.k ወይም name@gmail.com",
 															className: "spatial-input w-full min-h-[48px] pl-10 pr-4 py-2.5 rounded-2xl text-base sm:text-sm font-mono-num focus:outline-none"
 														})]
 													})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
@@ -74512,7 +74527,7 @@ var EASE_OUT = [
 	.3,
 	1
 ];
-var MemberPortal = ({ currentMember, isStaffPreview, allMembers = [], previewMemberId = null, onSelectPreviewMember, ambiance, darkMode, brightness, lightsOn, musicPlaying, worshipVideoUrl, onChangeBrightness, onToggleLights, onToggleMusic, onChangeAmbiance, pastorPost, events, worshipSongs = [], departments, deptMessages, directMessages, myReceipts, publicPrayers, myPrivatePrayers = [], myAmenPrayerIds = {}, prayerUnreadCount = 0, onMarkPrayersSeen, onRequestJoinDept, onPrayDailyTopic, onRsvpEvent, onSubmitTithe, onSubmitPrayer, onJoinPrayer, onMarkDirectMessageRead, onOpenBadge, onNotify }) => {
+var MemberPortal = ({ currentMember, isStaffPreview, allMembers = [], previewMemberId = null, onSelectPreviewMember, ambiance, darkMode, brightness, lightsOn, musicPlaying, worshipVideoUrl, onChangeBrightness, onToggleLights, onToggleMusic, onChangeAmbiance, pastorPost, events, worshipSongs = [], departments, deptMessages, directMessages, myReceipts, publicPrayers, myPrivatePrayers = [], myAmenPrayerIds = {}, prayerUnreadCount = 0, hasMoreDeptMessages = false, loadingMoreDeptMessages = false, onLoadMoreDeptMessages, hasMoreDirectMessages = false, loadingMoreDirectMessages = false, onLoadMoreDirectMessages, hasMorePublicPrayers = false, loadingMorePublicPrayers = false, onLoadMorePublicPrayers, hasMorePrivatePrayers = false, loadingMorePrivatePrayers = false, onLoadMorePrivatePrayers, onMarkPrayersSeen, onRequestJoinDept, onPrayDailyTopic, onRsvpEvent, onSubmitTithe, onSubmitPrayer, onJoinPrayer, onMarkDirectMessageRead, onOpenBadge, onNotify }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("home");
 	const nowTick = useNowTick(6e4);
 	const seenScope = currentMember?.id || "guest";
@@ -75571,9 +75586,9 @@ var MemberPortal = ({ currentMember, isStaffPreview, allMembers = [], previewMem
 					}) : approvedFeed.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "text-xs text-white/72 evening-muted py-4 text-center",
 						children: "በተቀላቀሉባቸው ዘርፎች ውስጥ እስካሁን አዲስ መልዕክት አልተላከም።"
-					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-3",
-						children: approvedFeed.map((msg) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						children: [approvedFeed.map((msg) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "glass-subtile rounded-2xl p-4 space-y-1.5 hover:border-[#7ee8d0]/45 transition-colors",
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -75600,7 +75615,16 @@ var MemberPortal = ({ currentMember, isStaffPreview, allMembers = [], previewMem
 									children: msg.body
 								})
 							]
-						}, msg.id))
+						}, msg.id)), hasMoreDeptMessages && onLoadMoreDeptMessages && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "pt-1 text-center",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								disabled: loadingMoreDeptMessages,
+								onClick: () => void onLoadMoreDeptMessages(),
+								className: "px-4 py-2 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#8ef0d6] cursor-pointer",
+								children: loadingMoreDeptMessages ? "በመጫን ላይ..." : "የቆዩ 20 ማስታወቂያዎች አሳይ"
+							})
+						})]
 					})]
 				})]
 			}),
@@ -75933,9 +75957,9 @@ var MemberPortal = ({ currentMember, isStaffPreview, allMembers = [], previewMem
 									className: "font-mono-num",
 									children: myPrivatePrayers.length
 								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "space-y-2",
-								children: activePrivatePrayers.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								children: [activePrivatePrayers.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "glass-subtile rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border border-[#fda4cf]/25",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "space-y-1 min-w-0",
@@ -75959,78 +75983,100 @@ var MemberPortal = ({ currentMember, isStaffPreview, allMembers = [], previewMem
 										className: `text-xs font-semibold whitespace-nowrap shrink-0 px-2.5 py-1 rounded-full ${p.prayed ? "bg-emerald-500/20 text-[#8ef0d6] border border-emerald-400/30" : "bg-white/10 text-amber-200 border border-white/15"}`,
 										children: p.prayed ? "መጋቢው ጸልየውበታል ✓" : "ለመጋቢው ደርሷል"
 									})]
-								}, p.id))
+								}, p.id)), hasMorePrivatePrayers && onLoadMorePrivatePrayers && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "pt-1 text-center",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										disabled: loadingMorePrivatePrayers,
+										onClick: () => void onLoadMorePrivatePrayers(),
+										className: "px-3.5 py-1.5 rounded-xl border border-[#fda4cf]/30 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#fda4cf] cursor-pointer",
+										children: loadingMorePrivatePrayers ? "በመጫን ላይ..." : "የቆዩ 20 የግል ጸሎቶች አሳይ"
+									})
+								})]
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "pt-1 space-y-3",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex flex-wrap items-center justify-between gap-2 text-xs text-white/62 evening-muted",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "font-semibold",
-									children: "የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ (በ24 ሰዓት ይጸዳል)"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "font-mono-num",
-									children: [activePublicPrayers.length, " ርዕሶች"]
-								})]
-							}), activePublicPrayers.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-								className: "text-xs text-white/72 evening-muted py-6 text-center",
-								children: "እስካሁን የተጋራ የጸሎት ርዕስ የለም — የመጀመሪያውን ይላኩ።"
-							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "grid grid-cols-1 md:grid-cols-2 gap-3.5",
-								children: activePublicPrayers.map((p) => {
-									const hasLiked = Boolean(myAmenPrayerIds[p.id]);
-									const count = Math.max(0, Number(p.amenCount || 0));
-									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(motion.div, {
-										whileHover: { y: -2 },
-										transition: { duration: .18 },
-										className: "glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "space-y-2",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center justify-between gap-2 text-xs text-white/62 evening-muted",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "font-semibold",
+										children: "የቅዱሳን የጋራ የጸሎት እና መልዕክት ግድግዳ (እስከ 1 ዓመት ይቆያል)"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "font-mono-num",
+										children: [activePublicPrayers.length, " ርዕሶች"]
+									})]
+								}),
+								activePublicPrayers.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-white/72 evening-muted py-6 text-center",
+									children: "እስካሁን የተጋራ የጸሎት ርዕስ የለም — የመጀመሪያውን ይላኩ።"
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-1 md:grid-cols-2 gap-3.5",
+									children: activePublicPrayers.map((p) => {
+										const hasLiked = Boolean(myAmenPrayerIds[p.id]);
+										const count = Math.max(0, Number(p.amenCount || 0));
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(motion.div, {
+											whileHover: { y: -2 },
+											transition: { duration: .18 },
+											className: "glass-subtile rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center justify-between gap-2 text-xs text-white/62 evening-muted",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "font-semibold text-white evening-heading truncate",
-													children: p.sender
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "whitespace-nowrap text-[11px]",
-													children: formatRemainingTime(p.createdAt, RETENTION_MS.prayer, nowTick)
+												className: "space-y-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center justify-between gap-2 text-xs text-white/62 evening-muted",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "font-semibold text-white evening-heading truncate",
+														children: p.sender
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "whitespace-nowrap text-[11px]",
+														children: formatRemainingTime(p.createdAt, RETENTION_MS.prayer, nowTick)
+													})]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "text-xs sm:text-sm text-white/95 evening-muted leading-relaxed whitespace-pre-line",
+													children: p.text
 												})]
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-												className: "text-xs sm:text-sm text-white/95 evening-muted leading-relaxed whitespace-pre-line",
-												children: p.text
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between gap-2 pt-3 border-t border-white/12 evening-divider",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-xs font-medium text-[#8ef0d6]",
+													children: p.prayed ? "መጋቢው ጸልየውበታል ✓" : "በጋራ እንጸልይ"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+													type: "button",
+													onClick: () => onJoinPrayer(p),
+													"aria-pressed": hasLiked,
+													title: hasLiked ? "የአሜን ምልክትዎን ለማንሳት ይጫኑ" : "አብሬ ጸልያለሁ / አሜን",
+													className: `min-h-[42px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${hasLiked ? "bg-rose-500/25 border-rose-400/70 text-rose-100 hover:bg-rose-500/35" : "bg-white/10 border-white/18 hover:border-[#fda4cf]/60 hover:bg-white/16 text-white"}`,
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Heart, { className: `w-3.5 h-3.5 transition-transform ${hasLiked ? "text-rose-400 fill-rose-400 scale-110" : "text-brand-rose"}` }),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: hasLiked ? "አሜን ብያለሁ" : "አሜን" }),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "font-mono-num",
+															children: [
+																"(",
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
+																	value: count,
+																	duration: 350
+																}),
+																")"
+															]
+														})
+													]
+												})]
 											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center justify-between gap-2 pt-3 border-t border-white/12 evening-divider",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "text-xs font-medium text-[#8ef0d6]",
-												children: p.prayed ? "መጋቢው ጸልየውበታል ✓" : "በጋራ እንጸልይ"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => onJoinPrayer(p),
-												"aria-pressed": hasLiked,
-												title: hasLiked ? "የአሜን ምልክትዎን ለማንሳት ይጫኑ" : "አብሬ ጸልያለሁ / አሜን",
-												className: `min-h-[42px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${hasLiked ? "bg-rose-500/25 border-rose-400/70 text-rose-100 hover:bg-rose-500/35" : "bg-white/10 border-white/18 hover:border-[#fda4cf]/60 hover:bg-white/16 text-white"}`,
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Heart, { className: `w-3.5 h-3.5 transition-transform ${hasLiked ? "text-rose-400 fill-rose-400 scale-110" : "text-brand-rose"}` }),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: hasLiked ? "አሜን ብያለሁ" : "አሜን" }),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "font-mono-num",
-														children: [
-															"(",
-															/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
-																value: count,
-																duration: 350
-															}),
-															")"
-														]
-													})
-												]
-											})]
-										})]
-									}, p.id);
+										}, p.id);
+									})
+								}),
+								hasMorePublicPrayers && onLoadMorePublicPrayers && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "pt-2 text-center",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										disabled: loadingMorePublicPrayers,
+										onClick: () => void onLoadMorePublicPrayers(),
+										className: "px-4 py-2 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#8ef0d6] cursor-pointer",
+										children: loadingMorePublicPrayers ? "በመጫን ላይ..." : "የቆዩ 20 የጸሎት ርዕሶች አሳይ"
+									})
 								})
-							})]
+							]
 						})
 					]
 				})]
@@ -76065,10 +76111,10 @@ var MemberPortal = ({ currentMember, isStaffPreview, allMembers = [], previewMem
 						children: "የግል የእረኝነት መልዕክቶችን ለማየት እባክዎ በአባልነት መለያዎ ይግቡ ወይም ከ\"መቅደስ\" ትር አባል ይምረጡ።"
 					}) : activeDirectMessages.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "text-xs text-white/72 evening-muted leading-relaxed py-6 text-center",
-						children: "እስካሁን ከዋና መጋቢው የተላከ የግል የእረኝነት መልዕክት የለም። አዲስ መልዕክት ሲላክልዎ ወዲያውኑ እዚህ ይታያል (በ24 ሰዓት ይጸዳል)።"
-					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						children: "እስካሁን ከዋና መጋቢው የተላከ የግል የእረኝነት መልዕክት የለም። አዲስ መልዕክት ሲላክልዎ ወዲያውኑ እዚህ ይታያል (እስከ 1 ዓመት ይቆያል)።"
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-3",
-						children: activeDirectMessages.map((dm) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						children: [activeDirectMessages.map((dm) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "glass-subtile rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "space-y-1.5",
@@ -76103,7 +76149,16 @@ var MemberPortal = ({ currentMember, isStaffPreview, allMembers = [], previewMem
 								className: "min-h-[42px] px-3.5 py-1.5 rounded-xl spatial-btn-rose text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors",
 								children: "አንብቤያለሁ"
 							})]
-						}, dm.id))
+						}, dm.id)), hasMoreDirectMessages && onLoadMoreDirectMessages && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "pt-1 text-center",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								disabled: loadingMoreDirectMessages,
+								onClick: () => void onLoadMoreDirectMessages(),
+								className: "px-4 py-2 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#8ef0d6] cursor-pointer",
+								children: loadingMoreDirectMessages ? "በመጫን ላይ..." : "የቆዩ 20 መልዕክቶች አሳይ"
+							})
+						})]
 					})]
 				})
 			})
@@ -110095,7 +110150,7 @@ var MemberInfoModal = ({ member, allMembers, departments, deptRoster, onClose, o
 	});
 };
 // src/components/PastorPortal.tsx
-var PastorPortal = ({ members, departments, departmentSecrets, pastorPost, events, worshipSongs = [], prayers, attendanceRecords, deptRoster = {}, ministryReports, expenses, onPublishPastorPost, onCreateEvent, onDeleteEvent, onCreateWorshipSong, onDeleteWorshipSong, onSeedStarterData, onUpdateDepartmentControl, onTogglePrayerPrayed, onSendDirectMessage, onUpdateMemberCare, onAcknowledgeReport, onMarkAttendanceSeen, onDecideExpense, onOpenPrintSheet, onOpenBadge, onCleanupExpiredData, onNotify }) => {
+var PastorPortal = ({ members, departments, departmentSecrets, pastorPost, events, worshipSongs = [], prayers, attendanceRecords, deptRoster = {}, ministryReports, expenses, onPublishPastorPost, onCreateEvent, onDeleteEvent, onCreateWorshipSong, onDeleteWorshipSong, hasMorePrayers = false, loadingMorePrayers = false, onLoadMorePrayers, onUpdateDepartmentControl, onTogglePrayerPrayed, onSendDirectMessage, onUpdateMemberCare, onAcknowledgeReport, onMarkAttendanceSeen, onDecideExpense, onOpenPrintSheet, onOpenBadge, onCleanupExpiredData, onNotify }) => {
 	const nowTick = useNowTick(6e4);
 	const [cleaningExpired, setCleaningExpired] = (0, import_react.useState)(false);
 	const [activeTab, setActiveTab] = (0, import_react.useState)("overview");
@@ -110123,7 +110178,6 @@ var PastorPortal = ({ members, departments, departmentSecrets, pastorPost, event
 	const [evtDescription, setEvtDescription] = (0, import_react.useState)("");
 	const [evtAllowRsvp, setEvtAllowRsvp] = (0, import_react.useState)(true);
 	const [savingEvent, setSavingEvent] = (0, import_react.useState)(false);
-	const [seedingStarter, setSeedingStarter] = (0, import_react.useState)(false);
 	const [songTitle, setSongTitle] = (0, import_react.useState)("");
 	const [songArtist, setSongArtist] = (0, import_react.useState)("");
 	const [songUrl, setSongUrl] = (0, import_react.useState)("");
@@ -110321,15 +110375,6 @@ var PastorPortal = ({ members, departments, departmentSecrets, pastorPost, event
 			setSavingSong(false);
 		}
 	};
-	const handleSeedClick = async () => {
-		if (!onSeedStarterData) return;
-		setSeedingStarter(true);
-		try {
-			await onSeedStarterData();
-		} finally {
-			setSeedingStarter(false);
-		}
-	};
 	const handleSendDm = async (e) => {
 		e.preventDefault();
 		if (!dmTarget || !dmText.trim()) return;
@@ -110406,25 +110451,6 @@ var PastorPortal = ({ members, departments, departmentSecrets, pastorPost, event
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
 		children: [
-			members.length === 0 && onSeedStarterData && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "glass-panel rounded-[28px] border-[#7ee8d0]/35 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "space-y-1",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-						className: "text-sm font-bold text-white flex items-center gap-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4 text-[#8ef0d6] shrink-0" }), "የቤተክርስቲያን ጅማሬ መረጃ (Starter Data) ገና አልገባም"]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-xs text-white/72 leading-relaxed",
-						children: "ሲስተሙ በዜሮ እንዳይጀምር የናሙና አባላትን (bole.member)፣ የጸሎት ርዕሶችን፣ ደረሰኞችን፣ ንብረቶችን እና መርሐ-ግብሮችን በአንድ ጠቅታ ያስገቡ።"
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					type: "button",
-					disabled: seedingStarter,
-					onClick: handleSeedClick,
-					className: "min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4" }), seedingStarter ? "መረጃ በመጫን ላይ..." : "ጅማሬ ናሙና መረጃ አስገባ"]
-				})]
-			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "glass-panel rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/12",
 				children: [
@@ -110849,9 +110875,9 @@ var PastorPortal = ({ members, departments, departmentSecrets, pastorPost, event
 						}), filteredPrayers.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "py-10 text-center text-xs text-white/62",
 							children: "የጸሎት ርዕስ የለም።"
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "space-y-2.5 max-h-72 overflow-y-auto pr-1",
-							children: filteredPrayers.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							children: [filteredPrayers.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-3.5 rounded-xl bg-white/[0.07] border border-white/12 flex items-start justify-between gap-3",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "space-y-1 min-w-0",
@@ -110893,7 +110919,16 @@ var PastorPortal = ({ members, departments, departmentSecrets, pastorPost, event
 									className: `px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${p.prayed ? "bg-emerald-600 text-white" : "bg-white/14 text-white/90 hover:bg-[#7ee8d0] hover:text-[#0c2b27]"}`,
 									children: p.prayed ? "ተጸልዮበታል ✓" : "ጸልያለሁ"
 								})]
-							}, p.id))
+							}, p.id)), hasMorePrayers && onLoadMorePrayers && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "pt-2 text-center",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									disabled: loadingMorePrayers,
+									onClick: () => void onLoadMorePrayers(),
+									className: "px-4 py-2 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#8ef0d6] cursor-pointer",
+									children: loadingMorePrayers ? "በመጫን ላይ..." : "የቆዩ 20 የጸሎት ርዕሶች አሳይ"
+								})
+							})]
 						})]
 					})]
 				})]
@@ -118014,7 +118049,7 @@ var CERTIFICATE_META = {
 		secondaryLabel: "የሚዛወሩበት ቤተክርስቲያን / ከተማ"
 	}
 };
-var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, nameRequests = [], passwordResetRequests = [], memberApplications = [], userUid = "", userEmail = "", onDecideApplication, onDeleteApplication, onSeedStarterData, onRegisterOfficeMember, registrationError, onClearRegistrationError, onResetMemberCredentials, onUpdateMember, onDeleteMember, onAddChurchAsset, onDeleteChurchAsset, onDecideNameRequest, onDecidePasswordResetRequest, onMarkMemberMustChangePassword, onOpenBadge, onNotify }) => {
+var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, nameRequests = [], passwordResetRequests = [], memberApplications = [], userUid = "", userEmail = "", onDecideApplication, onDeleteApplication, onRegisterOfficeMember, registrationError, onClearRegistrationError, onResetMemberCredentials, onUpdateMember, onDeleteMember, onAddChurchAsset, onDeleteChurchAsset, onDecideNameRequest, onDecidePasswordResetRequest, onMarkMemberMustChangePassword, onOpenBadge, onNotify }) => {
 	const [deskTab, setDeskTab] = (0, import_react.useState)("registry");
 	const [decidingReqId, setDecidingReqId] = (0, import_react.useState)(null);
 	const [decidingResetId, setDecidingResetId] = (0, import_react.useState)(null);
@@ -118022,7 +118057,6 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 	const pendingNameRequests = (0, import_react.useMemo)(() => nameRequests.filter((r) => r.status === "pending"), [nameRequests]);
 	const pendingResetRequests = (0, import_react.useMemo)(() => passwordResetRequests.filter((r) => r.status === "pending"), [passwordResetRequests]);
 	const totalPendingRequests = pendingNameRequests.length + pendingResetRequests.length;
-	const [seedingStarter, setSeedingStarter] = (0, import_react.useState)(false);
 	const [memberSubTab, setMemberSubTab] = (0, import_react.useState)("active");
 	const [showAppOptions, setShowAppOptions] = (0, import_react.useState)(false);
 	const [printableFormType, setPrintableFormType] = (0, import_react.useState)(null);
@@ -118377,15 +118411,6 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 			setSubmitting(false);
 		}
 	};
-	const handleSeedClick = async () => {
-		if (!onSeedStarterData) return;
-		setSeedingStarter(true);
-		try {
-			await onSeedStarterData();
-		} finally {
-			setSeedingStarter(false);
-		}
-	};
 	const openResetModal = (m) => {
 		const suffix = m.badgeCode.slice(-4) || String(Math.floor(1e3 + Math.random() * 9e3));
 		setResetTarget(m);
@@ -118715,25 +118740,6 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
 		children: [
-			members.length === 0 && onSeedStarterData && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "rounded-3xl border border-[#7ee8d0]/30 bg-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "space-y-1",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-						className: "text-sm font-bold text-white flex items-center gap-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4 text-[#8ef0d6] shrink-0" }), "የአባላት እና የንብረት መዝገብ ባዶ ነው"]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-xs text-white/72 leading-relaxed",
-						children: "በአንድ ጠቅታ የቦሌ አጥቢያ ናሙና አባላትን (bole.member)፣ ቀጠናዎችን እና ንብረቶችን ወደ ሲስተሙ ያስገቡ።"
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					type: "button",
-					disabled: seedingStarter,
-					onClick: handleSeedClick,
-					className: "min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4" }), seedingStarter ? "መረጃ በመጫን ላይ..." : "ጅማሬ ናሙና መረጃ አስገባ"]
-				})]
-			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "glass-panel rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/12",
 				children: [
@@ -122054,12 +122060,11 @@ var AdminChatExport = ({ userUid, onNotify }) => {
 	});
 };
 // src/components/AllAdminPortal.tsx
-var AllAdminPortal = ({ churchConfig, departments, departmentSecrets, userEmail, userUid, onSaveConfig, onNavigate, onSeedStarterData, onResetAllData, onNotify }) => {
+var AllAdminPortal = ({ churchConfig, departments, departmentSecrets, userEmail, userUid, onSaveConfig, onNavigate, onResetAllData, onNotify }) => {
 	const [pastorEmails, setPastorEmails] = (0, import_react.useState)("");
 	const [financeEmails, setFinanceEmails] = (0, import_react.useState)("");
 	const [membershipEmails, setMembershipEmails] = (0, import_react.useState)("");
 	const [saving, setSaving] = (0, import_react.useState)(false);
-	const [seedingStarter, setSeedingStarter] = (0, import_react.useState)(false);
 	const [confirmResetOpen, setConfirmResetOpen] = (0, import_react.useState)(false);
 	const [resettingAll, setResettingAll] = (0, import_react.useState)(false);
 	const [copiedKey, setCopiedKey] = (0, import_react.useState)(null);
@@ -122091,15 +122096,6 @@ var AllAdminPortal = ({ churchConfig, departments, departmentSecrets, userEmail,
 	const copyLink = (route, label) => {
 		const full = `${window.location.href.split("#")[0]}#/${route}`;
 		handleCopyText(`link-${route}`, full, `${label} (${full}) ተቀድቷል!`);
-	};
-	const handleSeedStarter = async () => {
-		if (!onSeedStarterData) return;
-		setSeedingStarter(true);
-		try {
-			await onSeedStarterData();
-		} finally {
-			setSeedingStarter(false);
-		}
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "max-w-5xl mx-auto space-y-6",
@@ -122157,20 +122153,14 @@ var AllAdminPortal = ({ churchConfig, departments, departmentSecrets, userEmail,
 										" መግቢያ ይወሰዳል። በጽህፈት ቤት ያልተመዘገበ ሰው መግባት አይችልም፤ አባላት የተሰጣቸውን Username እና Password ሲያስገቡ ብቻ ወደ ገጻቸው ይገባሉ።"
 									]
 								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "flex flex-wrap items-center gap-2.5 shrink-0",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: () => copyLink("member", "የምዕመናን መግቢያ ሊንክ"),
 									className: "min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shadow-sm cursor-pointer",
 									children: [copiedKey === "link-member" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-4 h-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-4 h-4" }), "የምዕመናን ሊንክ ኮፒ"]
-								}), onSeedStarterData && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									disabled: seedingStarter,
-									onClick: handleSeedStarter,
-									className: "min-h-[44px] px-4 py-2.5 rounded-xl border border-white/20 hover:bg-white/12 disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4 text-[#8ef0d6]" }), seedingStarter ? "በማስገባት ላይ..." : "ናሙና መረጃ አስገባ"]
-								})]
+								})
 							})]
 						})
 					}),
@@ -122426,21 +122416,15 @@ var AllAdminPortal = ({ churchConfig, departments, departmentSecrets, userEmail,
 							className: "text-xs text-white/75 leading-relaxed",
 							children: "ሲስተሙን እንደ አዲስ ለመጀመር ሁሉንም የተመዘገቡ አባላት፣ ጸሎቶች፣ ደረሰኞች፣ ወጪዎች፣ ንብረቶች፣ ሪፖርቶች፣ መዝሙሮች እና ጉባኤዎች ያጸዳል። የ10ሩ ህብረቶች መዋቅር እና የተፈቀዱ አድሚን ኢሜይሎች ግን ይጠበቃሉ።"
 						})]
-					}), !confirmResetOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					}), !confirmResetOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "flex flex-wrap items-center gap-2 shrink-0",
-						children: [onSeedStarterData && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
-							disabled: seedingStarter || resettingAll,
-							onClick: handleSeedStarter,
-							className: "min-h-[44px] px-4 py-2 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4" }), seedingStarter ? "በማስገባት ላይ..." : "ናሙና መረጃ አስገባ (Sample)"]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							disabled: seedingStarter || resettingAll,
+							disabled: resettingAll,
 							onClick: () => setConfirmResetOpen(true),
 							className: "min-h-[44px] px-4 py-2 rounded-xl border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-4 h-4" }), "ሁሉንም መረጃ 0 አድርግ"]
-						})]
+						})
 					})]
 				}), confirmResetOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "rounded-2xl border border-rose-400/40 bg-black/30 p-4 flex flex-wrap items-center justify-between gap-3",
@@ -122826,13 +122810,13 @@ var PublicApplicationView = () => {
 // src/components/CommunityChat.tsx
 var ONLINE_WINDOW_MS = 36e4;
 var HEARTBEAT_INTERVAL_MS = 3e5;
-var CHAT_PAGE_SIZE = 10;
+var CHAT_PAGE_SIZE = 20;
 var CHAT_MAX_CHARS = 500;
 var RATE_LIMIT_COOLDOWN_MS = 5e3;
 var RATE_LIMIT_WINDOW_MS = 6e4;
 var RATE_LIMIT_MAX_PER_MIN = 5;
-var GROUP_MESSAGE_TTL_MS = 18e5;
-var DM_MESSAGE_TTL_MS = 72e5;
+var GROUP_MESSAGE_TTL_MS = RETENTION_MS.groupChat;
+var DM_MESSAGE_TTL_MS = RETENTION_MS.directChat;
 function toMillis(ts) {
 	if (!ts) return 0;
 	if (typeof ts === "object" && ts !== null && "toMillis" in ts && typeof ts.toMillis === "function") return ts.toMillis();
@@ -123749,7 +123733,7 @@ var CommunityChat = ({ open, onClose, chatId, defaultDisplayName, defaultRoleLab
 									})]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "flex items-center justify-between px-2 text-[10px] text-white/50",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: activePeerId === "group" ? "ከፍተኛው 5 መልእክት/ደቂቃ · የጋራ ቻት ከ30 ደቂቃ በኋላ ይጸዳል" : "ከፍተኛው 5 መልእክት/ደቂቃ · የግል ቻት ከ2 ሰዓት በኋላ ይጸዳል" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: activePeerId === "group" ? "ከፍተኛው 5 መልእክት/ደቂቃ · የጋራ ቻት እስከ 1 ዓመት ይቆያል" : "ከፍተኛው 5 መልእክት/ደቂቃ · የግል ቻት እስከ 1 ዓመት ይቆያል" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 										className: composer.length >= 460 ? "text-amber-300 font-semibold" : "",
 										children: [
 											composer.length,
@@ -123783,6 +123767,13 @@ function parseBadgeHashId() {
 	const match = window.location.hash.match(/^#\/badge\/([a-zA-Z0-9_-]{1,128})$/);
 	return match ? decodeURIComponent(match[1]) : null;
 }
+var PAGE_SIZE = 20;
+var mergeUniqueById = (primary, secondary) => {
+	const map = /* @__PURE__ */ new Map();
+	secondary.forEach((item) => map.set(item.id, item));
+	primary.forEach((item) => map.set(item.id, item));
+	return sortDescByCreatedAt(Array.from(map.values()));
+};
 var sortDescByCreatedAt = (items) => {
 	const toMs = (ts) => {
 		if (!ts) return Date.now();
@@ -123886,6 +123877,25 @@ function AppContent() {
 	const [memberApplications, setMemberApplications] = (0, import_react.useState)([]);
 	const [myNameRequests, setMyNameRequests] = (0, import_react.useState)([]);
 	const [myPrivatePrayers, setMyPrivatePrayers] = (0, import_react.useState)([]);
+	const [olderDirectMessages, setOlderDirectMessages] = (0, import_react.useState)([]);
+	const [hasMoreDirectMessages, setHasMoreDirectMessages] = (0, import_react.useState)(false);
+	const [loadingMoreDirectMessages, setLoadingMoreDirectMessages] = (0, import_react.useState)(false);
+	const directMsgCursorRef = (0, import_react.useRef)(null);
+	const [olderPrayers, setOlderPrayers] = (0, import_react.useState)([]);
+	const [hasMorePrayers, setHasMorePrayers] = (0, import_react.useState)(false);
+	const [loadingMorePrayers, setLoadingMorePrayers] = (0, import_react.useState)(false);
+	const prayerCursorRef = (0, import_react.useRef)(null);
+	const [olderPrivatePrayers, setOlderPrivatePrayers] = (0, import_react.useState)([]);
+	const [hasMorePrivatePrayers, setHasMorePrivatePrayers] = (0, import_react.useState)(false);
+	const [loadingMorePrivatePrayers, setLoadingMorePrivatePrayers] = (0, import_react.useState)(false);
+	const privatePrayerCursorRef = (0, import_react.useRef)(null);
+	const [olderDeptMessages, setOlderDeptMessages] = (0, import_react.useState)(() => ALL_DEPT_IDS.reduce((acc, id) => {
+		acc[id] = [];
+		return acc;
+	}, {}));
+	const [hasMoreDeptMessages, setHasMoreDeptMessages] = (0, import_react.useState)({});
+	const [loadingMoreDeptMessages, setLoadingMoreDeptMessages] = (0, import_react.useState)(false);
+	const deptMsgCursorsRef = (0, import_react.useRef)({});
 	const [myAmenPrayerIds, setMyAmenPrayerIds] = (0, import_react.useState)({});
 	const [chatUnreadTimestamps, setChatUnreadTimestamps] = (0, import_react.useState)({
 		group: [],
@@ -124206,6 +124216,15 @@ function AppContent() {
 			setNameRequests([]);
 			setMyNameRequests([]);
 			setMyPrivatePrayers([]);
+			setOlderDirectMessages([]);
+			setHasMoreDirectMessages(false);
+			directMsgCursorRef.current = null;
+			setOlderPrayers([]);
+			setHasMorePrayers(false);
+			prayerCursorRef.current = null;
+			setOlderPrivatePrayers([]);
+			setHasMorePrivatePrayers(false);
+			privatePrayerCursorRef.current = null;
 			setMyAmenPrayerIds({});
 			checkedAmenIdsRef.current.clear();
 			setChatUnreadTimestamps({
@@ -124231,14 +124250,36 @@ function AppContent() {
 					} else setCurrentMember(data);
 				} else setCurrentMember(null);
 			}, (err) => console.warn(`Member ${activeMemberId} read skipped:`, err.message)));
-			unsubs.push(onSnapshot(query(collection(db, "members", activeMemberId, "direct_messages"), where("memberId", "==", activeMemberId)), (snap) => {
+			let dmFallbackUnsub = null;
+			setOlderDirectMessages([]);
+			directMsgCursorRef.current = null;
+			setHasMoreDirectMessages(false);
+			unsubs.push(onSnapshot(query(collection(db, "members", activeMemberId, "direct_messages"), where("memberId", "==", activeMemberId), orderBy$1("createdAt", "desc"), limit(PAGE_SIZE)), (snap) => {
 				const list = [];
 				snap.forEach((d) => list.push({
 					...d.data(),
 					id: d.id
 				}));
 				setDirectMessages(sortDescByCreatedAt(list));
-			}, (err) => console.warn("Direct messages read skipped:", err.message)));
+				if (snap.docs.length === PAGE_SIZE) {
+					directMsgCursorRef.current = directMsgCursorRef.current || snap.docs[snap.docs.length - 1];
+					setHasMoreDirectMessages(true);
+				} else setHasMoreDirectMessages(false);
+			}, (err) => {
+				console.warn("Direct messages ordered read fallback:", err.message);
+				dmFallbackUnsub = onSnapshot(query(collection(db, "members", activeMemberId, "direct_messages"), where("memberId", "==", activeMemberId), limit(PAGE_SIZE)), (snap) => {
+					const list = [];
+					snap.forEach((d) => list.push({
+						...d.data(),
+						id: d.id
+					}));
+					setDirectMessages(sortDescByCreatedAt(list));
+					setHasMoreDirectMessages(false);
+				}, (fbErr) => console.warn("Direct messages read skipped:", fbErr.message));
+			}));
+			unsubs.push(() => {
+				if (dmFallbackUnsub) dmFallbackUnsub();
+			});
 			unsubs.push(onSnapshot(query(collection(db, "receipts"), where("ownerUid", "==", activeMemberId), limit(50)), (snap) => {
 				const list = [];
 				snap.forEach((d) => list.push({
@@ -124255,7 +124296,11 @@ function AppContent() {
 				}));
 				setMyNameRequests(sortDescByCreatedAt(list));
 			}, (err) => console.warn("My name requests read skipped:", err.message)));
-			unsubs.push(onSnapshot(query(collection(db, "prayers"), where("authorUid", "==", activeMemberId), limit(50)), (snap) => {
+			let privPrayerFallbackUnsub = null;
+			setOlderPrivatePrayers([]);
+			privatePrayerCursorRef.current = null;
+			setHasMorePrivatePrayers(false);
+			unsubs.push(onSnapshot(query(collection(db, "prayers"), where("authorUid", "==", activeMemberId), orderBy$1("createdAt", "desc"), limit(PAGE_SIZE)), (snap) => {
 				const list = [];
 				snap.forEach((d) => {
 					const data = d.data();
@@ -124265,27 +124310,88 @@ function AppContent() {
 					});
 				});
 				setMyPrivatePrayers(sortDescByCreatedAt(list));
-			}, (err) => console.warn("My private prayers read skipped:", err.message)));
+				if (snap.docs.length === PAGE_SIZE) {
+					privatePrayerCursorRef.current = privatePrayerCursorRef.current || snap.docs[snap.docs.length - 1];
+					setHasMorePrivatePrayers(true);
+				} else setHasMorePrivatePrayers(false);
+			}, (err) => {
+				console.warn("My private prayers ordered read fallback:", err.message);
+				privPrayerFallbackUnsub = onSnapshot(query(collection(db, "prayers"), where("authorUid", "==", activeMemberId), limit(PAGE_SIZE)), (snap) => {
+					const list = [];
+					snap.forEach((d) => {
+						const data = d.data();
+						if (data.visibility === "pastor") list.push({
+							...data,
+							id: d.id
+						});
+					});
+					setMyPrivatePrayers(sortDescByCreatedAt(list));
+					setHasMorePrivatePrayers(false);
+				}, (fbErr) => console.warn("My private prayers read skipped:", fbErr.message));
+			}));
+			unsubs.push(() => {
+				if (privPrayerFallbackUnsub) privPrayerFallbackUnsub();
+			});
 		} else {
 			setMyNameRequests([]);
 			setMyPrivatePrayers([]);
+			setOlderPrivatePrayers([]);
+			privatePrayerCursorRef.current = null;
+			setHasMorePrivatePrayers(false);
 		}
-		if (isAnyAdmin) unsubs.push(onSnapshot(collection(db, "prayers"), (snap) => {
+		setOlderPrayers([]);
+		prayerCursorRef.current = null;
+		setHasMorePrayers(false);
+		let prayersFallbackUnsub = null;
+		if (isAnyAdmin) unsubs.push(onSnapshot(query(collection(db, "prayers"), orderBy$1("createdAt", "desc"), limit(PAGE_SIZE)), (snap) => {
 			const list = [];
 			snap.forEach((d) => list.push({
 				...d.data(),
 				id: d.id
 			}));
 			setPrayers(sortDescByCreatedAt(list));
-		}, (err) => console.warn("Admin prayers read skipped:", err.message)));
-		else unsubs.push(onSnapshot(query(collection(db, "prayers"), where("visibility", "==", "public")), (snap) => {
+			if (snap.docs.length === PAGE_SIZE) {
+				prayerCursorRef.current = prayerCursorRef.current || snap.docs[snap.docs.length - 1];
+				setHasMorePrayers(true);
+			} else setHasMorePrayers(false);
+		}, (err) => {
+			console.warn("Admin prayers ordered read fallback:", err.message);
+			prayersFallbackUnsub = onSnapshot(query(collection(db, "prayers"), limit(PAGE_SIZE)), (snap) => {
+				const list = [];
+				snap.forEach((d) => list.push({
+					...d.data(),
+					id: d.id
+				}));
+				setPrayers(sortDescByCreatedAt(list));
+				setHasMorePrayers(false);
+			}, (fbErr) => console.warn("Admin prayers read skipped:", fbErr.message));
+		}));
+		else unsubs.push(onSnapshot(query(collection(db, "prayers"), where("visibility", "==", "public"), orderBy$1("createdAt", "desc"), limit(PAGE_SIZE)), (snap) => {
 			const list = [];
 			snap.forEach((d) => list.push({
 				...d.data(),
 				id: d.id
 			}));
 			setPrayers(sortDescByCreatedAt(list));
-		}, (err) => console.warn("Public prayers read skipped:", err.message)));
+			if (snap.docs.length === PAGE_SIZE) {
+				prayerCursorRef.current = prayerCursorRef.current || snap.docs[snap.docs.length - 1];
+				setHasMorePrayers(true);
+			} else setHasMorePrayers(false);
+		}, (err) => {
+			console.warn("Public prayers ordered read fallback:", err.message);
+			prayersFallbackUnsub = onSnapshot(query(collection(db, "prayers"), where("visibility", "==", "public"), limit(PAGE_SIZE)), (snap) => {
+				const list = [];
+				snap.forEach((d) => list.push({
+					...d.data(),
+					id: d.id
+				}));
+				setPrayers(sortDescByCreatedAt(list));
+				setHasMorePrayers(false);
+			}, (fbErr) => console.warn("Public prayers read skipped:", fbErr.message));
+		}));
+		unsubs.push(() => {
+			if (prayersFallbackUnsub) prayersFallbackUnsub();
+		});
 		if (isAnyAdmin) {
 			unsubs.push(onSnapshot(doc(db, "church_config", "main"), (snap) => {
 				if (snap.exists()) {
@@ -124417,9 +124523,9 @@ function AppContent() {
 					group: groupTs
 				}));
 			};
-			unsubs.push(onSnapshot(query(collection(db, "chat_group_messages"), where("roomId", "==", "main"), orderBy$1("createdAt", "desc"), limit(25)), collectGroupTs, (err) => {
+			unsubs.push(onSnapshot(query(collection(db, "chat_group_messages"), where("roomId", "==", "main"), orderBy$1("createdAt", "desc"), limit(PAGE_SIZE)), collectGroupTs, (err) => {
 				console.warn("Chat group ordered badge read fallback:", err.message);
-				groupFallbackUnsub = onSnapshot(query(collection(db, "chat_group_messages"), where("roomId", "==", "main"), limit(25)), collectGroupTs, (fbErr) => console.warn("Chat group badge read skipped:", fbErr.message));
+				groupFallbackUnsub = onSnapshot(query(collection(db, "chat_group_messages"), where("roomId", "==", "main"), limit(PAGE_SIZE)), collectGroupTs, (fbErr) => console.warn("Chat group badge read skipped:", fbErr.message));
 			}));
 			unsubs.push(() => {
 				if (groupFallbackUnsub) groupFallbackUnsub();
@@ -124625,8 +124731,21 @@ function AppContent() {
 			});
 			return changed ? next : prev;
 		});
+		setOlderDeptMessages((prev) => {
+			let changed = false;
+			const next = { ...prev };
+			ALL_DEPT_IDS.forEach((id) => {
+				if (!allowedSet.has(id) && next[id].length > 0) {
+					next[id] = [];
+					delete deptMsgCursorsRef.current[id];
+					changed = true;
+				}
+			});
+			return changed ? next : prev;
+		});
 		if (allowedSet.size === 0) return;
-		const unsubs = Array.from(allowedSet).map((deptId) => onSnapshot(query(collection(db, "departments", deptId, "messages"), where("deptId", "==", deptId)), (snap) => {
+		const fallbacks = [];
+		const unsubs = Array.from(allowedSet).map((deptId) => onSnapshot(query(collection(db, "departments", deptId, "messages"), where("deptId", "==", deptId), orderBy$1("createdAt", "desc"), limit(PAGE_SIZE)), (snap) => {
 			const list = [];
 			snap.forEach((d) => list.push({
 				...d.data(),
@@ -124636,9 +124755,38 @@ function AppContent() {
 				...prev,
 				[deptId]: sortDescByCreatedAt(list)
 			}));
-		}, (err) => console.warn(`Dept ${deptId} messages read skipped:`, err.message)));
+			if (snap.docs.length === PAGE_SIZE) {
+				deptMsgCursorsRef.current[deptId] = deptMsgCursorsRef.current[deptId] || snap.docs[snap.docs.length - 1];
+				setHasMoreDeptMessages((prev) => ({
+					...prev,
+					[deptId]: true
+				}));
+			} else setHasMoreDeptMessages((prev) => ({
+				...prev,
+				[deptId]: false
+			}));
+		}, (err) => {
+			console.warn(`Dept ${deptId} ordered messages read fallback:`, err.message);
+			const fbUnsub = onSnapshot(query(collection(db, "departments", deptId, "messages"), where("deptId", "==", deptId), limit(PAGE_SIZE)), (snap) => {
+				const list = [];
+				snap.forEach((d) => list.push({
+					...d.data(),
+					id: d.id
+				}));
+				setDeptMessages((prev) => ({
+					...prev,
+					[deptId]: sortDescByCreatedAt(list)
+				}));
+				setHasMoreDeptMessages((prev) => ({
+					...prev,
+					[deptId]: false
+				}));
+			}, (fbErr) => console.warn(`Dept ${deptId} messages read skipped:`, fbErr.message));
+			fallbacks.push(fbUnsub);
+		}));
 		return () => {
 			unsubs.forEach((fn) => fn());
+			fallbacks.forEach((fn) => fn());
 		};
 	}, [
 		approvedDeptKey,
@@ -125425,12 +125573,152 @@ function AppContent() {
 			reportMutationError(err, OperationType.UPDATE, `members/${member.id}`, "የእረኝነት ክትትል ማዘመን");
 		}
 	};
+	const allDirectMessages = (0, import_react.useMemo)(() => mergeUniqueById(directMessages, olderDirectMessages), [directMessages, olderDirectMessages]);
+	const allPrayers = (0, import_react.useMemo)(() => mergeUniqueById(prayers, olderPrayers), [olderPrayers, prayers]);
+	const allPrivatePrayers = (0, import_react.useMemo)(() => mergeUniqueById(myPrivatePrayers, olderPrivatePrayers), [myPrivatePrayers, olderPrivatePrayers]);
+	const allDeptMessages = (0, import_react.useMemo)(() => {
+		const out = {};
+		ALL_DEPT_IDS.forEach((id) => {
+			out[id] = mergeUniqueById(deptMessages[id] || [], olderDeptMessages[id] || []);
+		});
+		return out;
+	}, [deptMessages, olderDeptMessages]);
+	const hasAnyMoreDeptMessages = (0, import_react.useMemo)(() => Object.values(hasMoreDeptMessages).some(Boolean), [hasMoreDeptMessages]);
+	const handleLoadMoreDirectMessages = (0, import_react.useCallback)(async () => {
+		if (!activeMemberId || !directMsgCursorRef.current || loadingMoreDirectMessages) return;
+		setLoadingMoreDirectMessages(true);
+		try {
+			const snap = await getDocs(query(collection(db, "members", activeMemberId, "direct_messages"), where("memberId", "==", activeMemberId), orderBy$1("createdAt", "desc"), startAfter(directMsgCursorRef.current), limit(PAGE_SIZE)));
+			const batch = [];
+			snap.forEach((d) => batch.push({
+				...d.data(),
+				id: d.id
+			}));
+			setOlderDirectMessages((prev) => mergeUniqueById(prev, batch));
+			if (snap.docs.length < PAGE_SIZE) {
+				setHasMoreDirectMessages(false);
+				directMsgCursorRef.current = null;
+			} else directMsgCursorRef.current = snap.docs[snap.docs.length - 1];
+		} catch (err) {
+			console.warn("Load more direct messages failed:", err);
+			showToast("የቆዩ መልዕክቶችን ማምጣት አልተቻለም።", true);
+		} finally {
+			setLoadingMoreDirectMessages(false);
+		}
+	}, [
+		activeMemberId,
+		loadingMoreDirectMessages,
+		showToast
+	]);
+	const handleLoadMorePrayers = (0, import_react.useCallback)(async () => {
+		if (!prayerCursorRef.current || loadingMorePrayers) return;
+		setLoadingMorePrayers(true);
+		try {
+			const snap = await getDocs(isAnyAdmin ? query(collection(db, "prayers"), orderBy$1("createdAt", "desc"), startAfter(prayerCursorRef.current), limit(PAGE_SIZE)) : query(collection(db, "prayers"), where("visibility", "==", "public"), orderBy$1("createdAt", "desc"), startAfter(prayerCursorRef.current), limit(PAGE_SIZE)));
+			const batch = [];
+			snap.forEach((d) => batch.push({
+				...d.data(),
+				id: d.id
+			}));
+			setOlderPrayers((prev) => mergeUniqueById(prev, batch));
+			if (snap.docs.length < PAGE_SIZE) {
+				setHasMorePrayers(false);
+				prayerCursorRef.current = null;
+			} else prayerCursorRef.current = snap.docs[snap.docs.length - 1];
+		} catch (err) {
+			console.warn("Load more prayers failed:", err);
+			showToast("የቆዩ የጸሎት ርዕሶችን ማምጣት አልተቻለም።", true);
+		} finally {
+			setLoadingMorePrayers(false);
+		}
+	}, [
+		isAnyAdmin,
+		loadingMorePrayers,
+		showToast
+	]);
+	const handleLoadMorePrivatePrayers = (0, import_react.useCallback)(async () => {
+		if (!activeMemberId || !privatePrayerCursorRef.current || loadingMorePrivatePrayers) return;
+		setLoadingMorePrivatePrayers(true);
+		try {
+			const snap = await getDocs(query(collection(db, "prayers"), where("authorUid", "==", activeMemberId), orderBy$1("createdAt", "desc"), startAfter(privatePrayerCursorRef.current), limit(PAGE_SIZE)));
+			const batch = [];
+			snap.forEach((d) => {
+				const data = d.data();
+				if (data.visibility === "pastor") batch.push({
+					...data,
+					id: d.id
+				});
+			});
+			setOlderPrivatePrayers((prev) => mergeUniqueById(prev, batch));
+			if (snap.docs.length < PAGE_SIZE) {
+				setHasMorePrivatePrayers(false);
+				privatePrayerCursorRef.current = null;
+			} else privatePrayerCursorRef.current = snap.docs[snap.docs.length - 1];
+		} catch (err) {
+			console.warn("Load more private prayers failed:", err);
+			showToast("የቆዩ የግል ጸሎቶችን ማምጣት አልተቻለም።", true);
+		} finally {
+			setLoadingMorePrivatePrayers(false);
+		}
+	}, [
+		activeMemberId,
+		loadingMorePrivatePrayers,
+		showToast
+	]);
+	const handleLoadMoreDeptMessages = (0, import_react.useCallback)(async () => {
+		if (loadingMoreDeptMessages) return;
+		const deptIds = Object.keys(hasMoreDeptMessages).filter((id) => hasMoreDeptMessages[id] && deptMsgCursorsRef.current[id]);
+		if (deptIds.length === 0) return;
+		setLoadingMoreDeptMessages(true);
+		try {
+			const nextOlder = {};
+			const nextHasMore = {};
+			await Promise.all(deptIds.map(async (deptId) => {
+				const cursor = deptMsgCursorsRef.current[deptId];
+				if (!cursor) return;
+				const snap = await getDocs(query(collection(db, "departments", deptId, "messages"), where("deptId", "==", deptId), orderBy$1("createdAt", "desc"), startAfter(cursor), limit(PAGE_SIZE)));
+				const batch = [];
+				snap.forEach((d) => batch.push({
+					...d.data(),
+					id: d.id
+				}));
+				nextOlder[deptId] = batch;
+				if (snap.docs.length < PAGE_SIZE) {
+					nextHasMore[deptId] = false;
+					deptMsgCursorsRef.current[deptId] = null;
+				} else {
+					nextHasMore[deptId] = true;
+					deptMsgCursorsRef.current[deptId] = snap.docs[snap.docs.length - 1];
+				}
+			}));
+			setOlderDeptMessages((prev) => {
+				const merged = { ...prev };
+				Object.keys(nextOlder).forEach((id) => {
+					merged[id] = mergeUniqueById(prev[id] || [], nextOlder[id] || []);
+				});
+				return merged;
+			});
+			setHasMoreDeptMessages((prev) => ({
+				...prev,
+				...nextHasMore
+			}));
+		} catch (err) {
+			console.warn("Load more dept messages failed:", err);
+			showToast("የቆዩ ማስታወቂያዎችን ማምጣት አልተቻለም።", true);
+		} finally {
+			setLoadingMoreDeptMessages(false);
+		}
+	}, [
+		hasMoreDeptMessages,
+		loadingMoreDeptMessages,
+		showToast
+	]);
 	const handleCleanupExpiredData = (0, import_react.useCallback)(async () => {
 		if (!user || !isPastor && !isAnyAdmin) return;
 		const now = Date.now();
 		let deletedCount = 0;
 		try {
-			const expiredPrayers = prayers.filter((p) => isExpired(p.createdAt, RETENTION_MS.prayer, now)).slice(0, 25);
+			const expiredPrayers = allPrayers.filter((p) => isExpired(p.createdAt, RETENTION_MS.prayer, now)).slice(0, 25);
 			for (const p of expiredPrayers) try {
 				const amenSnap = await getDocs(query(collection(db, "prayers", p.id, "amens"), limit(40)));
 				await Promise.all(amenSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
@@ -125457,10 +125745,10 @@ function AppContent() {
 			reportMutationError(err, OperationType.DELETE, "expired_cleanup", "ጊዜ ያለፈባቸውን መልዕክቶች ማጽዳት");
 		}
 	}, [
+		allPrayers,
 		deptMessages,
 		isAnyAdmin,
 		isPastor,
-		prayers,
 		reportMutationError,
 		showToast,
 		user
@@ -126273,398 +126561,6 @@ function AppContent() {
 			return false;
 		}
 	};
-	const handleSeedStarterData = async () => {
-		if (!user || !isAnyAdmin) return;
-		const skipped = [];
-		const safeSeed = async (label, fn) => {
-			try {
-				await fn();
-			} catch (err) {
-				const code = typeof err === "object" && err !== null && "code" in err ? String(err.code || "err") : "err";
-				console.warn(`Seed step skipped (${label}):`, err);
-				skipped.push(`${label}:${code}`);
-			}
-		};
-		const seedMemberSafe = async (memberId, fullDoc, legacyDept, legacyAbs) => {
-			const ref = doc(db, "members", memberId);
-			if ((await getDoc(ref)).exists()) return;
-			try {
-				await setDoc(ref, fullDoc);
-			} catch (err) {
-				if ((typeof err === "object" && err !== null && "code" in err ? String(err.code || "") : "") === "permission-denied") {
-					const coreDoc = { ...fullDoc };
-					delete coreDoc.zone;
-					delete coreDoc.householdName;
-					delete coreDoc.hasSmartphone;
-					delete coreDoc.baptized;
-					delete coreDoc.spiritualStage;
-					delete coreDoc.careStatus;
-					delete coreDoc.pastoralNotes;
-					coreDoc.deptStatus = legacyDept;
-					coreDoc.absences = legacyAbs;
-					await setDoc(ref, coreDoc);
-				} else throw err;
-			}
-		};
-		await user.getIdToken(true).catch(() => {});
-		await safeSeed("pastor_post", async () => {
-			const postRef = doc(db, "church_content", "pastor_post");
-			try {
-				await setDoc(postRef, {
-					...SAMPLE_PASTOR_POST,
-					updatedBy: user.uid,
-					updatedAt: serverTimestamp()
-				});
-			} catch {
-				await setDoc(postRef, {
-					title: SAMPLE_PASTOR_POST.title,
-					verse: SAMPLE_PASTOR_POST.verse,
-					body: SAMPLE_PASTOR_POST.body,
-					weeklyProgram: SAMPLE_PASTOR_POST.weeklyProgram,
-					specialProgram: SAMPLE_PASTOR_POST.specialProgram,
-					announcement: SAMPLE_PASTOR_POST.announcement,
-					prayer: SAMPLE_PASTOR_POST.prayer,
-					updatedBy: user.uid,
-					updatedAt: serverTimestamp()
-				});
-			}
-		});
-		await safeSeed("church_events", async () => {
-			for (const ev of SAMPLE_CHURCH_EVENTS) {
-				const evRef = doc(db, "church_events", ev.id);
-				if (!(await getDoc(evRef)).exists()) await setDoc(evRef, {
-					title: ev.title,
-					category: ev.category,
-					dateLabel: ev.dateLabel,
-					location: ev.location,
-					speaker: ev.speaker || "",
-					description: ev.description || "",
-					allowRsvp: ev.allowRsvp !== false,
-					rsvpCount: ev.rsvpCount,
-					declinedCount: ev.declinedCount || 0,
-					createdByUid: user.uid,
-					createdAt: serverTimestamp(),
-					updatedAt: serverTimestamp()
-				});
-			}
-		});
-		const m1Id = "m_00000000000000000000000000000001";
-		const m2Id = "m_00000000000000000000000000000002";
-		const m3Id = "m_00000000000000000000000000000003";
-		await safeSeed("members", async () => {
-			const loginKey = await deriveMemberLoginKey("bole.member", "Bole@2026");
-			await seedMemberSafe(m1Id, {
-				id: m1Id,
-				badgeCode: "FGBC-OFF-2026",
-				ownerUid: user.uid,
-				fullName: "ዳዊት ተስፋዬ",
-				phone: "0911223344",
-				address: "ቦሌ መድኃኔዓለም",
-				zone: BOLE_ZONES[0],
-				householdName: "የተስፋዬ ቤተሰብ",
-				hasSmartphone: true,
-				baptized: true,
-				spiritualStage: "ደቀ መዝሙር",
-				careStatus: "none",
-				pastoralNotes: "",
-				username: "bole.member",
-				active: true,
-				hasCredentials: true,
-				registrationType: "Office (ጽህፈት ቤት)",
-				deptStatus: {
-					...EMPTY_DEPT_STATUS,
-					youth: "approved",
-					bible_study: "approved"
-				},
-				absences: { ...ZERO_ABSENCES },
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			}, {
-				choir: "none",
-				youth: "approved",
-				deacons: "none",
-				children: "none"
-			}, {
-				choir: 0,
-				youth: 0,
-				deacons: 0,
-				children: 0
-			});
-			await setDoc(doc(db, "member_logins", loginKey), {
-				memberId: m1Id,
-				username: "bole.member",
-				badgeCode: "FGBC-OFF-2026",
-				active: true,
-				issuedByUid: user.uid,
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-			await setDoc(doc(db, "member_auth_index", m1Id), {
-				memberId: m1Id,
-				username: "bole.member",
-				loginKey,
-				updatedAt: serverTimestamp()
-			});
-			await seedMemberSafe(m2Id, {
-				id: m2Id,
-				badgeCode: "FGBC-OFF-2027",
-				ownerUid: user.uid,
-				fullName: "ሳራ መኮንን",
-				phone: "0912457890",
-				address: "ቦሌ ሚካኤል",
-				zone: BOLE_ZONES[1],
-				householdName: "የመኮንን ቤተሰብ",
-				hasSmartphone: true,
-				baptized: true,
-				spiritualStage: "አገልጋይ",
-				careStatus: "none",
-				pastoralNotes: "",
-				active: true,
-				hasCredentials: false,
-				registrationType: "Office (ጽህፈት ቤት)",
-				deptStatus: {
-					...EMPTY_DEPT_STATUS,
-					worship_choir: "approved",
-					prayer: "approved"
-				},
-				absences: { ...ZERO_ABSENCES },
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			}, {
-				choir: "approved",
-				youth: "none",
-				deacons: "none",
-				children: "none"
-			}, {
-				choir: 0,
-				youth: 0,
-				deacons: 0,
-				children: 0
-			});
-			await seedMemberSafe(m3Id, {
-				id: m3Id,
-				badgeCode: "FGBC-OFF-2028",
-				ownerUid: user.uid,
-				fullName: "አቶ በቀለ ደምሴ",
-				phone: "0913784512",
-				address: "ገርጂ ዩኒቲ አካባቢ",
-				zone: BOLE_ZONES[2],
-				householdName: "የአቶ በቀለ ቤተሰብ",
-				hasSmartphone: false,
-				baptized: true,
-				spiritualStage: "ደቀ መዝሙር",
-				careStatus: "illness",
-				pastoralNotes: "በቦሌ ቀጠና 3 በየሳምንቱ የእረኝነት እና የጸሎት ጉብኝት ክትትል የሚደረግላቸው",
-				active: true,
-				hasCredentials: false,
-				registrationType: "Offline (ጽህፈት ቤት)",
-				deptStatus: {
-					...EMPTY_DEPT_STATUS,
-					fathers: "approved",
-					prayer: "pending"
-				},
-				absences: { ...ZERO_ABSENCES },
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			}, {
-				choir: "none",
-				youth: "none",
-				deacons: "approved",
-				children: "none"
-			}, {
-				choir: 0,
-				youth: 0,
-				deacons: 0,
-				children: 0
-			});
-		});
-		await safeSeed("prayers", async () => {
-			const p1Ref = doc(db, "prayers", "seed_prayer_1");
-			if (!(await getDoc(p1Ref)).exists()) await setDoc(p1Ref, {
-				authorUid: user.uid,
-				sender: "ዳዊት ተስፋዬ",
-				isAnonymous: false,
-				memberDepts: ["youth"],
-				text: "በቦሌ አጥቢያ ለሚደረገው የወጣቶች የወንጌል ስርጭትና የመንፈሳዊ መነቃቃት ፕሮግራም እግዚአብሔር ጸጋውን እንዲያበዛልን እንጸልይ።",
-				visibility: "public",
-				amenCount: 1,
-				prayed: false,
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-			const p2Ref = doc(db, "prayers", "seed_prayer_2");
-			if (!(await getDoc(p2Ref)).exists()) await setDoc(p2Ref, {
-				authorUid: user.uid,
-				sender: "ሳራ መኮንን",
-				isAnonymous: false,
-				memberDepts: ["choir"],
-				text: "ለቤተክርስቲያናችን የታመሙ ቅዱሳን ፈውስ እና ለቤተሰቦቻችን ሰላም ከልብ እንጸልይ።",
-				visibility: "public",
-				amenCount: 1,
-				prayed: false,
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-		});
-		await safeSeed("receipts", async () => {
-			const r1Ref = doc(db, "receipts", "FT260410BL01");
-			if (!(await getDoc(r1Ref)).exists()) {
-				await setDoc(r1Ref, {
-					ownerUid: m1Id,
-					memberId: m1Id,
-					memberName: "ዳዊት ተስፋዬ",
-					phone: "0911223344",
-					method: "CBE Mobile",
-					type: "አስራት (Tithe)",
-					amount: 4500,
-					ref: "FT260410BL01",
-					status: "pending",
-					createdAt: serverTimestamp(),
-					updatedAt: serverTimestamp()
-				});
-				await updateDoc(r1Ref, {
-					status: "verified",
-					updatedAt: serverTimestamp()
-				});
-			}
-			const r2Ref = doc(db, "receipts", "TB260412BL02");
-			if (!(await getDoc(r2Ref)).exists()) await setDoc(r2Ref, {
-				ownerUid: m2Id,
-				memberId: m2Id,
-				memberName: "ሳራ መኮንን",
-				phone: "0912457890",
-				method: "Telebirr",
-				type: "መባ (Offering)",
-				amount: 1200,
-				ref: "TB260412BL02",
-				status: "pending",
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-		});
-		await safeSeed("church_assets", async () => {
-			const a1Ref = doc(db, "church_assets", "seed_asset_1");
-			if (!(await getDoc(a1Ref)).exists()) await setDoc(a1Ref, {
-				name: "ዋና አዳራሽ ድምጽ ማጉያ ሲስተም",
-				category: "የድምጽ እና ሚዲያ መሳሪያዎች",
-				quantity: 4,
-				condition: "ጥሩ (Good)",
-				location: "ዋናው አዳራሽ",
-				serialOrTag: "BL-AUD-01",
-				recordedByUid: user.uid,
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-			const a2Ref = doc(db, "church_assets", "seed_asset_2");
-			if (!(await getDoc(a2Ref)).exists()) await setDoc(a2Ref, {
-				name: "የፕሮጀክተር እና LED ስክሪን",
-				category: "የድምጽ እና ሚዲያ መሳሪያዎች",
-				quantity: 2,
-				condition: "አዲስ (New)",
-				location: "ሚዲያ ቡዝ",
-				serialOrTag: "BL-VID-02",
-				recordedByUid: user.uid,
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-		});
-		await safeSeed("attendance", async () => {
-			const attRef = doc(db, "attendance", "seed_attendance_1");
-			if (!(await getDoc(attRef)).exists()) await setDoc(attRef, {
-				deptId: "youth",
-				eventName: "የቅዳሜ የወጣቶች ህብረት",
-				eventDate: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
-				presentCount: 64,
-				absentCount: 6,
-				recordedByUid: user.uid,
-				createdAt: serverTimestamp()
-			});
-		});
-		await safeSeed("ministry_reports", async () => {
-			const repRef = doc(db, "ministry_reports", "seed_report_1");
-			if (!(await getDoc(repRef)).exists()) await setDoc(repRef, {
-				deptId: "youth",
-				deptName: "የወጣቶች ህብረት",
-				leaderName: "ወንድም ሳሙኤል አበበ",
-				submittedByUid: user.uid,
-				title: "የወሩ የወጣቶች የቃል ጥናትና የወንጌል ስርጭት ሪፖርት",
-				summary: "በዚህ ወር በየሳምንቱ ከ60 በላይ ወጣቶች በመጽሐፍ ቅዱስ ጥናትና በጸሎት ጊዜ ተሳትፈዋል፤ 4 አዲስ ወጣቶች ወደ ህብረቱ ተቀላቅለዋል።",
-				attendanceAvg: 64,
-				needs: "ለአዲስ አማኞች የመጽሐፍ ቅዱስ ማስተማሪያ መጽሐፍት ድጋፍ",
-				acknowledged: false,
-				pastorNote: "",
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-		});
-		await safeSeed("church_expenses", async () => {
-			const expRef = doc(db, "church_expenses", "seed_expense_1");
-			if (!(await getDoc(expRef)).exists()) await setDoc(expRef, {
-				title: "የድምጽ መሳሪያ ጥገናና ማስተካከያ",
-				category: "የአዳራሽ ጥገና",
-				amount: 2500,
-				beneficiary: "የቦሌ ሚዲያ ቡድን",
-				note: "ለእሁድ አምልኮ አገልግሎት የተዘጋጀ",
-				status: "pending_pastor",
-				requestedByUid: user.uid,
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-		});
-		await safeSeed("chat_welcome", async () => {
-			const profRef = doc(db, "chat_profiles", user.uid);
-			if (!(await getDoc(profRef)).exists()) await setDoc(profRef, {
-				chatId: user.uid,
-				displayName: user.displayName || "የቦሌ አጥቢያ መቆጣጠሪያ",
-				roleLabel: "መቆጣጠሪያ",
-				bio: "የቦሌ አጥቢያ የህብረት ቻት እንኳን በደህና መጡ",
-				joined: true,
-				allowDm: true,
-				lastSeenAt: serverTimestamp(),
-				createdAt: serverTimestamp(),
-				updatedAt: serverTimestamp()
-			});
-			const msgRef = doc(db, "chat_group_messages", "seed_welcome_1");
-			if (!(await getDoc(msgRef)).exists()) await setDoc(msgRef, {
-				roomId: "main",
-				senderId: user.uid,
-				senderName: user.displayName || "የቦሌ አጥቢያ መቆጣጠሪያ",
-				roleLabel: "መቆጣጠሪያ",
-				text: "እንኳን ወደ ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ የጋራ ህብረት ቻት በደህና መጡ! እርስ በርሳችን በፍቅርና በጸሎት እንበረታ።",
-				createdAt: serverTimestamp()
-			});
-		});
-		const seededStats = {
-			memberCount: Math.max(members.length, 3),
-			departmentCount: departments.length,
-			prayerCount: Math.max(prayers.length, 2),
-			attendanceCount: Math.max(attendanceRecords.length, 1),
-			verifiedReceiptsCount: Math.max(receipts.filter((r) => r.status === "verified").length, 1),
-			smartphoneCount: Math.max(members.filter((m) => m.hasSmartphone !== false).length, 2),
-			nonSmartphoneCount: Math.max(members.filter((m) => m.hasSmartphone === false).length, 1)
-		};
-		lastSyncedStatsRef.current = JSON.stringify(seededStats);
-		setPublicStats(seededStats);
-		await safeSeed("church_stats", async () => {
-			try {
-				await setDoc(doc(db, "church_stats", "public"), {
-					...seededStats,
-					updatedAt: serverTimestamp()
-				});
-			} catch {
-				await setDoc(doc(db, "church_stats", "public"), {
-					memberCount: seededStats.memberCount,
-					departmentCount: seededStats.departmentCount,
-					prayerCount: seededStats.prayerCount,
-					attendanceCount: seededStats.attendanceCount,
-					verifiedReceiptsCount: seededStats.verifiedReceiptsCount,
-					updatedAt: serverTimestamp()
-				});
-			}
-		});
-		if (skipped.length === 0) showToast("የናሙና መረጃዎች በሙሉ ተሞልተዋል! የአባል መግቢያ፡ bole.member / Bole@2026");
-		else showToast(`አብዛኛው ናሙና ተሞልቷል፤ የታለፉ (${skipped.length})፡ ${skipped.slice(0, 4).join(", ")}`, true);
-	};
 	const handleSaveChurchConfig = async (config) => {
 		try {
 			const norm = (arr) => Array.isArray(arr) ? Array.from(new Set(arr.map((e) => String(e).trim().toLowerCase()).filter(Boolean))).slice(0, 10) : [];
@@ -126803,6 +126699,21 @@ function AppContent() {
 				dmA: [],
 				dmB: []
 			});
+			setOlderDirectMessages([]);
+			setHasMoreDirectMessages(false);
+			directMsgCursorRef.current = null;
+			setOlderPrayers([]);
+			setHasMorePrayers(false);
+			prayerCursorRef.current = null;
+			setOlderPrivatePrayers([]);
+			setHasMorePrivatePrayers(false);
+			privatePrayerCursorRef.current = null;
+			setOlderDeptMessages(ALL_DEPT_IDS.reduce((acc, id) => {
+				acc[id] = [];
+				return acc;
+			}, {}));
+			setHasMoreDeptMessages({});
+			deptMsgCursorsRef.current = {};
 			setDeptMessages(ALL_DEPT_IDS.reduce((acc, id) => {
 				acc[id] = [];
 				return acc;
@@ -126861,8 +126772,8 @@ function AppContent() {
 	const financeBadgeCount = (0, import_react.useMemo)(() => receipts.filter((r) => r.status === "pending").length + churchExpenses.filter((e) => e.status === "pending_pastor").length, [churchExpenses, receipts]);
 	const secretariatBadgeCount = (0, import_react.useMemo)(() => nameRequests.filter((r) => r.status === "pending").length + passwordResetRequests.filter((r) => r.status === "pending").length, [nameRequests, passwordResetRequests]);
 	const nowTick = useNowTick(6e4);
-	const memberUnreadDmCount = (0, import_react.useMemo)(() => directMessages.filter((m) => !m.read && !isExpired(m.createdAt, RETENTION_MS.directMessage, nowTick)).length, [directMessages, nowTick]);
-	const publicPrayers = (0, import_react.useMemo)(() => prayers.filter((p) => p.visibility !== "pastor" && !isExpired(p.createdAt, RETENTION_MS.prayer, nowTick)), [nowTick, prayers]);
+	const memberUnreadDmCount = (0, import_react.useMemo)(() => allDirectMessages.filter((m) => !m.read && !isExpired(m.createdAt, RETENTION_MS.directMessage, nowTick)).length, [allDirectMessages, nowTick]);
+	const publicPrayers = (0, import_react.useMemo)(() => allPrayers.filter((p) => p.visibility !== "pastor" && !isExpired(p.createdAt, RETENTION_MS.prayer, nowTick)), [allPrayers, nowTick]);
 	(0, import_react.useEffect)(() => {
 		const myUid = activeMemberId || user?.uid;
 		if (!authReady || !myUid || publicPrayers.length === 0) return;
@@ -127314,13 +127225,25 @@ function AppContent() {
 							events: churchEvents,
 							worshipSongs,
 							departments,
-							deptMessages,
-							directMessages,
+							deptMessages: allDeptMessages,
+							directMessages: allDirectMessages,
 							myReceipts,
 							publicPrayers,
-							myPrivatePrayers,
+							myPrivatePrayers: allPrivatePrayers,
 							myAmenPrayerIds,
 							prayerUnreadCount: memberPrayerUnreadCount,
+							hasMoreDeptMessages: hasAnyMoreDeptMessages,
+							loadingMoreDeptMessages,
+							onLoadMoreDeptMessages: handleLoadMoreDeptMessages,
+							hasMoreDirectMessages,
+							loadingMoreDirectMessages,
+							onLoadMoreDirectMessages: handleLoadMoreDirectMessages,
+							hasMorePublicPrayers: hasMorePrayers,
+							loadingMorePublicPrayers: loadingMorePrayers,
+							onLoadMorePublicPrayers: handleLoadMorePrayers,
+							hasMorePrivatePrayers,
+							loadingMorePrivatePrayers,
+							onLoadMorePrivatePrayers: handleLoadMorePrivatePrayers,
 							onMarkPrayersSeen: handleMarkPrayersSeen,
 							onRequestJoinDept: handleRequestJoinDept,
 							onPrayDailyTopic: handlePrayDailyTopic,
@@ -127339,7 +127262,7 @@ function AppContent() {
 							pastorPost,
 							events: churchEvents,
 							worshipSongs,
-							prayers,
+							prayers: allPrayers,
 							attendanceRecords,
 							deptRoster,
 							ministryReports,
@@ -127349,7 +127272,9 @@ function AppContent() {
 							onDeleteEvent: handleDeleteEvent,
 							onCreateWorshipSong: handleCreateWorshipSong,
 							onDeleteWorshipSong: handleDeleteWorshipSong,
-							onSeedStarterData: handleSeedStarterData,
+							hasMorePrayers,
+							loadingMorePrayers,
+							onLoadMorePrayers: handleLoadMorePrayers,
 							onUpdateDepartmentControl: handleUpdateDepartmentControl,
 							onTogglePrayerPrayed: handleTogglePrayerPrayed,
 							onSendDirectMessage: handleSendDirectMessage,
@@ -127369,10 +127294,10 @@ function AppContent() {
 							assignedDeptIds: leaderDeptIds,
 							departments,
 							departmentSecrets,
-							deptMessages,
+							deptMessages: allDeptMessages,
 							deptRoster,
 							members: isAnyAdmin ? membersWithRoster : [],
-							prayers,
+							prayers: allPrayers,
 							attendanceRecords,
 							ministryReports,
 							onDecideMemberJoin: handleDecideMemberJoin,
@@ -127405,7 +127330,6 @@ function AppContent() {
 							userEmail: user?.email || "",
 							onDecideApplication: handleDecideApplication,
 							onDeleteApplication: handleDeleteApplication,
-							onSeedStarterData: handleSeedStarterData,
 							onRegisterOfficeMember: handleRegisterOfficeMember,
 							registrationError,
 							onClearRegistrationError: () => setRegistrationError(null),
@@ -127428,7 +127352,6 @@ function AppContent() {
 							userUid: user?.uid || "",
 							onSaveConfig: handleSaveChurchConfig,
 							onNavigate: navigateTo,
-							onSeedStarterData: handleSeedStarterData,
 							onResetAllData: handleResetAllData,
 							onNotify: showToast
 						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AccessDeniedPanel, { onSignOut: handleSignOut }))

@@ -34,7 +34,6 @@ import {
   Search,
   Send,
   Smartphone,
-  Sparkles,
   Trash2,
   UserX,
   Users,
@@ -108,7 +107,9 @@ interface PastorPortalProps {
     note?: string;
   }) => Promise<void>;
   onDeleteWorshipSong?: (songId: string) => Promise<void>;
-  onSeedStarterData?: () => Promise<void>;
+  hasMorePrayers?: boolean;
+  loadingMorePrayers?: boolean;
+  onLoadMorePrayers?: () => Promise<void>;
   onUpdateDepartmentControl: (
     deptId: DeptId,
     leader: string,
@@ -143,7 +144,9 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   onDeleteEvent,
   onCreateWorshipSong,
   onDeleteWorshipSong,
-  onSeedStarterData,
+  hasMorePrayers = false,
+  loadingMorePrayers = false,
+  onLoadMorePrayers,
   onUpdateDepartmentControl,
   onTogglePrayerPrayed,
   onSendDirectMessage,
@@ -187,7 +190,6 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
   const [evtDescription, setEvtDescription] = useState('');
   const [evtAllowRsvp, setEvtAllowRsvp] = useState(true);
   const [savingEvent, setSavingEvent] = useState(false);
-  const [seedingStarter, setSeedingStarter] = useState(false);
 
   // Daily Worship Song Manager State
   const [songTitle, setSongTitle] = useState('');
@@ -445,16 +447,6 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
     }
   };
 
-  const handleSeedClick = async () => {
-    if (!onSeedStarterData) return;
-    setSeedingStarter(true);
-    try {
-      await onSeedStarterData();
-    } finally {
-      setSeedingStarter(false);
-    }
-  };
-
   const handleSendDm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!dmTarget || !dmText.trim()) return;
@@ -527,29 +519,6 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
 
   return (
     <div className="space-y-6">
-      {members.length === 0 && onSeedStarterData && (
-        <div className="glass-panel rounded-[28px] border-[#7ee8d0]/35 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#8ef0d6] shrink-0" />
-              የቤተክርስቲያን ጅማሬ መረጃ (Starter Data) ገና አልገባም
-            </p>
-            <p className="text-xs text-white/72 leading-relaxed">
-              ሲስተሙ በዜሮ እንዳይጀምር የናሙና አባላትን (bole.member)፣ የጸሎት ርዕሶችን፣ ደረሰኞችን፣ ንብረቶችን እና መርሐ-ግብሮችን በአንድ ጠቅታ ያስገቡ።
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={seedingStarter}
-            onClick={handleSeedClick}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs"
-          >
-            <Sparkles className="w-4 h-4" />
-            {seedingStarter ? 'መረጃ በመጫን ላይ...' : 'ጅማሬ ናሙና መረጃ አስገባ'}
-          </button>
-        </div>
-      )}
-
       {/* 4-COLUMN ARCHITECTURAL EXECUTIVE KPI STRIP */}
       <div className="glass-panel rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/12">
         <button
@@ -894,6 +863,18 @@ export const PastorPortal: React.FC<PastorPortalProps> = ({
                       </button>
                     </div>
                   ))}
+                  {hasMorePrayers && onLoadMorePrayers && (
+                    <div className="pt-2 text-center">
+                      <button
+                        type="button"
+                        disabled={loadingMorePrayers}
+                        onClick={() => void onLoadMorePrayers()}
+                        className="px-4 py-2 rounded-xl border border-white/20 bg-white/8 hover:bg-white/15 disabled:opacity-60 text-xs font-semibold text-[#8ef0d6] cursor-pointer"
+                      >
+                        {loadingMorePrayers ? 'በመጫን ላይ...' : 'የቆዩ 20 የጸሎት ርዕሶች አሳይ'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </section>

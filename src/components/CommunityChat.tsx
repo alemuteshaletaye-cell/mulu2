@@ -35,6 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import { db } from '../firebase';
+import { RETENTION_MS } from '../utils/retention';
 
 interface ChatProfile {
   chatId: string;
@@ -95,13 +96,13 @@ interface CommunityChatProps {
 
 const ONLINE_WINDOW_MS = 6 * 60 * 1000;
 const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000; // 5 min (cuts write cost ~4x vs 75s)
-const CHAT_PAGE_SIZE = 10;
+const CHAT_PAGE_SIZE = 20;
 const CHAT_MAX_CHARS = 500;
 const RATE_LIMIT_COOLDOWN_MS = 5000; // Min 5s between messages
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // Max 5 messages per minute
 const RATE_LIMIT_MAX_PER_MIN = 5;
-const GROUP_MESSAGE_TTL_MS = 30 * 60 * 1000; // 30 minutes
-const DM_MESSAGE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+const GROUP_MESSAGE_TTL_MS = RETENTION_MS.groupChat; // 1 year
+const DM_MESSAGE_TTL_MS = RETENTION_MS.directChat; // 1 year
 
 function toMillis(ts: unknown): number {
   if (!ts) return 0;
@@ -1259,8 +1260,8 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
                 <div className="flex items-center justify-between px-2 text-[10px] text-white/50">
                   <span>
                     {activePeerId === 'group'
-                      ? 'ከፍተኛው 5 መልእክት/ደቂቃ · የጋራ ቻት ከ30 ደቂቃ በኋላ ይጸዳል'
-                      : 'ከፍተኛው 5 መልእክት/ደቂቃ · የግል ቻት ከ2 ሰዓት በኋላ ይጸዳል'}
+                      ? 'ከፍተኛው 5 መልእክት/ደቂቃ · የጋራ ቻት እስከ 1 ዓመት ይቆያል'
+                      : 'ከፍተኛው 5 መልእክት/ደቂቃ · የግል ቻት እስከ 1 ዓመት ይቆያል'}
                   </span>
                   <span className={composer.length >= 460 ? 'text-amber-300 font-semibold' : ''}>
                     {composer.length}/{CHAT_MAX_CHARS}

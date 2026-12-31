@@ -8,7 +8,6 @@ import {
   Save,
   Settings,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -23,7 +22,6 @@ interface AllAdminPortalProps {
   userUid: string;
   onSaveConfig: (config: Omit<ChurchConfig, 'updatedAt'>) => Promise<void>;
   onNavigate: (route: PortalRoute) => void;
-  onSeedStarterData?: () => Promise<void>;
   onResetAllData?: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -36,7 +34,6 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
   userUid,
   onSaveConfig,
   onNavigate,
-  onSeedStarterData,
   onResetAllData,
   onNotify,
 }) => {
@@ -44,7 +41,6 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
   const [financeEmails, setFinanceEmails] = useState('');
   const [membershipEmails, setMembershipEmails] = useState('');
   const [saving, setSaving] = useState(false);
-  const [seedingStarter, setSeedingStarter] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [resettingAll, setResettingAll] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -87,16 +83,6 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
     const baseUrl = window.location.href.split('#')[0];
     const full = `${baseUrl}#/${route}`;
     handleCopyText(`link-${route}`, full, `${label} (${full}) ተቀድቷል!`);
-  };
-
-  const handleSeedStarter = async () => {
-    if (!onSeedStarterData) return;
-    setSeedingStarter(true);
-    try {
-      await onSeedStarterData();
-    } finally {
-      setSeedingStarter(false);
-    }
   };
 
   const portals: { route: PortalRoute; title: string; subtitle: string }[] = [
@@ -176,18 +162,6 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
                 )}
                 የምዕመናን ሊንክ ኮፒ
               </button>
-
-              {onSeedStarterData && (
-                <button
-                  type="button"
-                  disabled={seedingStarter}
-                  onClick={handleSeedStarter}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-white/20 hover:bg-white/12 disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4 text-[#8ef0d6]" />
-                  {seedingStarter ? 'በማስገባት ላይ...' : 'ናሙና መረጃ አስገባ'}
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -442,20 +416,9 @@ export const AllAdminPortal: React.FC<AllAdminPortalProps> = ({
 
             {!confirmResetOpen && (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {onSeedStarterData && (
-                  <button
-                    type="button"
-                    disabled={seedingStarter || resettingAll}
-                    onClick={handleSeedStarter}
-                    className="min-h-[44px] px-4 py-2 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    {seedingStarter ? 'በማስገባት ላይ...' : 'ናሙና መረጃ አስገባ (Sample)'}
-                  </button>
-                )}
                 <button
                   type="button"
-                  disabled={seedingStarter || resettingAll}
+                  disabled={resettingAll}
                   onClick={() => setConfirmResetOpen(true)}
                   className="min-h-[44px] px-4 py-2 rounded-xl border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                 >

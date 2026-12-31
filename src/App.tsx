@@ -5,6 +5,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentData,
   getDoc,
   getDocFromServer,
   getDocs,
@@ -14,8 +15,10 @@ import {
   onSnapshot,
   orderBy,
   query,
+  QueryDocumentSnapshot,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
   writeBatch,
@@ -79,8 +82,6 @@ import {
   PastorPost,
   PortalRoute,
   PrayerRequest,
-  SAMPLE_CHURCH_EVENTS,
-  SAMPLE_PASTOR_POST,
   SpiritualStage,
   TitheReceipt,
   VALIDATION_LIMITS,
@@ -101,7 +102,6 @@ import {
 } from './utils/firebaseMemberAuth';
 import { RETENTION_MS, isExpired, useNowTick } from './utils/retention';
 import {
-  deriveMemberLoginKey,
   generateMemberDocId,
   isValidUsername,
   normalizeUsername,
@@ -151,6 +151,18 @@ function parseBadgeHashId(): string | null {
   const match = window.location.hash.match(/^#\/badge\/([a-zA-Z0-9_-]{1,128})$/);
   return match ? decodeURIComponent(match[1]) : null;
 }
+
+const PAGE_SIZE = 20;
+
+const mergeUniqueById = <T extends { id: string; createdAt?: unknown }>(
+  primary: T[],
+  secondary: T[]
+): T[] => {
+  const map = new Map<string, T>();
+  secondary.forEach((item) => map.set(item.id, item));
+  primary.forEach((item) => map.set(item.id, item));
+  return sortDescByCreatedAt(Array.from(map.values()));
+};
 
 const sortDescByCreatedAt = <T extends { createdAt?: unknown }>(items: T[]): T[] => {
   const toMs = (ts: unknown): number => {
@@ -285,6 +297,34 @@ function AppContent() {
   const [memberApplications, setMemberApplications] = useState<MemberApplication[]>([]);
   const [myNameRequests, setMyNameRequests] = useState<NameCorrectionRequest[]>([]);
   const [myPrivatePrayers, setMyPrivatePrayers] = useState<PrayerRequest[]>([]);
+  const [olderDirectMessages, setOlderDirectMessages] = useState<DirectMessage[]>([]);
+  const [hasMoreDirectMessages, setHasMoreDirectMessages] = useState(false);
+  const [loadingMoreDirectMessages, setLoadingMoreDirectMessages] = useState(false);
+  const directMsgCursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+
+  const [olderPrayers, setOlderPrayers] = useState<PrayerRequest[]>([]);
+  const [hasMorePrayers, setHasMorePrayers] = useState(false);
+  const [loadingMorePrayers, setLoadingMorePrayers] = useState(false);
+  const prayerCursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+
+  const [olderPrivatePrayers, setOlderPrivatePrayers] = useState<PrayerRequest[]>([]);
+  const [hasMorePrivatePrayers, setHasMorePrivatePrayers] = useState(false);
+  const [loadingMorePrivatePrayers, setLoadingMorePrivatePrayers] = useState(false);
+  const privatePrayerCursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+
+  const [olderDeptMessages, setOlderDeptMessages] = useState<Record<DeptId, DepartmentMessage[]>>(() =>
+    ALL_DEPT_IDS.reduce(
+      (acc, id) => {
+        acc[id] = [];
+        return acc;
+      },
+      {} as Record<DeptId, DepartmentMessage[]>
+    )
+  );
+  const [hasMoreDeptMessages, setHasMoreDeptMessages] = useState<Partial<Record<DeptId, boolean>>>({});
+  const [loadingMoreDeptMessages, setLoadingMoreDeptMessages] = useState(false);
+  const deptMsgCursorsRef = useRef<Partial<Record<DeptId, QueryDocumentSnapshot<DocumentData> | null>>>({});
+
   const [myAmenPrayerIds, setMyAmenPrayerIds] = useState<Record<string, boolean>>({});
   const [chatUnreadTimestamps, setChatUnreadTimestamps] = useState<{
     group: number[];
@@ -707,6 +747,15 @@ function AppContent() {
       setNameRequests([]);
       setMyNameRequests([]);
       setMyPrivatePrayers([]);
+      setOlderDirectMessages([]);
+      setHasMoreDirectMessages(false);
+      directMsgCursorRef.current = null;
+      setOlderPrayers([]);
+      setHasMorePrayers(false);
+      prayerCursorRef.current = null;
+      setOlderPrivatePrayers([]);
+      setHasMorePrivatePrayers(false);
+      privatePrayerCursorRef.current = null;
       setMyAmenPrayerIds({});
       checkedAmenIdsRef.current.clear();
       setChatUnreadTimestamps({ group: [], dmA: [], dmB: [] });
@@ -739,20 +788,51 @@ function AppContent() {
         )
       );
 
+      let dmFallbackUnsub: (() => void) | null = null;
+      setOlderDirectMessages([]);
+      directMsgCursorRef.current = null;
+      setHasMoreDirectMessages(false);
       unsubs.push(
         onSnapshot(
           query(
             collection(db, 'members', activeMemberId, 'direct_messages'),
-            where('memberId', '==', activeMemberId)
+            where('memberId', '==', activeMemberId),
+            orderBy('createdAt', 'desc'),
+            limit(PAGE_SIZE)
           ),
           (snap) => {
             const list: DirectMessage[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as DirectMessage), id: d.id }));
             setDirectMessages(sortDescByCreatedAt(list));
+            if (snap.docs.length === PAGE_SIZE) {
+              directMsgCursorRef.current = directMsgCursorRef.current || snap.docs[snap.docs.length - 1];
+              setHasMoreDirectMessages(true);
+            } else {
+              setHasMoreDirectMessages(false);
+            }
           },
-          (err) => console.warn('Direct messages read skipped:', err.message)
+          (err) => {
+            console.warn('Direct messages ordered read fallback:', err.message);
+            dmFallbackUnsub = onSnapshot(
+              query(
+                collection(db, 'members', activeMemberId, 'direct_messages'),
+                where('memberId', '==', activeMemberId),
+                limit(PAGE_SIZE)
+              ),
+              (snap) => {
+                const list: DirectMessage[] = [];
+                snap.forEach((d) => list.push({ ...(d.data() as DirectMessage), id: d.id }));
+                setDirectMessages(sortDescByCreatedAt(list));
+                setHasMoreDirectMessages(false);
+              },
+              (fbErr) => console.warn('Direct messages read skipped:', fbErr.message)
+            );
+          }
         )
       );
+      unsubs.push(() => {
+        if (dmFallbackUnsub) dmFallbackUnsub();
+      });
 
       unsubs.push(
         onSnapshot(
@@ -784,12 +864,17 @@ function AppContent() {
         )
       );
 
+      let privPrayerFallbackUnsub: (() => void) | null = null;
+      setOlderPrivatePrayers([]);
+      privatePrayerCursorRef.current = null;
+      setHasMorePrivatePrayers(false);
       unsubs.push(
         onSnapshot(
           query(
             collection(db, 'prayers'),
             where('authorUid', '==', activeMemberId),
-            limit(50)
+            orderBy('createdAt', 'desc'),
+            limit(PAGE_SIZE)
           ),
           (snap) => {
             const list: PrayerRequest[] = [];
@@ -800,41 +885,127 @@ function AppContent() {
               }
             });
             setMyPrivatePrayers(sortDescByCreatedAt(list));
+            if (snap.docs.length === PAGE_SIZE) {
+              privatePrayerCursorRef.current =
+                privatePrayerCursorRef.current || snap.docs[snap.docs.length - 1];
+              setHasMorePrivatePrayers(true);
+            } else {
+              setHasMorePrivatePrayers(false);
+            }
           },
-          (err) => console.warn('My private prayers read skipped:', err.message)
+          (err) => {
+            console.warn('My private prayers ordered read fallback:', err.message);
+            privPrayerFallbackUnsub = onSnapshot(
+              query(
+                collection(db, 'prayers'),
+                where('authorUid', '==', activeMemberId),
+                limit(PAGE_SIZE)
+              ),
+              (snap) => {
+                const list: PrayerRequest[] = [];
+                snap.forEach((d) => {
+                  const data = d.data() as PrayerRequest;
+                  if (data.visibility === 'pastor') {
+                    list.push({ ...data, id: d.id });
+                  }
+                });
+                setMyPrivatePrayers(sortDescByCreatedAt(list));
+                setHasMorePrivatePrayers(false);
+              },
+              (fbErr) => console.warn('My private prayers read skipped:', fbErr.message)
+            );
+          }
         )
       );
+      unsubs.push(() => {
+        if (privPrayerFallbackUnsub) privPrayerFallbackUnsub();
+      });
     } else {
       setMyNameRequests([]);
       setMyPrivatePrayers([]);
+      setOlderPrivatePrayers([]);
+      privatePrayerCursorRef.current = null;
+      setHasMorePrivatePrayers(false);
     }
 
-    // 2. Prayers (Admins see all; Members see public prayer wall)
+    // 2. Prayers (Latest 20 live + cursor pagination; Admins/Pastors see all; Members see public only)
+    setOlderPrayers([]);
+    prayerCursorRef.current = null;
+    setHasMorePrayers(false);
+    let prayersFallbackUnsub: (() => void) | null = null;
     if (isAnyAdmin) {
       unsubs.push(
         onSnapshot(
-          collection(db, 'prayers'),
+          query(collection(db, 'prayers'), orderBy('createdAt', 'desc'), limit(PAGE_SIZE)),
           (snap) => {
             const list: PrayerRequest[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as PrayerRequest), id: d.id }));
             setPrayers(sortDescByCreatedAt(list));
+            if (snap.docs.length === PAGE_SIZE) {
+              prayerCursorRef.current = prayerCursorRef.current || snap.docs[snap.docs.length - 1];
+              setHasMorePrayers(true);
+            } else {
+              setHasMorePrayers(false);
+            }
           },
-          (err) => console.warn('Admin prayers read skipped:', err.message)
+          (err) => {
+            console.warn('Admin prayers ordered read fallback:', err.message);
+            prayersFallbackUnsub = onSnapshot(
+              query(collection(db, 'prayers'), limit(PAGE_SIZE)),
+              (snap) => {
+                const list: PrayerRequest[] = [];
+                snap.forEach((d) => list.push({ ...(d.data() as PrayerRequest), id: d.id }));
+                setPrayers(sortDescByCreatedAt(list));
+                setHasMorePrayers(false);
+              },
+              (fbErr) => console.warn('Admin prayers read skipped:', fbErr.message)
+            );
+          }
         )
       );
     } else {
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'prayers'), where('visibility', '==', 'public')),
+          query(
+            collection(db, 'prayers'),
+            where('visibility', '==', 'public'),
+            orderBy('createdAt', 'desc'),
+            limit(PAGE_SIZE)
+          ),
           (snap) => {
             const list: PrayerRequest[] = [];
             snap.forEach((d) => list.push({ ...(d.data() as PrayerRequest), id: d.id }));
             setPrayers(sortDescByCreatedAt(list));
+            if (snap.docs.length === PAGE_SIZE) {
+              prayerCursorRef.current = prayerCursorRef.current || snap.docs[snap.docs.length - 1];
+              setHasMorePrayers(true);
+            } else {
+              setHasMorePrayers(false);
+            }
           },
-          (err) => console.warn('Public prayers read skipped:', err.message)
+          (err) => {
+            console.warn('Public prayers ordered read fallback:', err.message);
+            prayersFallbackUnsub = onSnapshot(
+              query(
+                collection(db, 'prayers'),
+                where('visibility', '==', 'public'),
+                limit(PAGE_SIZE)
+              ),
+              (snap) => {
+                const list: PrayerRequest[] = [];
+                snap.forEach((d) => list.push({ ...(d.data() as PrayerRequest), id: d.id }));
+                setPrayers(sortDescByCreatedAt(list));
+                setHasMorePrayers(false);
+              },
+              (fbErr) => console.warn('Public prayers read skipped:', fbErr.message)
+            );
+          }
         )
       );
     }
+    unsubs.push(() => {
+      if (prayersFallbackUnsub) prayersFallbackUnsub();
+    });
 
     // 3. Admin-only collections
     if (isAnyAdmin) {
@@ -1039,7 +1210,7 @@ function AppContent() {
             collection(db, 'chat_group_messages'),
             where('roomId', '==', 'main'),
             orderBy('createdAt', 'desc'),
-            limit(25)
+            limit(PAGE_SIZE)
           ),
           collectGroupTs,
           (err) => {
@@ -1048,7 +1219,7 @@ function AppContent() {
               query(
                 collection(db, 'chat_group_messages'),
                 where('roomId', '==', 'main'),
-                limit(25)
+                limit(PAGE_SIZE)
               ),
               collectGroupTs,
               (fbErr) => console.warn('Chat group badge read skipped:', fbErr.message)
@@ -1267,20 +1438,63 @@ function AppContent() {
       });
       return changed ? next : prev;
     });
+    setOlderDeptMessages((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      ALL_DEPT_IDS.forEach((id) => {
+        if (!allowedSet.has(id) && next[id].length > 0) {
+          next[id] = [];
+          delete deptMsgCursorsRef.current[id];
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
     if (allowedSet.size === 0) return;
+    const fallbacks: Array<() => void> = [];
     const unsubs = Array.from(allowedSet).map((deptId) =>
       onSnapshot(
-        query(collection(db, 'departments', deptId, 'messages'), where('deptId', '==', deptId)),
+        query(
+          collection(db, 'departments', deptId, 'messages'),
+          where('deptId', '==', deptId),
+          orderBy('createdAt', 'desc'),
+          limit(PAGE_SIZE)
+        ),
         (snap) => {
           const list: DepartmentMessage[] = [];
           snap.forEach((d) => list.push({ ...(d.data() as DepartmentMessage), id: d.id }));
           setDeptMessages((prev) => ({ ...prev, [deptId]: sortDescByCreatedAt(list) }));
+          if (snap.docs.length === PAGE_SIZE) {
+            deptMsgCursorsRef.current[deptId] =
+              deptMsgCursorsRef.current[deptId] || snap.docs[snap.docs.length - 1];
+            setHasMoreDeptMessages((prev) => ({ ...prev, [deptId]: true }));
+          } else {
+            setHasMoreDeptMessages((prev) => ({ ...prev, [deptId]: false }));
+          }
         },
-        (err) => console.warn(`Dept ${deptId} messages read skipped:`, err.message)
+        (err) => {
+          console.warn(`Dept ${deptId} ordered messages read fallback:`, err.message);
+          const fbUnsub = onSnapshot(
+            query(
+              collection(db, 'departments', deptId, 'messages'),
+              where('deptId', '==', deptId),
+              limit(PAGE_SIZE)
+            ),
+            (snap) => {
+              const list: DepartmentMessage[] = [];
+              snap.forEach((d) => list.push({ ...(d.data() as DepartmentMessage), id: d.id }));
+              setDeptMessages((prev) => ({ ...prev, [deptId]: sortDescByCreatedAt(list) }));
+              setHasMoreDeptMessages((prev) => ({ ...prev, [deptId]: false }));
+            },
+            (fbErr) => console.warn(`Dept ${deptId} messages read skipped:`, fbErr.message)
+          );
+          fallbacks.push(fbUnsub);
+        }
       )
     );
     return () => {
       unsubs.forEach((fn) => fn());
+      fallbacks.forEach((fn) => fn());
     };
   }, [approvedDeptKey, authReady, isAuthenticated]);
 
@@ -2337,13 +2551,193 @@ function AppContent() {
     }
   };
 
+  const allDirectMessages = useMemo(
+    () => mergeUniqueById(directMessages, olderDirectMessages),
+    [directMessages, olderDirectMessages]
+  );
+
+  const allPrayers = useMemo(
+    () => mergeUniqueById(prayers, olderPrayers),
+    [olderPrayers, prayers]
+  );
+
+  const allPrivatePrayers = useMemo(
+    () => mergeUniqueById(myPrivatePrayers, olderPrivatePrayers),
+    [myPrivatePrayers, olderPrivatePrayers]
+  );
+
+  const allDeptMessages = useMemo(() => {
+    const out = {} as Record<DeptId, DepartmentMessage[]>;
+    ALL_DEPT_IDS.forEach((id) => {
+      out[id] = mergeUniqueById(deptMessages[id] || [], olderDeptMessages[id] || []);
+    });
+    return out;
+  }, [deptMessages, olderDeptMessages]);
+
+  const hasAnyMoreDeptMessages = useMemo(
+    () => Object.values(hasMoreDeptMessages).some(Boolean),
+    [hasMoreDeptMessages]
+  );
+
+  const handleLoadMoreDirectMessages = useCallback(async () => {
+    if (!activeMemberId || !directMsgCursorRef.current || loadingMoreDirectMessages) return;
+    setLoadingMoreDirectMessages(true);
+    try {
+      const snap = await getDocs(
+        query(
+          collection(db, 'members', activeMemberId, 'direct_messages'),
+          where('memberId', '==', activeMemberId),
+          orderBy('createdAt', 'desc'),
+          startAfter(directMsgCursorRef.current),
+          limit(PAGE_SIZE)
+        )
+      );
+      const batch: DirectMessage[] = [];
+      snap.forEach((d) => batch.push({ ...(d.data() as DirectMessage), id: d.id }));
+      setOlderDirectMessages((prev) => mergeUniqueById(prev, batch));
+      if (snap.docs.length < PAGE_SIZE) {
+        setHasMoreDirectMessages(false);
+        directMsgCursorRef.current = null;
+      } else {
+        directMsgCursorRef.current = snap.docs[snap.docs.length - 1];
+      }
+    } catch (err) {
+      console.warn('Load more direct messages failed:', err);
+      showToast('የቆዩ መልዕክቶችን ማምጣት አልተቻለም።', true);
+    } finally {
+      setLoadingMoreDirectMessages(false);
+    }
+  }, [activeMemberId, loadingMoreDirectMessages, showToast]);
+
+  const handleLoadMorePrayers = useCallback(async () => {
+    if (!prayerCursorRef.current || loadingMorePrayers) return;
+    setLoadingMorePrayers(true);
+    try {
+      const q = isAnyAdmin
+        ? query(
+            collection(db, 'prayers'),
+            orderBy('createdAt', 'desc'),
+            startAfter(prayerCursorRef.current),
+            limit(PAGE_SIZE)
+          )
+        : query(
+            collection(db, 'prayers'),
+            where('visibility', '==', 'public'),
+            orderBy('createdAt', 'desc'),
+            startAfter(prayerCursorRef.current),
+            limit(PAGE_SIZE)
+          );
+      const snap = await getDocs(q);
+      const batch: PrayerRequest[] = [];
+      snap.forEach((d) => batch.push({ ...(d.data() as PrayerRequest), id: d.id }));
+      setOlderPrayers((prev) => mergeUniqueById(prev, batch));
+      if (snap.docs.length < PAGE_SIZE) {
+        setHasMorePrayers(false);
+        prayerCursorRef.current = null;
+      } else {
+        prayerCursorRef.current = snap.docs[snap.docs.length - 1];
+      }
+    } catch (err) {
+      console.warn('Load more prayers failed:', err);
+      showToast('የቆዩ የጸሎት ርዕሶችን ማምጣት አልተቻለም።', true);
+    } finally {
+      setLoadingMorePrayers(false);
+    }
+  }, [isAnyAdmin, loadingMorePrayers, showToast]);
+
+  const handleLoadMorePrivatePrayers = useCallback(async () => {
+    if (!activeMemberId || !privatePrayerCursorRef.current || loadingMorePrivatePrayers) return;
+    setLoadingMorePrivatePrayers(true);
+    try {
+      const snap = await getDocs(
+        query(
+          collection(db, 'prayers'),
+          where('authorUid', '==', activeMemberId),
+          orderBy('createdAt', 'desc'),
+          startAfter(privatePrayerCursorRef.current),
+          limit(PAGE_SIZE)
+        )
+      );
+      const batch: PrayerRequest[] = [];
+      snap.forEach((d) => {
+        const data = d.data() as PrayerRequest;
+        if (data.visibility === 'pastor') {
+          batch.push({ ...data, id: d.id });
+        }
+      });
+      setOlderPrivatePrayers((prev) => mergeUniqueById(prev, batch));
+      if (snap.docs.length < PAGE_SIZE) {
+        setHasMorePrivatePrayers(false);
+        privatePrayerCursorRef.current = null;
+      } else {
+        privatePrayerCursorRef.current = snap.docs[snap.docs.length - 1];
+      }
+    } catch (err) {
+      console.warn('Load more private prayers failed:', err);
+      showToast('የቆዩ የግል ጸሎቶችን ማምጣት አልተቻለም።', true);
+    } finally {
+      setLoadingMorePrivatePrayers(false);
+    }
+  }, [activeMemberId, loadingMorePrivatePrayers, showToast]);
+
+  const handleLoadMoreDeptMessages = useCallback(async () => {
+    if (loadingMoreDeptMessages) return;
+    const deptIds = (Object.keys(hasMoreDeptMessages) as DeptId[]).filter(
+      (id) => hasMoreDeptMessages[id] && deptMsgCursorsRef.current[id]
+    );
+    if (deptIds.length === 0) return;
+    setLoadingMoreDeptMessages(true);
+    try {
+      const nextOlder: Partial<Record<DeptId, DepartmentMessage[]>> = {};
+      const nextHasMore: Partial<Record<DeptId, boolean>> = {};
+      await Promise.all(
+        deptIds.map(async (deptId) => {
+          const cursor = deptMsgCursorsRef.current[deptId];
+          if (!cursor) return;
+          const snap = await getDocs(
+            query(
+              collection(db, 'departments', deptId, 'messages'),
+              where('deptId', '==', deptId),
+              orderBy('createdAt', 'desc'),
+              startAfter(cursor),
+              limit(PAGE_SIZE)
+            )
+          );
+          const batch: DepartmentMessage[] = [];
+          snap.forEach((d) => batch.push({ ...(d.data() as DepartmentMessage), id: d.id }));
+          nextOlder[deptId] = batch;
+          if (snap.docs.length < PAGE_SIZE) {
+            nextHasMore[deptId] = false;
+            deptMsgCursorsRef.current[deptId] = null;
+          } else {
+            nextHasMore[deptId] = true;
+            deptMsgCursorsRef.current[deptId] = snap.docs[snap.docs.length - 1];
+          }
+        })
+      );
+      setOlderDeptMessages((prev) => {
+        const merged = { ...prev };
+        (Object.keys(nextOlder) as DeptId[]).forEach((id) => {
+          merged[id] = mergeUniqueById(prev[id] || [], nextOlder[id] || []);
+        });
+        return merged;
+      });
+      setHasMoreDeptMessages((prev) => ({ ...prev, ...nextHasMore }));
+    } catch (err) {
+      console.warn('Load more dept messages failed:', err);
+      showToast('የቆዩ ማስታወቂያዎችን ማምጣት አልተቻለም።', true);
+    } finally {
+      setLoadingMoreDeptMessages(false);
+    }
+  }, [hasMoreDeptMessages, loadingMoreDeptMessages, showToast]);
+
   const handleCleanupExpiredData = useCallback(async () => {
     if (!user || (!isPastor && !isAnyAdmin)) return;
     const now = Date.now();
     let deletedCount = 0;
     try {
-      // 1. Expired prayers (24h retention) + their amens subcollection (bounded batch of 25)
-      const expiredPrayers = prayers
+      // 1. Expired prayers (1-year retention) + their amens subcollection (bounded batch of 25)
+      const expiredPrayers = allPrayers
         .filter((p) => isExpired(p.createdAt, RETENTION_MS.prayer, now))
         .slice(0, 25);
       for (const p of expiredPrayers) {
@@ -2357,7 +2751,7 @@ function AppContent() {
         }
       }
 
-      // 2. Expired group chat messages (30 min retention, bounded to 30)
+      // 2. Expired group chat messages (1-year retention, bounded to 30)
       try {
         const chatSnap = await getDocs(
           query(collection(db, 'chat_group_messages'), where('roomId', '==', 'main'), limit(50))
@@ -2375,7 +2769,7 @@ function AppContent() {
         // chat cleanup skipped if unavailable
       }
 
-      // 3. Expired department messages (24h retention, bounded per dept)
+      // 3. Expired department messages (1-year retention, bounded per dept)
       for (const deptId of Object.keys(deptMessages) as DeptId[]) {
         const expiredMsgs = (deptMessages[deptId] || [])
           .filter((m) => isExpired(m.createdAt, RETENTION_MS.departmentMessage, now))
@@ -2398,7 +2792,7 @@ function AppContent() {
     } catch (err) {
       reportMutationError(err, OperationType.DELETE, 'expired_cleanup', 'ጊዜ ያለፈባቸውን መልዕክቶች ማጽዳት');
     }
-  }, [deptMessages, isAnyAdmin, isPastor, prayers, reportMutationError, showToast, user]);
+  }, [allPrayers, deptMessages, isAnyAdmin, isPastor, reportMutationError, showToast, user]);
 
   const handleSubmitMinistryReport = async (payload: {
     deptId: DeptId;
@@ -3633,451 +4027,7 @@ function AppContent() {
     }
   };
 
-  // 1-Click Starter Data Seeder (idempotent, deterministic IDs, restores sample data across tabs)
-  const handleSeedStarterData = async () => {
-    if (!user || !isAnyAdmin) return;
-    const skipped: string[] = [];
-    const safeSeed = async (label: string, fn: () => Promise<void>) => {
-      try {
-        await fn();
-      } catch (err) {
-        const code =
-          typeof err === 'object' && err !== null && 'code' in err
-            ? String((err as { code?: unknown }).code || 'err')
-            : 'err';
-        console.warn(`Seed step skipped (${label}):`, err);
-        skipped.push(`${label}:${code}`);
-      }
-    };
 
-    const seedMemberSafe = async (
-      memberId: string,
-      fullDoc: Record<string, unknown>,
-      legacyDept: Record<string, string>,
-      legacyAbs: Record<string, number>
-    ) => {
-      const ref = doc(db, 'members', memberId);
-      const snap = await getDoc(ref);
-      if (snap.exists()) return;
-      try {
-        await setDoc(ref, fullDoc);
-      } catch (err) {
-        const code =
-          typeof err === 'object' && err !== null && 'code' in err
-            ? String((err as { code?: unknown }).code || '')
-            : '';
-        if (code === 'permission-denied') {
-          const coreDoc: Record<string, unknown> = { ...fullDoc };
-          delete coreDoc.zone;
-          delete coreDoc.householdName;
-          delete coreDoc.hasSmartphone;
-          delete coreDoc.baptized;
-          delete coreDoc.spiritualStage;
-          delete coreDoc.careStatus;
-          delete coreDoc.pastoralNotes;
-          coreDoc.deptStatus = legacyDept;
-          coreDoc.absences = legacyAbs;
-          await setDoc(ref, coreDoc);
-        } else {
-          throw err;
-        }
-      }
-    };
-
-    await user.getIdToken(true).catch(() => {});
-
-    // 1. Pastor daily post (with core-field fallback)
-    await safeSeed('pastor_post', async () => {
-      const postRef = doc(db, 'church_content', 'pastor_post');
-      try {
-        await setDoc(postRef, {
-          ...SAMPLE_PASTOR_POST,
-          updatedBy: user.uid,
-          updatedAt: serverTimestamp(),
-        });
-      } catch {
-        await setDoc(postRef, {
-          title: SAMPLE_PASTOR_POST.title,
-          verse: SAMPLE_PASTOR_POST.verse,
-          body: SAMPLE_PASTOR_POST.body,
-          weeklyProgram: SAMPLE_PASTOR_POST.weeklyProgram,
-          specialProgram: SAMPLE_PASTOR_POST.specialProgram,
-          announcement: SAMPLE_PASTOR_POST.announcement,
-          prayer: SAMPLE_PASTOR_POST.prayer,
-          updatedBy: user.uid,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
-    // 2. Upcoming church events
-    await safeSeed('church_events', async () => {
-      for (const ev of SAMPLE_CHURCH_EVENTS) {
-        const evRef = doc(db, 'church_events', ev.id);
-        if (!(await getDoc(evRef)).exists()) {
-          await setDoc(evRef, {
-            title: ev.title,
-            category: ev.category,
-            dateLabel: ev.dateLabel,
-            location: ev.location,
-            speaker: ev.speaker || '',
-            description: ev.description || '',
-            allowRsvp: ev.allowRsvp !== false,
-            rsvpCount: ev.rsvpCount,
-            declinedCount: ev.declinedCount || 0,
-            createdByUid: user.uid,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-    });
-
-    // 3. 3 representative sample members (with login bole.member / Bole@2026)
-    const m1Id = 'm_00000000000000000000000000000001';
-    const m2Id = 'm_00000000000000000000000000000002';
-    const m3Id = 'm_00000000000000000000000000000003';
-
-    await safeSeed('members', async () => {
-      const loginKey = await deriveMemberLoginKey('bole.member', 'Bole@2026');
-      await seedMemberSafe(
-        m1Id,
-        {
-          id: m1Id,
-          badgeCode: 'FGBC-OFF-2026',
-          ownerUid: user.uid,
-          fullName: 'ዳዊት ተስፋዬ',
-          phone: '0911223344',
-          address: 'ቦሌ መድኃኔዓለም',
-          zone: BOLE_ZONES[0],
-          householdName: 'የተስፋዬ ቤተሰብ',
-          hasSmartphone: true,
-          baptized: true,
-          spiritualStage: 'ደቀ መዝሙር',
-          careStatus: 'none',
-          pastoralNotes: '',
-          username: 'bole.member',
-          active: true,
-          hasCredentials: true,
-          registrationType: 'Office (ጽህፈት ቤት)',
-          deptStatus: { ...EMPTY_DEPT_STATUS, youth: 'approved', bible_study: 'approved' },
-          absences: { ...ZERO_ABSENCES },
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { choir: 'none', youth: 'approved', deacons: 'none', children: 'none' },
-        { choir: 0, youth: 0, deacons: 0, children: 0 }
-      );
-      await setDoc(doc(db, 'member_logins', loginKey), {
-        memberId: m1Id,
-        username: 'bole.member',
-        badgeCode: 'FGBC-OFF-2026',
-        active: true,
-        issuedByUid: user.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      await setDoc(doc(db, 'member_auth_index', m1Id), {
-        memberId: m1Id,
-        username: 'bole.member',
-        loginKey,
-        updatedAt: serverTimestamp(),
-      });
-
-      await seedMemberSafe(
-        m2Id,
-        {
-          id: m2Id,
-          badgeCode: 'FGBC-OFF-2027',
-          ownerUid: user.uid,
-          fullName: 'ሳራ መኮንን',
-          phone: '0912457890',
-          address: 'ቦሌ ሚካኤል',
-          zone: BOLE_ZONES[1],
-          householdName: 'የመኮንን ቤተሰብ',
-          hasSmartphone: true,
-          baptized: true,
-          spiritualStage: 'አገልጋይ',
-          careStatus: 'none',
-          pastoralNotes: '',
-          active: true,
-          hasCredentials: false,
-          registrationType: 'Office (ጽህፈት ቤት)',
-          deptStatus: { ...EMPTY_DEPT_STATUS, worship_choir: 'approved', prayer: 'approved' },
-          absences: { ...ZERO_ABSENCES },
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { choir: 'approved', youth: 'none', deacons: 'none', children: 'none' },
-        { choir: 0, youth: 0, deacons: 0, children: 0 }
-      );
-
-      await seedMemberSafe(
-        m3Id,
-        {
-          id: m3Id,
-          badgeCode: 'FGBC-OFF-2028',
-          ownerUid: user.uid,
-          fullName: 'አቶ በቀለ ደምሴ',
-          phone: '0913784512',
-          address: 'ገርጂ ዩኒቲ አካባቢ',
-          zone: BOLE_ZONES[2],
-          householdName: 'የአቶ በቀለ ቤተሰብ',
-          hasSmartphone: false,
-          baptized: true,
-          spiritualStage: 'ደቀ መዝሙር',
-          careStatus: 'illness',
-          pastoralNotes: 'በቦሌ ቀጠና 3 በየሳምንቱ የእረኝነት እና የጸሎት ጉብኝት ክትትል የሚደረግላቸው',
-          active: true,
-          hasCredentials: false,
-          registrationType: 'Offline (ጽህፈት ቤት)',
-          deptStatus: { ...EMPTY_DEPT_STATUS, fathers: 'approved', prayer: 'pending' },
-          absences: { ...ZERO_ABSENCES },
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { choir: 'none', youth: 'none', deacons: 'approved', children: 'none' },
-        { choir: 0, youth: 0, deacons: 0, children: 0 }
-      );
-    });
-
-    // 4. Sample prayers
-    await safeSeed('prayers', async () => {
-      const p1Ref = doc(db, 'prayers', 'seed_prayer_1');
-      if (!(await getDoc(p1Ref)).exists()) {
-        await setDoc(p1Ref, {
-          authorUid: user.uid,
-          sender: 'ዳዊት ተስፋዬ',
-          isAnonymous: false,
-          memberDepts: ['youth'],
-          text: 'በቦሌ አጥቢያ ለሚደረገው የወጣቶች የወንጌል ስርጭትና የመንፈሳዊ መነቃቃት ፕሮግራም እግዚአብሔር ጸጋውን እንዲያበዛልን እንጸልይ።',
-          visibility: 'public',
-          amenCount: 1,
-          prayed: false,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      const p2Ref = doc(db, 'prayers', 'seed_prayer_2');
-      if (!(await getDoc(p2Ref)).exists()) {
-        await setDoc(p2Ref, {
-          authorUid: user.uid,
-          sender: 'ሳራ መኮንን',
-          isAnonymous: false,
-          memberDepts: ['choir'],
-          text: 'ለቤተክርስቲያናችን የታመሙ ቅዱሳን ፈውስ እና ለቤተሰቦቻችን ሰላም ከልብ እንጸልይ።',
-          visibility: 'public',
-          amenCount: 1,
-          prayed: false,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
-    // 5. Sample tithe receipts
-    await safeSeed('receipts', async () => {
-      const r1Ref = doc(db, 'receipts', 'FT260410BL01');
-      if (!(await getDoc(r1Ref)).exists()) {
-        await setDoc(r1Ref, {
-          ownerUid: m1Id,
-          memberId: m1Id,
-          memberName: 'ዳዊት ተስፋዬ',
-          phone: '0911223344',
-          method: 'CBE Mobile',
-          type: 'አስራት (Tithe)',
-          amount: 4500,
-          ref: 'FT260410BL01',
-          status: 'pending',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        await updateDoc(r1Ref, {
-          status: 'verified',
-          updatedAt: serverTimestamp(),
-        });
-      }
-      const r2Ref = doc(db, 'receipts', 'TB260412BL02');
-      if (!(await getDoc(r2Ref)).exists()) {
-        await setDoc(r2Ref, {
-          ownerUid: m2Id,
-          memberId: m2Id,
-          memberName: 'ሳራ መኮንን',
-          phone: '0912457890',
-          method: 'Telebirr',
-          type: 'መባ (Offering)',
-          amount: 1200,
-          ref: 'TB260412BL02',
-          status: 'pending',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
-    // 6. Sample church assets
-    await safeSeed('church_assets', async () => {
-      const a1Ref = doc(db, 'church_assets', 'seed_asset_1');
-      if (!(await getDoc(a1Ref)).exists()) {
-        await setDoc(a1Ref, {
-          name: 'ዋና አዳራሽ ድምጽ ማጉያ ሲስተም',
-          category: 'የድምጽ እና ሚዲያ መሳሪያዎች',
-          quantity: 4,
-          condition: 'ጥሩ (Good)',
-          location: 'ዋናው አዳራሽ',
-          serialOrTag: 'BL-AUD-01',
-          recordedByUid: user.uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      const a2Ref = doc(db, 'church_assets', 'seed_asset_2');
-      if (!(await getDoc(a2Ref)).exists()) {
-        await setDoc(a2Ref, {
-          name: 'የፕሮጀክተር እና LED ስክሪን',
-          category: 'የድምጽ እና ሚዲያ መሳሪያዎች',
-          quantity: 2,
-          condition: 'አዲስ (New)',
-          location: 'ሚዲያ ቡዝ',
-          serialOrTag: 'BL-VID-02',
-          recordedByUid: user.uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
-    // 7. Sample attendance & ministry report
-    await safeSeed('attendance', async () => {
-      const attRef = doc(db, 'attendance', 'seed_attendance_1');
-      if (!(await getDoc(attRef)).exists()) {
-        await setDoc(attRef, {
-          deptId: 'youth',
-          eventName: 'የቅዳሜ የወጣቶች ህብረት',
-          eventDate: new Date().toISOString().slice(0, 10),
-          presentCount: 64,
-          absentCount: 6,
-          recordedByUid: user.uid,
-          createdAt: serverTimestamp(),
-        });
-      }
-    });
-
-    await safeSeed('ministry_reports', async () => {
-      const repRef = doc(db, 'ministry_reports', 'seed_report_1');
-      if (!(await getDoc(repRef)).exists()) {
-        await setDoc(repRef, {
-          deptId: 'youth',
-          deptName: 'የወጣቶች ህብረት',
-          leaderName: 'ወንድም ሳሙኤል አበበ',
-          submittedByUid: user.uid,
-          title: 'የወሩ የወጣቶች የቃል ጥናትና የወንጌል ስርጭት ሪፖርት',
-          summary:
-            'በዚህ ወር በየሳምንቱ ከ60 በላይ ወጣቶች በመጽሐፍ ቅዱስ ጥናትና በጸሎት ጊዜ ተሳትፈዋል፤ 4 አዲስ ወጣቶች ወደ ህብረቱ ተቀላቅለዋል።',
-          attendanceAvg: 64,
-          needs: 'ለአዲስ አማኞች የመጽሐፍ ቅዱስ ማስተማሪያ መጽሐፍት ድጋፍ',
-          acknowledged: false,
-          pastorNote: '',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
-    // 8. Sample finance expense & welcome chat message
-    await safeSeed('church_expenses', async () => {
-      const expRef = doc(db, 'church_expenses', 'seed_expense_1');
-      if (!(await getDoc(expRef)).exists()) {
-        await setDoc(expRef, {
-          title: 'የድምጽ መሳሪያ ጥገናና ማስተካከያ',
-          category: 'የአዳራሽ ጥገና',
-          amount: 2500,
-          beneficiary: 'የቦሌ ሚዲያ ቡድን',
-          note: 'ለእሁድ አምልኮ አገልግሎት የተዘጋጀ',
-          status: 'pending_pastor',
-          requestedByUid: user.uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
-    await safeSeed('chat_welcome', async () => {
-      const profRef = doc(db, 'chat_profiles', user.uid);
-      if (!(await getDoc(profRef)).exists()) {
-        await setDoc(profRef, {
-          chatId: user.uid,
-          displayName: user.displayName || 'የቦሌ አጥቢያ መቆጣጠሪያ',
-          roleLabel: 'መቆጣጠሪያ',
-          bio: 'የቦሌ አጥቢያ የህብረት ቻት እንኳን በደህና መጡ',
-          joined: true,
-          allowDm: true,
-          lastSeenAt: serverTimestamp(),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      const msgRef = doc(db, 'chat_group_messages', 'seed_welcome_1');
-      if (!(await getDoc(msgRef)).exists()) {
-        await setDoc(msgRef, {
-          roomId: 'main',
-          senderId: user.uid,
-          senderName: user.displayName || 'የቦሌ አጥቢያ መቆጣጠሪያ',
-          roleLabel: 'መቆጣጠሪያ',
-          text: 'እንኳን ወደ ኢትዮጵያ ሙሉ ወንጌል አማኞች የቦሌ አጥቢያ የጋራ ህብረት ቻት በደህና መጡ! እርስ በርሳችን በፍቅርና በጸሎት እንበረታ።',
-          createdAt: serverTimestamp(),
-        });
-      }
-    });
-
-    // 9. Update church_stats/public immediately so home counters flip from 0 to populated
-    const seededStats: ChurchStats = {
-      memberCount: Math.max(members.length, 3),
-      departmentCount: departments.length,
-      prayerCount: Math.max(prayers.length, 2),
-      attendanceCount: Math.max(attendanceRecords.length, 1),
-      verifiedReceiptsCount: Math.max(
-        receipts.filter((r) => r.status === 'verified').length,
-        1
-      ),
-      smartphoneCount: Math.max(
-        members.filter((m) => m.hasSmartphone !== false).length,
-        2
-      ),
-      nonSmartphoneCount: Math.max(
-        members.filter((m) => m.hasSmartphone === false).length,
-        1
-      ),
-    };
-    lastSyncedStatsRef.current = JSON.stringify(seededStats);
-    setPublicStats(seededStats);
-    await safeSeed('church_stats', async () => {
-      try {
-        await setDoc(doc(db, 'church_stats', 'public'), {
-          ...seededStats,
-          updatedAt: serverTimestamp(),
-        });
-      } catch {
-        await setDoc(doc(db, 'church_stats', 'public'), {
-          memberCount: seededStats.memberCount,
-          departmentCount: seededStats.departmentCount,
-          prayerCount: seededStats.prayerCount,
-          attendanceCount: seededStats.attendanceCount,
-          verifiedReceiptsCount: seededStats.verifiedReceiptsCount,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
-    if (skipped.length === 0) {
-      showToast('የናሙና መረጃዎች በሙሉ ተሞልተዋል! የአባል መግቢያ፡ bole.member / Bole@2026');
-    } else {
-      showToast(
-        `አብዛኛው ናሙና ተሞልቷል፤ የታለፉ (${skipped.length})፡ ${skipped.slice(0, 4).join(', ')}`,
-        true
-      );
-    }
-  };
 
   const handleSaveChurchConfig = async (config: Omit<ChurchConfig, 'updatedAt'>) => {
     try {
@@ -4260,6 +4210,26 @@ function AppContent() {
       setNameRequests([]);
       setMyNameRequests([]);
       setChatUnreadTimestamps({ group: [], dmA: [], dmB: [] });
+      setOlderDirectMessages([]);
+      setHasMoreDirectMessages(false);
+      directMsgCursorRef.current = null;
+      setOlderPrayers([]);
+      setHasMorePrayers(false);
+      prayerCursorRef.current = null;
+      setOlderPrivatePrayers([]);
+      setHasMorePrivatePrayers(false);
+      privatePrayerCursorRef.current = null;
+      setOlderDeptMessages(
+        ALL_DEPT_IDS.reduce(
+          (acc, id) => {
+            acc[id] = [];
+            return acc;
+          },
+          {} as Record<DeptId, DepartmentMessage[]>
+        )
+      );
+      setHasMoreDeptMessages({});
+      deptMsgCursorsRef.current = {};
       setDeptMessages(
         ALL_DEPT_IDS.reduce(
           (acc, id) => {
@@ -4365,19 +4335,19 @@ function AppContent() {
 
   const memberUnreadDmCount = useMemo(
     () =>
-      directMessages.filter(
+      allDirectMessages.filter(
         (m) => !m.read && !isExpired(m.createdAt, RETENTION_MS.directMessage, nowTick)
       ).length,
-    [directMessages, nowTick]
+    [allDirectMessages, nowTick]
   );
 
   const publicPrayers = useMemo(
     () =>
-      prayers.filter(
+      allPrayers.filter(
         (p) =>
           p.visibility !== 'pastor' && !isExpired(p.createdAt, RETENTION_MS.prayer, nowTick)
       ),
-    [nowTick, prayers]
+    [allPrayers, nowTick]
   );
 
   // Hydrate per-member Amen vote state once per visible public prayer (quota-efficient)
@@ -4917,13 +4887,25 @@ function AppContent() {
                 events={churchEvents}
                 worshipSongs={worshipSongs}
                 departments={departments}
-                deptMessages={deptMessages}
-                directMessages={directMessages}
+                deptMessages={allDeptMessages}
+                directMessages={allDirectMessages}
                 myReceipts={myReceipts}
                 publicPrayers={publicPrayers}
-                myPrivatePrayers={myPrivatePrayers}
+                myPrivatePrayers={allPrivatePrayers}
                 myAmenPrayerIds={myAmenPrayerIds}
                 prayerUnreadCount={memberPrayerUnreadCount}
+                hasMoreDeptMessages={hasAnyMoreDeptMessages}
+                loadingMoreDeptMessages={loadingMoreDeptMessages}
+                onLoadMoreDeptMessages={handleLoadMoreDeptMessages}
+                hasMoreDirectMessages={hasMoreDirectMessages}
+                loadingMoreDirectMessages={loadingMoreDirectMessages}
+                onLoadMoreDirectMessages={handleLoadMoreDirectMessages}
+                hasMorePublicPrayers={hasMorePrayers}
+                loadingMorePublicPrayers={loadingMorePrayers}
+                onLoadMorePublicPrayers={handleLoadMorePrayers}
+                hasMorePrivatePrayers={hasMorePrivatePrayers}
+                loadingMorePrivatePrayers={loadingMorePrivatePrayers}
+                onLoadMorePrivatePrayers={handleLoadMorePrivatePrayers}
                 onMarkPrayersSeen={handleMarkPrayersSeen}
                 onRequestJoinDept={handleRequestJoinDept}
                 onPrayDailyTopic={handlePrayDailyTopic}
@@ -4946,7 +4928,7 @@ function AppContent() {
                   pastorPost={pastorPost}
                   events={churchEvents}
                   worshipSongs={worshipSongs}
-                  prayers={prayers}
+                  prayers={allPrayers}
                   attendanceRecords={attendanceRecords}
                   deptRoster={deptRoster}
                   ministryReports={ministryReports}
@@ -4956,7 +4938,9 @@ function AppContent() {
                   onDeleteEvent={handleDeleteEvent}
                   onCreateWorshipSong={handleCreateWorshipSong}
                   onDeleteWorshipSong={handleDeleteWorshipSong}
-                  onSeedStarterData={handleSeedStarterData}
+                  hasMorePrayers={hasMorePrayers}
+                  loadingMorePrayers={loadingMorePrayers}
+                  onLoadMorePrayers={handleLoadMorePrayers}
                   onUpdateDepartmentControl={handleUpdateDepartmentControl}
                   onTogglePrayerPrayed={handleTogglePrayerPrayed}
                   onSendDirectMessage={handleSendDirectMessage}
@@ -4982,10 +4966,10 @@ function AppContent() {
                   assignedDeptIds={leaderDeptIds}
                   departments={departments}
                   departmentSecrets={departmentSecrets}
-                  deptMessages={deptMessages}
+                  deptMessages={allDeptMessages}
                   deptRoster={deptRoster}
                   members={isAnyAdmin ? membersWithRoster : []}
-                  prayers={prayers}
+                  prayers={allPrayers}
                   attendanceRecords={attendanceRecords}
                   ministryReports={ministryReports}
                   onDecideMemberJoin={handleDecideMemberJoin}
@@ -5030,7 +5014,6 @@ function AppContent() {
                   userEmail={user?.email || ''}
                   onDecideApplication={handleDecideApplication}
                   onDeleteApplication={handleDeleteApplication}
-                  onSeedStarterData={handleSeedStarterData}
                   onRegisterOfficeMember={handleRegisterOfficeMember}
                   registrationError={registrationError}
                   onClearRegistrationError={() => setRegistrationError(null)}
@@ -5059,7 +5042,6 @@ function AppContent() {
                   userUid={user?.uid || ''}
                   onSaveConfig={handleSaveChurchConfig}
                   onNavigate={navigateTo}
-                  onSeedStarterData={handleSeedStarterData}
                   onResetAllData={handleResetAllData}
                   onNotify={showToast}
                 />

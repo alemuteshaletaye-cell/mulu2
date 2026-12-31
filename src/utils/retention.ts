@@ -2,20 +2,22 @@ import { useEffect, useState } from 'react';
 import { toMillis } from '../hooks/useAppNotifications';
 
 /**
- * Tiered message retention windows by weight to keep Firestore free-tier lean
- * and prevent stale temporary messages from piling up.
+ * Retention windows set to 1 year (365 days) paired with 20-at-a-time pagination
+ * to preserve church history while staying inside Firestore free-tier limits.
  */
+const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+
 export const RETENTION_MS = {
-  /** Quick fellowship group chat messages: 30 minutes */
-  groupChat: 30 * 60 * 1000,
-  /** Private 1-to-1 chat messages: 2 hours */
-  directChat: 2 * 60 * 60 * 1000,
-  /** Congregational & private prayer requests: 24 hours */
-  prayer: 24 * 60 * 60 * 1000,
-  /** Department announcements & fellowship notes: 24 hours */
-  departmentMessage: 24 * 60 * 60 * 1000,
-  /** Direct pastoral follow-up inbox messages: 24 hours */
-  directMessage: 24 * 60 * 60 * 1000,
+  /** Fellowship group chat messages: 1 year */
+  groupChat: ONE_YEAR_MS,
+  /** Private 1-to-1 chat messages: 1 year */
+  directChat: ONE_YEAR_MS,
+  /** Congregational & private prayer requests: 1 year */
+  prayer: ONE_YEAR_MS,
+  /** Department announcements & fellowship notes: 1 year */
+  departmentMessage: ONE_YEAR_MS,
+  /** Direct pastoral follow-up inbox messages: 1 year */
+  directMessage: ONE_YEAR_MS,
 } as const;
 
 export function isExpired(createdAt: unknown, ttlMs: number, now = Date.now()): boolean {
@@ -34,9 +36,17 @@ export function formatRemainingTime(createdAt: unknown, ttlMs: number, now = Dat
   if (totalMin < 60) {
     return `${totalMin} ደቂቃ ቀርቷል`;
   }
-  const hours = Math.floor(totalMin / 60);
-  const mins = totalMin % 60;
-  return mins > 0 ? `${hours} ሰዓት ${mins} ደቂቃ` : `${hours} ሰዓት ቀርቷል`;
+  const totalHours = Math.floor(totalMin / 60);
+  if (totalHours < 24) {
+    const mins = totalMin % 60;
+    return mins > 0 ? `${totalHours} ሰዓት ${mins} ደቂቃ` : `${totalHours} ሰዓት ቀርቷል`;
+  }
+  const totalDays = Math.floor(totalHours / 24);
+  if (totalDays < 30) {
+    return `${totalDays} ቀን ቀርቷል`;
+  }
+  const months = Math.floor(totalDays / 30);
+  return `${months} ወር ቀርቷል`;
 }
 
 /**

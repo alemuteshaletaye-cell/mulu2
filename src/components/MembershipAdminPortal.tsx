@@ -36,7 +36,6 @@ import {
   Share2,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Trash2,
   Upload,
   User,
@@ -108,7 +107,6 @@ interface MembershipAdminPortalProps {
     note?: string
   ) => Promise<void>;
   onDeleteApplication?: (appId: string) => Promise<void>;
-  onSeedStarterData?: () => Promise<void>;
   onRegisterOfficeMember: (payload: {
     fullName: string;
     phone: string;
@@ -218,7 +216,6 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   userEmail = '',
   onDecideApplication,
   onDeleteApplication,
-  onSeedStarterData,
   onRegisterOfficeMember,
   registrationError,
   onClearRegistrationError,
@@ -249,7 +246,6 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     [passwordResetRequests]
   );
   const totalPendingRequests = pendingNameRequests.length + pendingResetRequests.length;
-  const [seedingStarter, setSeedingStarter] = useState(false);
 
   // Batch 2 Members Hub state (Sub-tabs, Application Options, Printable Forms, Share Link, Bulk CSV, Export, Columns)
   const [memberSubTab, setMemberSubTab] = useState<'applications' | 'active' | 'former' | 'children' | 'partners'>('active');
@@ -663,16 +659,6 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
     }
   };
 
-  const handleSeedClick = async () => {
-    if (!onSeedStarterData) return;
-    setSeedingStarter(true);
-    try {
-      await onSeedStarterData();
-    } finally {
-      setSeedingStarter(false);
-    }
-  };
-
   const openResetModal = (m: Member) => {
     const suffix = m.badgeCode.slice(-4) || String(Math.floor(1000 + Math.random() * 9000));
     setResetTarget(m);
@@ -1002,29 +988,6 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
   return (
     <div className="space-y-6">
-      {members.length === 0 && onSeedStarterData && (
-        <div className="rounded-3xl border border-[#7ee8d0]/30 bg-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#8ef0d6] shrink-0" />
-              የአባላት እና የንብረት መዝገብ ባዶ ነው
-            </p>
-            <p className="text-xs text-white/72 leading-relaxed">
-              በአንድ ጠቅታ የቦሌ አጥቢያ ናሙና አባላትን (bole.member)፣ ቀጠናዎችን እና ንብረቶችን ወደ ሲስተሙ ያስገቡ።
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={seedingStarter}
-            onClick={handleSeedClick}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl spatial-mint-btn disabled:opacity-60 text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-xs"
-          >
-            <Sparkles className="w-4 h-4" />
-            {seedingStarter ? 'መረጃ በመጫን ላይ...' : 'ጅማሬ ናሙና መረጃ አስገባ'}
-          </button>
-        </div>
-      )}
-
       {/* ARCHITECTURAL SECRETARIAT KPI STRIP */}
       <div className="glass-panel rounded-3xl overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/12">
         <div className="glass-hero-banner text-white p-5 sm:p-6">
