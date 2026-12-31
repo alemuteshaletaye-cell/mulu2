@@ -5055,6 +5055,7 @@ function AppContent() {
                   onUpdateReceiptStatus={handleUpdateReceiptStatus}
                   onCreateExpense={handleCreateExpense}
                   onDecideExpense={handleDecideExpense}
+                  userUid={user?.uid || ''}
                   onNotify={showToast}
                 />
               ) : (

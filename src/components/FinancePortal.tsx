@@ -33,6 +33,7 @@ import { exportToCsv } from '../utils/exportCsv';
 import { exportToWord } from '../utils/exportWord';
 import { AnimatedCounter } from './AnimatedCounter';
 import { FgbcLogo } from './FgbcLogo';
+import { HrPayrollManager } from './HrPayrollManager';
 
 interface FinancePortalProps {
   receipts: TitheReceipt[];
@@ -48,6 +49,7 @@ interface FinancePortalProps {
     note: string;
   }) => Promise<void>;
   onDecideExpense: (expense: ChurchExpense, status: 'approved' | 'rejected') => Promise<void>;
+  userUid?: string;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -67,9 +69,10 @@ export const FinancePortal: React.FC<FinancePortalProps> = ({
   onUpdateReceiptStatus,
   onCreateExpense,
   onDecideExpense,
+  userUid = '',
   onNotify,
 }) => {
-  const [tab, setTab] = useState<'income' | 'expenses'>('income');
+  const [tab, setTab] = useState<'income' | 'expenses' | 'payroll'>('income');
   const [filter, setFilter] = useState<'all' | 'pending' | 'verified' | 'flagged'>('all');
   const [search, setSearch] = useState('');
   const [printReceipt, setPrintReceipt] = useState<TitheReceipt | null>(null);
@@ -350,7 +353,22 @@ export const FinancePortal: React.FC<FinancePortalProps> = ({
             </span>
           )}
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('payroll')}
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+            tab === 'payroll'
+              ? 'bg-white text-[#0c2b27] shadow-sm'
+              : 'text-white/72 hover:text-white'
+          }`}
+        >
+          <span>የሰራተኞች ደመወዝ (HR / Payroll)</span>
+        </button>
       </div>
+
+      {tab === 'payroll' && (
+        <HrPayrollManager userUid={userUid} onNotify={onNotify} />
+      )}
 
       {/* TAB 1: INCOME VERIFICATION LEDGER + PRINTABLE RECEIPT */}
       {tab === 'income' && (

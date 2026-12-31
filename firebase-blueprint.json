@@ -610,6 +610,96 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["subject", "body", "channel", "status", "recipientType", "recipientCount", "recipientSummary", "sentByUid", "createdAt", "updatedAt"]
+    },
+    "ChurchGroup": {
+      "title": "ChurchGroup",
+      "description": "Custom church group such as a Cell Group, Ministry, or Leadership Committee.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "type": { "type": "string", "enum": ["cell_group", "ministry", "committee"] },
+        "parentGroupId": { "type": "string", "maxLength": 128 },
+        "parentGroupName": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "memberCount": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "type", "memberCount", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ChurchGroupMember": {
+      "title": "ChurchGroupMember",
+      "description": "Membership record inside a church group subcollection with role and active/former/pending status.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string", "maxLength": 128 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["ወንድ", "ሴት", ""] },
+        "phone": { "type": "string", "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 250000 },
+        "role": { "type": "string", "enum": ["member", "chairperson", "vice_chairperson", "secretary"] },
+        "status": { "type": "string", "enum": ["active", "former", "pending"] },
+        "addedByUid": { "type": "string", "maxLength": 128 },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "memberId", "fullName", "role", "status", "addedByUid", "joinedAt", "updatedAt"]
+    },
+    "HrEmployee": {
+      "title": "HrEmployee",
+      "description": "Admin/Finance/Pastor-isolated church staff record with 6-step HR profile and payroll figures.",
+      "type": "object",
+      "properties": {
+        "employeeCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 40 },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "fatherName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "grandfatherName": { "type": "string", "maxLength": 60 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "gender": { "type": "string", "enum": ["ወንድ", "ሴት", ""] },
+        "birthDate": { "type": "string", "maxLength": 32 },
+        "nationality": { "type": "string", "maxLength": 60 },
+        "maritalStatus": { "type": "string", "enum": ["ያላገባ", "ያገባ", "የተፋታ", "አጋሩን በሞት የተለየ", ""] },
+        "photoUrl": { "type": "string", "maxLength": 250000 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 200 },
+        "jobTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 120 },
+        "hireDate": { "type": "string", "maxLength": 32 },
+        "employmentType": { "type": "string", "enum": ["FULL-TIME", "PART-TIME", "TEMPORARY", "CONTRACT", "VOLUNTEER"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "FORMER"] },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "bankAccount": { "type": "string", "maxLength": 60 },
+        "secondaryBankName": { "type": "string", "maxLength": 100 },
+        "secondaryBankAccount": { "type": "string", "maxLength": 60 },
+        "tinNumber": { "type": "string", "maxLength": 40 },
+        "pensionId": { "type": "string", "maxLength": 40 },
+        "grossSalary": { "type": "number", "minimum": 0 },
+        "overtimeAllowance": { "type": "number", "minimum": 0 },
+        "transportAllowance": { "type": "number", "minimum": 0 },
+        "housingAllowance": { "type": "number", "minimum": 0 },
+        "phoneAllowance": { "type": "number", "minimum": 0 },
+        "bonusAllowance": { "type": "number", "minimum": 0 },
+        "incomeTaxDeduction": { "type": "number", "minimum": 0 },
+        "pensionDeduction": { "type": "number", "minimum": 0 },
+        "providentFundDeduction": { "type": "number", "minimum": 0 },
+        "penaltyOrLoanDeduction": { "type": "number", "minimum": 0 },
+        "emergencyTitle": { "type": "string", "maxLength": 40 },
+        "emergencyFirstName": { "type": "string", "maxLength": 60 },
+        "emergencyFatherName": { "type": "string", "maxLength": 60 },
+        "emergencyGrandfatherName": { "type": "string", "maxLength": 60 },
+        "emergencyRelationship": { "type": "string", "maxLength": 60 },
+        "emergencyPhone": { "type": "string", "maxLength": 24 },
+        "emergencyAddress": { "type": "string", "maxLength": 200 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeCode", "firstName", "fatherName", "fullName", "gender", "phone", "jobTitle", "hireDate", "employmentType", "status", "grossSalary", "createdByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -643,6 +733,9 @@
     "/password_reset_requests/{reqId}": { "schema": "PasswordResetRequest", "description": "Secretariat queue for email-less member password reset requests" },
     "/member_applications/{appId}": { "schema": "MemberApplication", "description": "Public shareable 5-step membership application queue (admin read/review only)" },
     "/message_templates/{tplId}": { "schema": "MessageTemplate", "description": "Reusable church message templates for Secretariat and Pastors" },
-    "/broadcast_logs/{logId}": { "schema": "BroadcastLog", "description": "Sent, drafted, and scheduled church messaging hub logs" }
+    "/broadcast_logs/{logId}": { "schema": "BroadcastLog", "description": "Sent, drafted, and scheduled church messaging hub logs" },
+    "/church_groups/{groupId}": { "schema": "ChurchGroup", "description": "Custom church groups (Cell Groups, Ministries, Committees)" },
+    "/church_groups/{groupId}/members/{memberId}": { "schema": "ChurchGroupMember", "description": "Group members subcollection with leader roles and status" },
+    "/hr_employees/{employeeId}": { "schema": "HrEmployee", "description": "Staff directory and payroll management (Admin/Finance/Pastor only)" }
   }
 }

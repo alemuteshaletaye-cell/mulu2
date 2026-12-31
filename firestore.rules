@@ -782,6 +782,112 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isOptNonNegNum(data, key, maxVal) {
+      return !(key in data) || data[key] == null || (data[key] is number && data[key] >= 0 && data[key] <= maxVal);
+    }
+
+    function isValidChurchGroup(data) {
+      return data.keys().hasAll(['name', 'type', 'memberCount', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'type', 'parentGroupId', 'parentGroupName', 'description',
+          'memberCount', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.type is string && data.type in ['cell_group', 'ministry', 'committee'] &&
+        isOptStr(data, 'parentGroupId', 128) &&
+        isOptStr(data, 'parentGroupName', 120) &&
+        isOptStr(data, 'description', 600) &&
+        data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 10000 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChurchGroupMember(data) {
+      return data.keys().hasAll(['groupId', 'memberId', 'fullName', 'role', 'status', 'addedByUid', 'joinedAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'groupId', 'memberId', 'fullName', 'gender', 'phone', 'email',
+          'photoUrl', 'role', 'status', 'addedByUid', 'joinedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.groupId) &&
+        isValidId(data.memberId) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        (!('gender' in data) || data.gender == null || (data.gender is string && data.gender in ['ወንድ', 'ሴት', ''])) &&
+        isOptStr(data, 'phone', 24) &&
+        isOptStr(data, 'email', 160) &&
+        isOptStr(data, 'photoUrl', 250000) &&
+        data.role is string && data.role in ['member', 'chairperson', 'vice_chairperson', 'secretary'] &&
+        data.status is string && data.status in ['active', 'former', 'pending'] &&
+        data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128 &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHrEmployee(data) {
+      return data.keys().hasAll([
+          'employeeCode', 'firstName', 'fatherName', 'fullName', 'gender', 'phone',
+          'jobTitle', 'hireDate', 'employmentType', 'status', 'grossSalary',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'employeeCode', 'title', 'firstName', 'fatherName', 'grandfatherName', 'fullName',
+          'gender', 'birthDate', 'nationality', 'maritalStatus', 'photoUrl',
+          'phone', 'email', 'address',
+          'jobTitle', 'department', 'hireDate', 'employmentType', 'status',
+          'bankName', 'bankAccount', 'secondaryBankName', 'secondaryBankAccount', 'tinNumber', 'pensionId',
+          'grossSalary', 'overtimeAllowance', 'transportAllowance', 'housingAllowance', 'phoneAllowance', 'bonusAllowance',
+          'incomeTaxDeduction', 'pensionDeduction', 'providentFundDeduction', 'penaltyOrLoanDeduction',
+          'emergencyTitle', 'emergencyFirstName', 'emergencyFatherName', 'emergencyGrandfatherName',
+          'emergencyRelationship', 'emergencyPhone', 'emergencyAddress',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 40 &&
+        isOptStr(data, 'title', 40) &&
+        data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 60 &&
+        data.fatherName is string && data.fatherName.size() >= 1 && data.fatherName.size() <= 60 &&
+        isOptStr(data, 'grandfatherName', 60) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 180 &&
+        data.gender is string && data.gender in ['ወንድ', 'ሴት', ''] &&
+        isOptStr(data, 'birthDate', 32) &&
+        isOptStr(data, 'nationality', 60) &&
+        (!('maritalStatus' in data) || data.maritalStatus == null || (data.maritalStatus is string && data.maritalStatus in ['ያላገባ', 'ያገባ', 'የተፋታ', 'አጋሩን በሞት የተለየ', ''])) &&
+        isOptStr(data, 'photoUrl', 250000) &&
+        data.phone is string && data.phone.size() <= 24 &&
+        isOptStr(data, 'email', 160) &&
+        isOptStr(data, 'address', 200) &&
+        data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 120 &&
+        isOptStr(data, 'department', 120) &&
+        data.hireDate is string && data.hireDate.size() <= 32 &&
+        data.employmentType is string && data.employmentType in ['FULL-TIME', 'PART-TIME', 'TEMPORARY', 'CONTRACT', 'VOLUNTEER'] &&
+        data.status is string && data.status in ['ACTIVE', 'FORMER'] &&
+        isOptStr(data, 'bankName', 100) &&
+        isOptStr(data, 'bankAccount', 60) &&
+        isOptStr(data, 'secondaryBankName', 100) &&
+        isOptStr(data, 'secondaryBankAccount', 60) &&
+        isOptStr(data, 'tinNumber', 40) &&
+        isOptStr(data, 'pensionId', 40) &&
+        data.grossSalary is number && data.grossSalary >= 0 && data.grossSalary <= 10000000 &&
+        isOptNonNegNum(data, 'overtimeAllowance', 10000000) &&
+        isOptNonNegNum(data, 'transportAllowance', 10000000) &&
+        isOptNonNegNum(data, 'housingAllowance', 10000000) &&
+        isOptNonNegNum(data, 'phoneAllowance', 10000000) &&
+        isOptNonNegNum(data, 'bonusAllowance', 10000000) &&
+        isOptNonNegNum(data, 'incomeTaxDeduction', 10000000) &&
+        isOptNonNegNum(data, 'pensionDeduction', 10000000) &&
+        isOptNonNegNum(data, 'providentFundDeduction', 10000000) &&
+        isOptNonNegNum(data, 'penaltyOrLoanDeduction', 10000000) &&
+        isOptStr(data, 'emergencyTitle', 40) &&
+        isOptStr(data, 'emergencyFirstName', 60) &&
+        isOptStr(data, 'emergencyFatherName', 60) &&
+        isOptStr(data, 'emergencyGrandfatherName', 60) &&
+        isOptStr(data, 'emergencyRelationship', 60) &&
+        isOptStr(data, 'emergencyPhone', 24) &&
+        isOptStr(data, 'emergencyAddress', 200) &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isOptedInChatCaller(chatId) {
       return isValidId(chatId) &&
         (isActiveMember() || isAdmin()) &&
@@ -1450,6 +1556,59 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time;
       allow delete: if (isAdmin() || isPastorRole()) && isValidId(logId);
+    }
+
+    // 27. Custom Church Groups (Cell Groups, Ministries, Committees — Admin / Pastor only)
+    match /church_groups/{groupId} {
+      allow get: if (isAdmin() || isPastorRole()) && isValidId(groupId);
+      allow list: if (isAdmin() || isPastorRole()) && request.query.limit <= 200;
+      allow create: if (isAdmin() || isPastorRole()) && isValidId(groupId) && isValidChurchGroup(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if (isAdmin() || isPastorRole()) && isValidId(groupId) && isValidChurchGroup(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if (isAdmin() || isPastorRole()) && isValidId(groupId);
+
+      // Group Members Subcollection (Master Gate checks parent group exists)
+      match /members/{memberId} {
+        allow get: if (isAdmin() || isPastorRole()) && isValidId(groupId) && isValidId(memberId);
+        allow list: if (isAdmin() || isPastorRole()) && isValidId(groupId) && request.query.limit <= 500;
+        allow create: if (isAdmin() || isPastorRole()) && isValidId(groupId) && isValidId(memberId) &&
+          isValidChurchGroupMember(incoming()) &&
+          exists(/databases/$(database)/documents/church_groups/$(groupId)) &&
+          incoming().groupId == groupId &&
+          incoming().memberId == memberId &&
+          incoming().addedByUid == request.auth.uid &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if (isAdmin() || isPastorRole()) && isValidId(groupId) && isValidId(memberId) &&
+          isValidChurchGroupMember(incoming()) &&
+          exists(/databases/$(database)/documents/church_groups/$(groupId)) &&
+          incoming().groupId == existing().groupId &&
+          incoming().memberId == existing().memberId &&
+          incoming().addedByUid == existing().addedByUid &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time;
+        allow delete: if (isAdmin() || isPastorRole()) && isValidId(groupId) && isValidId(memberId);
+      }
+    }
+
+    // 28. HR Staff & Payroll Records (Strictly Admin / Finance / Pastor only — PII & salary protected)
+    match /hr_employees/{employeeId} {
+      allow get: if (isAdmin() || isFinanceRole() || isPastorRole()) && isValidId(employeeId);
+      allow list: if (isAdmin() || isFinanceRole() || isPastorRole()) && request.query.limit <= 200;
+      allow create: if (isAdmin() || isFinanceRole() || isPastorRole()) && isValidId(employeeId) && isValidHrEmployee(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if (isAdmin() || isFinanceRole() || isPastorRole()) && isValidId(employeeId) && isValidHrEmployee(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if (isAdmin() || isFinanceRole() || isPastorRole()) && isValidId(employeeId);
     }
   }
 }

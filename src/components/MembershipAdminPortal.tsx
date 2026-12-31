@@ -77,6 +77,8 @@ import { ExtendedMemberForm } from './ExtendedMemberForm';
 import { FamilyLinkInput } from './FamilyLinkInput';
 import { FgbcLogo } from './FgbcLogo';
 import { MemberInfoModal } from './MemberInfoModal';
+import { GroupsManager } from './GroupsManager';
+import { HrPayrollManager } from './HrPayrollManager';
 import { MessagingHub, PartnerContact } from './MessagingHub';
 import { PrintableMembershipForms } from './PrintableMembershipForms';
 import { loadExtendedProfile, saveExtendedProfile } from '../utils/extendedProfile';
@@ -230,7 +232,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
   onOpenBadge,
   onNotify,
 }) => {
-  const [deskTab, setDeskTab] = useState<'registry' | 'messaging' | 'requests' | 'assets' | 'certificates'>('registry');
+  const [deskTab, setDeskTab] = useState<'registry' | 'groups' | 'hr' | 'messaging' | 'requests' | 'assets' | 'certificates'>('registry');
   const [decidingReqId, setDecidingReqId] = useState<string | null>(null);
   const [decidingResetId, setDecidingResetId] = useState<string | null>(null);
   const pendingApplications = useMemo(
@@ -1047,6 +1049,8 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
         {(
           [
             ['registry', 'አባላት እና ማመልከቻዎች', pendingApplications.length],
+            ['groups', 'ቡድን (Groups)', 0],
+            ['hr', 'የሰው ሀይል (HR)', 0],
             ['messaging', 'መልዕክት (Messaging)', 0],
             ['requests', 'የስም እና ፓስወርድ ጥያቄዎች', totalPendingRequests],
             ['assets', `የቤተክርስቲያን ንብረት (${assets.length})`, 0],
@@ -2002,6 +2006,24 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB: GROUPS MANAGEMENT (Cell Groups, Ministries, Committees) */}
+      {deskTab === 'groups' && (
+        <GroupsManager
+          members={activeRegistryMembers}
+          userUid={userUid}
+          userEmail={userEmail}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* TAB: HR / STAFF & PAYROLL MANAGEMENT */}
+      {deskTab === 'hr' && (
+        <HrPayrollManager
+          userUid={userUid}
+          onNotify={onNotify}
+        />
       )}
 
       {/* TAB: CONNECTED MESSAGING HUB */}

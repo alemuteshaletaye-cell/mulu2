@@ -4,6 +4,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -32,6 +33,8 @@ import {
 import { db } from '../firebase';
 import {
   BroadcastLog,
+  ChurchGroup,
+  ChurchGroupMember,
   Department,
   DeptId,
   Member,
@@ -94,7 +97,9 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
   // Selected recipients
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedDeptIds, setSelectedDeptIds] = useState<DeptId[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [selectedPartnerKeys, setSelectedPartnerKeys] = useState<string[]>([]);
+  const [churchGroups, setChurchGroups] = useState<ChurchGroup[]>([]);
 
   // Compose state
   const [subject, setSubject] = useState('');
@@ -152,9 +157,21 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
       (err) => console.warn('message_templates read skipped:', err.message)
     );
 
+    const unsubGroups = onSnapshot(
+      query(collection(db, 'church_groups'), limit(200)),
+      (snap) => {
+        const list: ChurchGroup[] = [];
+        snap.forEach((d) => list.push({ ...(d.data() as ChurchGroup), id: d.id }));
+        list.sort((a, b) => a.name.localeCompare(b.name, 'am'));
+        setChurchGroups(list);
+      },
+      (err) => console.warn('church_groups read skipped:', err.message)
+    );
+
     return () => {
       unsubLogs();
       unsubTemplates();
+      unsubGroups();
     };
   }, []);
 
@@ -198,19 +215,26 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
     );
   }, [partners, recipientSearch]);
 
+  const filteredGroups = useMemo(() => {
+    const q = recipientSearch.trim().toLowerCase();
+    return churchGroups.filter(
+      (g) => !q || g.name.toLowerCase().includes(q) || (g.description || '').toLowerCase().includes(q)
+    );
+  }, [churchGroups, recipientSearch]);
+
   const totalSelectedCount =
-    selectedMemberIds.length + selectedDeptIds.length + selectedPartnerKeys.length;
+    selectedMemberIds.length + selectedDeptIds.length + selectedGroupIds.length + selectedPartnerKeys.length;
 
   const recipientType = useMemo<BroadcastLog['recipientType']>(() => {
     const activeKinds =
       (selectedMemberIds.length > 0 ? 1 : 0) +
-      (selectedDeptIds.length > 0 ? 1 : 0) +
+      (selectedDeptIds.length > 0 || selectedGroupIds.length > 0 ? 1 : 0) +
       (selectedPartnerKeys.length > 0 ? 1 : 0);
     if (activeKinds > 1) return 'mixed';
-    if (selectedDeptIds.length > 0) return 'departments';
+    if (selectedDeptIds.length > 0 || selectedGroupIds.length > 0) return 'departments';
     if (selectedPartnerKeys.length > 0) return 'partners';
     return 'members';
-  }, [selectedDeptIds.length, selectedMemberIds.length, selectedPartnerKeys.length]);
+  }, [selectedDeptIds.length, selectedGroupIds.length, selectedMemberIds.length, selectedPartnerKeys.length]);
 
   const recipientSummary = useMemo(() => {
     const parts: string[] = [];
@@ -226,9 +250,20 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
           : `ህብረት: ${names}`
       );
     }
+    if (selectedGroupIds.length > 0) {
+      const gNames = selectedGroupIds
+        .map((id) => churchGroups.find((g) => g.id === id)?.name || id)
+        .slice(0, 2)
+        .join(', ');
+      parts.push(
+        selectedGroupIds.length > 2
+          ? `${selectedGroupIds.length} ቡድኖች (${gNames}...)`
+          : `ቡድን: ${gNames}`
+      );
+    }
     if (selectedPartnerKeys.length > 0) parts.push(`${selectedPartnerKeys.length} አጋሮች`);
     return parts.join(' · ').slice(0, 400) || 'ምንም ተቀባይ አልተመረጠም';
-  }, [departments, selectedDeptIds, selectedMemberIds.length, selectedPartnerKeys.length]);
+  }, [churchGroups, departments, selectedDeptIds, selectedGroupIds, selectedMemberIds.length, selectedPartnerKeys.length]);
 
   const toggleMember = (id: string) =>
     setSelectedMemberIds((prev) =>
@@ -237,6 +272,11 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
 
   const toggleDept = (id: DeptId) =>
     setSelectedDeptIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const toggleGroup = (id: string) =>
+    setSelectedGroupIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
 
@@ -252,6 +292,7 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
     setEditingDraftId(null);
     setSelectedMemberIds([]);
     setSelectedDeptIds([]);
+    setSelectedGroupIds([]);
     setSelectedPartnerKeys([]);
   };
 
@@ -340,6 +381,39 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
           deliveredDepts += 1;
         } catch (err) {
           console.warn('Dept message failed for', dId, err);
+        }
+      }
+
+      // 2b. Resolve active members of selected custom church_groups and send DMs + collect phones
+      const sentMemberIdsSet = new Set(memberTargets.map((m) => m.id));
+      for (const gId of selectedGroupIds) {
+        try {
+          const gmSnap = await getDocs(
+            query(collection(db, 'church_groups', gId, 'members'), limit(500))
+          );
+          for (const d of gmSnap.docs) {
+            const gm = d.data() as ChurchGroupMember;
+            if (gm.status !== 'active') continue;
+            if (gm.phone) phonesToShare.push(gm.phone);
+            if (!sentMemberIdsSet.has(gm.memberId) && !gm.memberId.startsWith('m_')) {
+              try {
+                await addDoc(collection(db, 'members', gm.memberId, 'direct_messages'), {
+                  memberId: gm.memberId,
+                  senderUid: userUid,
+                  senderName: senderDisplayName.slice(0, 120),
+                  text: messageText,
+                  read: false,
+                  createdAt: serverTimestamp(),
+                });
+                sentMemberIdsSet.add(gm.memberId);
+                deliveredMembers += 1;
+              } catch (err) {
+                console.warn('Group member DM failed for', gm.memberId, err);
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Failed reading group members for', gId, err);
         }
       }
 
@@ -616,6 +690,7 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
                       onClick={() => {
                         setSelectedMemberIds([]);
                         setSelectedDeptIds([]);
+                        setSelectedGroupIds([]);
                         setSelectedPartnerKeys([]);
                       }}
                       className="text-white/60 hover:text-white cursor-pointer"
@@ -638,6 +713,18 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
                         <Users className="w-3 h-3" />
                         {departments.find((d) => d.id === dId)?.name || dId}
                         <button type="button" onClick={() => toggleDept(dId)} className="cursor-pointer">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                    {selectedGroupIds.map((gId) => (
+                      <span
+                        key={gId}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/20 border border-violet-300/35 text-[10px] text-violet-100"
+                      >
+                        <Users className="w-3 h-3" />
+                        {churchGroups.find((g) => g.id === gId)?.name || gId}
+                        <button type="button" onClick={() => toggleGroup(gId)} className="cursor-pointer">
                           <X className="w-3 h-3" />
                         </button>
                       </span>
@@ -893,28 +980,64 @@ export const MessagingHub: React.FC<MessagingHubProps> = ({
                   </>
                 )}
 
-                {recipientTab === 'departments' &&
-                  filteredDepts.map((d) => {
-                    const checked = selectedDeptIds.includes(d.id);
-                    return (
-                      <label
-                        key={d.id}
-                        className={`px-3 py-2.5 flex items-center gap-2.5 text-xs cursor-pointer hover:bg-white/[0.06] ${
-                          checked ? 'bg-sky-500/15' : ''
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleDept(d.id)}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-white truncate">{d.name}</p>
-                          <p className="text-[10px] text-white/55 truncate">መሪ፡ {d.leader}</p>
+                {recipientTab === 'departments' && (
+                  <>
+                    {filteredGroups.length > 0 && (
+                      <>
+                        <div className="px-3 py-1.5 bg-violet-500/10 text-[10.5px] font-bold text-violet-200">
+                          የተፈጠሩ ቡድኖች (Cell Groups / Ministries / Committees)
                         </div>
-                      </label>
-                    );
-                  })}
+                        {filteredGroups.map((g) => {
+                          const checked = selectedGroupIds.includes(g.id);
+                          return (
+                            <label
+                              key={g.id}
+                              className={`px-3 py-2.5 flex items-center gap-2.5 text-xs cursor-pointer hover:bg-white/[0.06] ${
+                                checked ? 'bg-violet-500/15' : ''
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleGroup(g.id)}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="font-semibold text-white truncate">{g.name}</p>
+                                <p className="text-[10px] text-white/55 truncate">
+                                  {g.memberCount || 0} አባላት · {g.type}
+                                </p>
+                              </div>
+                            </label>
+                          );
+                        })}
+                        <div className="px-3 py-1.5 bg-sky-500/10 text-[10.5px] font-bold text-sky-200">
+                          ዋና የአገልግሎት ዘርፎች (Departments)
+                        </div>
+                      </>
+                    )}
+                    {filteredDepts.map((d) => {
+                      const checked = selectedDeptIds.includes(d.id);
+                      return (
+                        <label
+                          key={d.id}
+                          className={`px-3 py-2.5 flex items-center gap-2.5 text-xs cursor-pointer hover:bg-white/[0.06] ${
+                            checked ? 'bg-sky-500/15' : ''
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleDept(d.id)}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-white truncate">{d.name}</p>
+                            <p className="text-[10px] text-white/55 truncate">መሪ፡ {d.leader}</p>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </>
+                )}
 
                 {recipientTab === 'partners' && (
                   <>

@@ -47,6 +47,7 @@
       --tw-skew-x: initial;
       --tw-skew-y: initial;
       --tw-space-y-reverse: 0;
+      --tw-space-x-reverse: 0;
       --tw-divide-x-reverse: 0;
       --tw-border-style: solid;
       --tw-divide-y-reverse: 0;
@@ -154,6 +155,10 @@
     --color-indigo-300: oklch(78.5% .115 274.713);
     --color-indigo-400: oklch(67.3% .182 276.935);
     --color-indigo-500: oklch(58.5% .233 277.117);
+    --color-violet-100: oklch(94.3% .029 294.588);
+    --color-violet-200: oklch(89.4% .057 293.283);
+    --color-violet-300: oklch(81.1% .111 293.571);
+    --color-violet-500: oklch(60.6% .25 292.717);
     --color-pink-50: oklch(97.1% .014 343.198);
     --color-pink-100: oklch(94.8% .028 342.258);
     --color-pink-200: oklch(89.9% .061 343.231);
@@ -188,6 +193,7 @@
     --container-lg: 32rem;
     --container-xl: 36rem;
     --container-2xl: 42rem;
+    --container-3xl: 48rem;
     --container-4xl: 56rem;
     --container-5xl: 64rem;
     --container-7xl: 80rem;
@@ -207,6 +213,7 @@
     --text-3xl--line-height: calc(2.25 / 1.875);
     --text-4xl: 2.25rem;
     --text-4xl--line-height: calc(2.5 / 2.25);
+    --font-weight-light: 300;
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -627,6 +634,10 @@
     top: calc(var(--spacing) * 2);
   }
 
+  .top-2\.5 {
+    top: calc(var(--spacing) * 2.5);
+  }
+
   .top-3 {
     top: calc(var(--spacing) * 3);
   }
@@ -665,6 +676,10 @@
 
   .right-2 {
     right: calc(var(--spacing) * 2);
+  }
+
+  .right-2\.5 {
+    right: calc(var(--spacing) * 2.5);
   }
 
   .right-3 {
@@ -1231,6 +1246,10 @@
     max-height: calc(var(--spacing) * 80);
   }
 
+  .max-h-\[60vh\] {
+    max-height: 60vh;
+  }
+
   .max-h-\[82vh\] {
     max-height: 82vh;
   }
@@ -1391,6 +1410,10 @@
     width: calc(var(--spacing) * 28);
   }
 
+  .w-40 {
+    width: calc(var(--spacing) * 40);
+  }
+
   .w-44 {
     width: calc(var(--spacing) * 44);
   }
@@ -1433,6 +1456,10 @@
 
   .max-w-2xl {
     max-width: var(--container-2xl);
+  }
+
+  .max-w-3xl {
+    max-width: var(--container-3xl);
   }
 
   .max-w-4xl {
@@ -1541,6 +1568,18 @@
 
   .min-w-\[200px\] {
     min-width: 200px;
+  }
+
+  .min-w-\[210px\] {
+    min-width: 210px;
+  }
+
+  .min-w-\[220px\] {
+    min-width: 220px;
+  }
+
+  .min-w-\[240px\] {
+    min-width: 240px;
   }
 
   .min-w-max {
@@ -1845,6 +1884,20 @@
     column-gap: calc(var(--spacing) * 3);
   }
 
+  .gap-x-4 {
+    column-gap: calc(var(--spacing) * 4);
+  }
+
+  .gap-x-5 {
+    column-gap: calc(var(--spacing) * 5);
+  }
+
+  :where(.space-x-3 > :not(:last-child)) {
+    --tw-space-x-reverse: 0;
+    margin-inline-start: calc(calc(var(--spacing) * 3) * var(--tw-space-x-reverse));
+    margin-inline-end: calc(calc(var(--spacing) * 3) * calc(1 - var(--tw-space-x-reverse)));
+  }
+
   .gap-y-1 {
     row-gap: var(--spacing);
   }
@@ -2142,6 +2195,10 @@
 
   .border-\[\#7ee8d0\]\/45 {
     border-color: oklab(86.0449% -.105021 .00516844 / .45);
+  }
+
+  .border-\[\#7ee8d0\]\/50 {
+    border-color: oklab(86.0449% -.105021 .00516844 / .5);
   }
 
   .border-\[\#7ee8d0\]\/60 {
@@ -2612,6 +2669,26 @@
     border-color: #0000;
   }
 
+  .border-violet-300\/35 {
+    border-color: #c4b4ff59;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .border-violet-300\/35 {
+      border-color: color-mix(in oklab, var(--color-violet-300) 35%, transparent);
+    }
+  }
+
+  .border-violet-300\/40 {
+    border-color: #c4b4ff66;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .border-violet-300\/40 {
+      border-color: color-mix(in oklab, var(--color-violet-300) 40%, transparent);
+    }
+  }
+
   .border-white {
     border-color: var(--color-white);
   }
@@ -2772,6 +2849,10 @@
     background-color: oklab(27.9165% -.0396087 -.00314139 / .95);
   }
 
+  .bg-\[\#0d2724\]\/95 {
+    background-color: oklab(25.1273% -.0323428 -.00301246 / .95);
+  }
+
   .bg-\[\#0e191a\]\/95 {
     background-color: oklab(20.3386% -.0146594 -.00625996 / .95);
   }
@@ -2794,6 +2875,10 @@
 
   .bg-\[\#1b1a14\] {
     background-color: #1b1a14;
+  }
+
+  .bg-\[\#1b8a8f\]\/85 {
+    background-color: oklab(57.8301% -.0869664 -.031101 / .85);
   }
 
   .bg-\[\#2a7d73\] {
@@ -3444,6 +3529,16 @@
     background-color: var(--color-sky-500);
   }
 
+  .bg-sky-500\/10 {
+    background-color: #00a5ef1a;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-sky-500\/10 {
+      background-color: color-mix(in oklab, var(--color-sky-500) 10%, transparent);
+    }
+  }
+
   .bg-sky-500\/12 {
     background-color: #00a5ef1f;
   }
@@ -3536,6 +3631,36 @@
 
   .bg-transparent {
     background-color: #0000;
+  }
+
+  .bg-violet-500\/10 {
+    background-color: #8d54ff1a;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-violet-500\/10 {
+      background-color: color-mix(in oklab, var(--color-violet-500) 10%, transparent);
+    }
+  }
+
+  .bg-violet-500\/15 {
+    background-color: #8d54ff26;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-violet-500\/15 {
+      background-color: color-mix(in oklab, var(--color-violet-500) 15%, transparent);
+    }
+  }
+
+  .bg-violet-500\/20 {
+    background-color: #8d54ff33;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-violet-500\/20 {
+      background-color: color-mix(in oklab, var(--color-violet-500) 20%, transparent);
+    }
   }
 
   .bg-white {
@@ -3747,6 +3872,16 @@
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
+  .from-\[\#0e5c63\] {
+    --tw-gradient-from: #0e5c63;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#0e565e\] {
+    --tw-gradient-from: #0e565e;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
   .from-\[\#3cc4b4\] {
     --tw-gradient-from: #3cc4b4;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
@@ -3764,6 +3899,16 @@
 
   .from-\[\#07223B\] {
     --tw-gradient-from: #07223b;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#13747c\] {
+    --tw-gradient-from: #13747c;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#13747c\]\/80 {
+    --tw-gradient-from: oklab(51.1491% -.0756399 -.0332534 / .8);
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
@@ -3839,6 +3984,18 @@
 
   .via-\[\#0F172A\]\/35 {
     --tw-gradient-via: oklab(20.7682% -.00294792 -.0397151 / .35);
+    --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-via-stops);
+  }
+
+  .via-\[\#13747c\] {
+    --tw-gradient-via: #13747c;
+    --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-via-stops);
+  }
+
+  .via-\[\#14747d\] {
+    --tw-gradient-via: #14747d;
     --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
     --tw-gradient-stops: var(--tw-gradient-via-stops);
   }
@@ -3926,8 +4083,33 @@
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
+  .to-\[\#1d8e8c\] {
+    --tw-gradient-to: #1d8e8c;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#1e938e\] {
+    --tw-gradient-to: #1e938e;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
   .to-\[\#1f5c63\]\/80 {
     --tw-gradient-to: oklab(43.9097% -.0559393 -.0270902 / .8);
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#1f9b94\]\/70 {
+    --tw-gradient-to: oklab(62.4837% -.100588 -.0158442 / .7);
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#3cc4b4\] {
+    --tw-gradient-to: #3cc4b4;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#239c96\] {
+    --tw-gradient-to: #239c96;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
@@ -4150,6 +4332,10 @@
 
   .py-12 {
     padding-block: calc(var(--spacing) * 12);
+  }
+
+  .py-14 {
+    padding-block: calc(var(--spacing) * 14);
   }
 
   .py-16 {
@@ -4418,6 +4604,11 @@
     font-weight: var(--font-weight-extrabold);
   }
 
+  .font-light {
+    --tw-font-weight: var(--font-weight-light);
+    font-weight: var(--font-weight-light);
+  }
+
   .font-medium {
     --tw-font-weight: var(--font-weight-medium);
     font-weight: var(--font-weight-medium);
@@ -4609,6 +4800,14 @@
     color: #fde68a;
   }
 
+  .text-\[\#c7f9ea\] {
+    color: #c7f9ea;
+  }
+
+  .text-\[\#e0fbf4\] {
+    color: #e0fbf4;
+  }
+
   .text-\[\#e3fbb0\] {
     color: #e3fbb0;
   }
@@ -4681,6 +4880,16 @@
 
   .text-amber-800 {
     color: var(--color-amber-800);
+  }
+
+  .text-black\/40 {
+    color: #0006;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .text-black\/40 {
+      color: color-mix(in oklab, var(--color-black) 40%, transparent);
+    }
   }
 
   .text-blue-100 {
@@ -4855,6 +5064,14 @@
 
   .text-teal-800 {
     color: var(--color-teal-800);
+  }
+
+  .text-violet-100 {
+    color: var(--color-violet-100);
+  }
+
+  .text-violet-200 {
+    color: var(--color-violet-200);
   }
 
   .text-white {
@@ -5079,6 +5296,16 @@
   .antialiased {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  .placeholder-white\/60::placeholder {
+    color: #fff9;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .placeholder-white\/60::placeholder {
+      color: color-mix(in oklab, var(--color-white) 60%, transparent);
+    }
   }
 
   .accent-\[\#3cc4b4\] {
@@ -5394,6 +5621,10 @@
       scale: var(--tw-scale-x) var(--tw-scale-y);
     }
 
+    :is(:where(.group):hover .group-hover\:bg-\[\#1f9a9f\]\/90) {
+      background-color: oklab(62.6249% -.0945462 -.0329556 / .9);
+    }
+
     :is(:where(.group):hover .group-hover\:text-\[\#8ef0d6\]) {
       color: #8ef0d6;
     }
@@ -5460,6 +5691,11 @@
   }
 
   @media (hover: hover) {
+    .hover\:-translate-y-0\.5:hover {
+      --tw-translate-y: calc(var(--spacing) * -.5);
+      translate: var(--tw-translate-x) var(--tw-translate-y);
+    }
+
     .hover\:scale-105:hover {
       --tw-scale-x: 105%;
       --tw-scale-y: 105%;
@@ -5484,6 +5720,10 @@
 
     .hover\:border-\[\#7ee8d0\]\/45:hover {
       border-color: oklab(86.0449% -.105021 .00516844 / .45);
+    }
+
+    .hover\:border-\[\#8ef0d6\]\/60:hover {
+      border-color: oklab(88.7401% -.0999761 .0088402 / .6);
     }
 
     .hover\:border-\[\#8ef0d6\]\/80:hover {
@@ -5573,6 +5813,26 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-amber-400\/40:hover {
         background-color: color-mix(in oklab, var(--color-amber-400) 40%, transparent);
+      }
+    }
+
+    .hover\:bg-amber-500\/20:hover {
+      background-color: #f99c0033;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-amber-500\/20:hover {
+        background-color: color-mix(in oklab, var(--color-amber-500) 20%, transparent);
+      }
+    }
+
+    .hover\:bg-black\/35:hover {
+      background-color: #00000059;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-black\/35:hover {
+        background-color: color-mix(in oklab, var(--color-black) 35%, transparent);
       }
     }
 
@@ -5834,6 +6094,16 @@
       }
     }
 
+    .hover\:bg-white\/\[0\.1\]:hover {
+      background-color: #ffffff1a;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-white\/\[0\.1\]:hover {
+        background-color: color-mix(in oklab, var(--color-white) 10%, transparent);
+      }
+    }
+
     .hover\:bg-white\/\[0\.04\]:hover {
       background-color: #ffffff0a;
     }
@@ -5902,6 +6172,14 @@
       color: #8ef0d6;
     }
 
+    .hover\:text-amber-200:hover {
+      color: var(--color-amber-200);
+    }
+
+    .hover\:text-emerald-200:hover {
+      color: var(--color-emerald-200);
+    }
+
     .hover\:text-rose-200:hover {
       color: var(--color-rose-200);
     }
@@ -5932,6 +6210,10 @@
       --tw-brightness: brightness(110%);
       filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
     }
+  }
+
+  .focus\:border-\[\#8ef0d6\]:focus {
+    border-color: #8ef0d6;
   }
 
   .focus\:border-\[\#8ef0d6\]\/50:focus {
@@ -6083,6 +6365,10 @@
 
     .sm\:flex-initial {
       flex: 0 auto;
+    }
+
+    .sm\:flex-none {
+      flex: none;
     }
 
     .sm\:grid-cols-2 {
@@ -6368,6 +6654,14 @@
       flex: 1;
     }
 
+    .lg\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .lg\:grid-cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
     .lg\:grid-cols-12 {
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
@@ -6376,8 +6670,27 @@
       gap: calc(var(--spacing) * 5);
     }
 
+    .lg\:border-x {
+      border-inline-style: var(--tw-border-style);
+      border-inline-width: 1px;
+    }
+
+    .lg\:border-white\/12 {
+      border-color: #ffffff1f;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .lg\:border-white\/12 {
+        border-color: color-mix(in oklab, var(--color-white) 12%, transparent);
+      }
+    }
+
     .lg\:p-7 {
       padding: calc(var(--spacing) * 7);
+    }
+
+    .lg\:px-5 {
+      padding-inline: calc(var(--spacing) * 5);
     }
 
     .lg\:px-8 {
@@ -7123,6 +7436,12 @@
 }
 
 @property --tw-space-y-reverse {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --tw-space-x-reverse {
   syntax: "*";
   inherits: false;
   initial-value: 0;
@@ -57295,6 +57614,26 @@ var Copy = createLucideIcon("copy", [["rect", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var CreditCard = createLucideIcon("credit-card", [["rect", {
+	width: "20",
+	height: "14",
+	x: "2",
+	y: "5",
+	rx: "2",
+	key: "ynyp8z"
+}], ["line", {
+	x1: "2",
+	x2: "22",
+	y1: "10",
+	y2: "10",
+	key: "1b3vmo"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Download = createLucideIcon("download", [
 	["path", {
 		d: "M12 15V3",
@@ -57307,6 +57646,32 @@ var Download = createLucideIcon("download", [
 	["path", {
 		d: "m7 10 5 5 5-5",
 		key: "brsn70"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var EllipsisVertical = createLucideIcon("ellipsis-vertical", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "1",
+		key: "41hilf"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "5",
+		r: "1",
+		key: "gxeob9"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "19",
+		r: "1",
+		key: "lyex9k"
 	}]
 ]);
 /**
@@ -58628,6 +58993,31 @@ var UserPlus = createLucideIcon("user-plus", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var UserMinus = createLucideIcon("user-minus", [
+	["path", {
+		d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+		key: "1yyitq"
+	}],
+	["circle", {
+		cx: "9",
+		cy: "7",
+		r: "4",
+		key: "nufk8"
+	}],
+	["line", {
+		x1: "22",
+		x2: "16",
+		y1: "11",
+		y2: "11",
+		key: "1shjgl"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var UserX = createLucideIcon("user-x", [
 	["path", {
 		d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
@@ -59183,6 +59573,85 @@ function formatTimestamp(ts) {
 		return "አሁን";
 	}
 	return "አሁን";
+}
+var CHURCH_GROUP_TYPES = [
+	{
+		id: "cell_group",
+		title: "Cell Group",
+		englishLabel: "የህዋስ / የቤት ህብረት ቡድን",
+		description: "ለህብረት፣ ለጸሎት እና ለመንፈሳዊ እድገት በየሳምንቱ የሚሰባሰቡ ትንንሽ የቤተክርስቲያን ቡድኖች።"
+	},
+	{
+		id: "ministry",
+		title: "Ministry",
+		englishLabel: "የአገልግሎት ክፍል",
+		description: "በአንድ ልዩ ተልዕኮ እና የአገልግሎት መስክ ላይ ያተኮሩ የቤተክርስቲያን አገልግሎት ክፍሎች።"
+	},
+	{
+		id: "committee",
+		title: "Committee / Leadership",
+		englishLabel: "ኮሚቴ / አመራር ቡድን",
+		description: "የቤተክርስቲያን አስተዳደር፣ የሽማግሌዎች እና ልዩ የሥራ ኮሚቴዎች።"
+	}
+];
+var CHURCH_GROUP_ROLES = [
+	{
+		id: "member",
+		label: "አባል",
+		shortLabel: "MEMBER"
+	},
+	{
+		id: "chairperson",
+		label: "ሰብሳቢ",
+		shortLabel: "ሰብሳቢ"
+	},
+	{
+		id: "vice_chairperson",
+		label: "ምክትል ሰብሳቢ",
+		shortLabel: "ም/ሰብሳቢ"
+	},
+	{
+		id: "secretary",
+		label: "ጸሃፊ",
+		shortLabel: "ጸሃፊ"
+	}
+];
+var HR_EMPLOYMENT_TYPES = [
+	{
+		id: "FULL-TIME",
+		label: "ሙሉ ጊዜ (FULL-TIME)"
+	},
+	{
+		id: "PART-TIME",
+		label: "ትርፍ ጊዜ (PART-TIME)"
+	},
+	{
+		id: "CONTRACT",
+		label: "ኮንትራት (CONTRACT)"
+	},
+	{
+		id: "TEMPORARY",
+		label: "ጊዜያዊ (TEMPORARY)"
+	},
+	{
+		id: "VOLUNTEER",
+		label: "በጎ ፈቃደኛ (VOLUNTEER)"
+	}
+];
+function computePayrollTotals(emp) {
+	const num = (v) => {
+		const n = Number(v ?? 0);
+		return Number.isFinite(n) && n >= 0 ? n : 0;
+	};
+	const gross = num(emp.grossSalary);
+	const totalAllowances = num(emp.overtimeAllowance) + num(emp.transportAllowance) + num(emp.housingAllowance) + num(emp.phoneAllowance) + num(emp.bonusAllowance);
+	const totalDeductions = num(emp.incomeTaxDeduction) + num(emp.pensionDeduction) + num(emp.providentFundDeduction) + num(emp.penaltyOrLoanDeduction);
+	return {
+		gross,
+		totalAllowances,
+		totalDeductions,
+		netPay: gross + totalAllowances - totalDeductions
+	};
 }
 // src/utils/firebaseMemberAuth.ts
 /**
@@ -113266,6 +113735,1616 @@ var LeaderPortal = ({ isSuperAdmin, isAdminView, userEmail, assignedDeptIds, dep
 		]
 	});
 };
+// src/utils/exportExcel.ts
+function escapeHtml$1(val) {
+	return String(val ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+/**
+* Generates an Excel-compatible (.xls) HTML table workbook with UTF-8 Amharic font support,
+* official Bole FGBC letterhead, borders, and alternating rows. Zero external dependencies.
+*/
+function exportToExcel(opts) {
+	const { filename, title, subtitle, headers, rows, summaryText } = opts;
+	const today = (/* @__PURE__ */ new Date()).toLocaleDateString("en-GB", {
+		year: "numeric",
+		month: "long",
+		day: "numeric"
+	});
+	const thead = headers.map((h) => `<th style="background:#0f766e;color:#ffffff;font-weight:bold;padding:8px 10px;border:1px solid #0d5e57;text-align:left;font-size:11pt;">${escapeHtml$1(h)}</th>`).join("");
+	const tbody = rows.length === 0 ? `<tr><td colspan="${headers.length}" style="padding:14px;border:1px solid #cbd5e1;text-align:center;color:#64748b;">ምንም መረጃ አልተገኘም።</td></tr>` : rows.map((row, idx) => {
+		const bg = idx % 2 === 1 ? "#f1f5f9" : "#ffffff";
+		return `<tr>${row.map((c) => `<td style="background:${bg};padding:6px 9px;border:1px solid #cbd5e1;color:#0f172a;font-size:10pt;mso-number-format:'\\@';">${escapeHtml$1(c)}</td>`).join("")}</tr>`;
+	}).join("");
+	const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:x="urn:schemas-microsoft-com:office:excel"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml$1(title)}</title>
+  <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+  <x:Name>Members</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+  </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+  <style>
+    body { font-family: "Ebrima","Nyala","Noto Sans Ethiopic","Segoe UI",Arial,sans-serif; }
+    table { border-collapse: collapse; width: 100%; }
+  </style>
+</head>
+<body>
+  <table>
+    <tr><td colspan="${headers.length}" style="font-size:14pt;font-weight:bold;color:#0c4a43;padding:8px 4px;">${escapeHtml$1(CHURCH_OFFICIAL_NAME)}</td></tr>
+    <tr><td colspan="${headers.length}" style="font-size:12pt;font-weight:bold;color:#1e293b;padding:4px;">${escapeHtml$1(title)}${subtitle ? " — " + escapeHtml$1(subtitle) : ""}</td></tr>
+    <tr><td colspan="${headers.length}" style="font-size:9pt;color:#64748b;padding:2px 4px 10px 4px;">ቀን፡ ${escapeHtml$1(today)}${summaryText ? " · " + escapeHtml$1(summaryText) : ""}</td></tr>
+    <thead><tr>${thead}</tr></thead>
+    <tbody>${tbody}</tbody>
+  </table>
+</body>
+</html>`;
+	const blob = new Blob(["﻿" + html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = filename.endsWith(".xls") ? filename : `${filename}.xls`;
+	document.body.appendChild(a);
+	a.click();
+	document.body.removeChild(a);
+	URL.revokeObjectURL(url);
+}
+/**
+* Opens a clean, printable A4 report sheet (User clicks Save as PDF or Print).
+* Avoids window.open() so it works smoothly inside sandboxed iFrames too.
+*/
+function printTableAsPdf(opts) {
+	const { title, subtitle, headers, rows, summaryText, orientation = "landscape" } = opts;
+	const existing = document.getElementById("printable-blank-form");
+	if (existing) existing.remove();
+	const wrap = document.createElement("div");
+	wrap.id = "printable-blank-form";
+	wrap.className = "hidden print:block";
+	const today = (/* @__PURE__ */ new Date()).toLocaleDateString("en-GB", {
+		year: "numeric",
+		month: "short",
+		day: "numeric"
+	});
+	const thead = headers.map((h) => `<th style="background:#0f766e;color:#fff;padding:6px 8px;border:1px solid #0d5e57;text-align:left;font-size:9.5pt;">${escapeHtml$1(h)}</th>`).join("");
+	const tbody = rows.map((r, i) => {
+		const bg = i % 2 === 1 ? "#f8fafc" : "#ffffff";
+		return `<tr>${r.map((c) => `<td style="background:${bg};padding:5px 7px;border:1px solid #cbd5e1;color:#0f172a;font-size:9pt;">${escapeHtml$1(c)}</td>`).join("")}</tr>`;
+	}).join("");
+	wrap.innerHTML = `<style>@page { size: A4 ${orientation}; margin: 1.2cm; }</style>
+    <div style="font-family:'Noto Sans Ethiopic','Ebrima',Arial,sans-serif;color:#0f172a;">
+      <div style="border-bottom:2px solid #0f766e;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;">
+        <div>
+          <div style="font-size:14pt;font-weight:bold;color:#0f766e;">${escapeHtml$1(CHURCH_OFFICIAL_NAME)}</div>
+          <div style="font-size:11pt;font-weight:bold;margin-top:2px;">${escapeHtml$1(title)}${subtitle ? " — " + escapeHtml$1(subtitle) : ""}</div>
+        </div>
+        <div style="font-size:9pt;color:#475569;text-align:right;">
+          <div>ቀን፡ ${escapeHtml$1(today)}</div>
+          ${summaryText ? `<div>${escapeHtml$1(summaryText)}</div>` : ""}
+        </div>
+      </div>
+      <table style="border-collapse:collapse;width:100%;">
+        <thead><tr>${thead}</tr></thead>
+        <tbody>${tbody}</tbody>
+      </table>
+    </div>`;
+	document.body.appendChild(wrap);
+	document.body.classList.add("print-blank-form-mode");
+	window.print();
+	setTimeout(() => {
+		document.body.classList.remove("print-blank-form-mode");
+		wrap.remove();
+	}, 600);
+}
+// src/components/HrPayrollManager.tsx
+var HR_STEPS = [
+	{
+		id: "personal",
+		label: "የሰራተኛ መረጃ",
+		enLabel: "Personal information",
+		icon: User
+	},
+	{
+		id: "address",
+		label: "አድራሻ",
+		enLabel: "Address",
+		icon: MapPin
+	},
+	{
+		id: "job",
+		label: "ስራ",
+		enLabel: "Job",
+		icon: Briefcase
+	},
+	{
+		id: "bank",
+		label: "ባንክ እና ቲን",
+		enLabel: "Bank and TIN",
+		icon: CreditCard
+	},
+	{
+		id: "compensation",
+		label: "ክፍያ",
+		enLabel: "Compensations",
+		icon: Wallet
+	},
+	{
+		id: "emergency",
+		label: "የአደጋ ጊዜ ተጠሪ",
+		enLabel: "Emergency contact",
+		icon: PhoneCall
+	}
+];
+var TITLES = [
+	"አቶ",
+	"ወ/ሮ",
+	"ወ/ት",
+	"መጋቢ",
+	"ቄስ",
+	"ዶ/ር",
+	"ኢ/ር",
+	"ወንድም",
+	"እህት"
+];
+var MARITAL_OPTIONS = [
+	"ያላገባ",
+	"ያገባ",
+	"የተፋታ",
+	"አጋሩን በሞት የተለየ"
+];
+function emptyFormState() {
+	const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+	return {
+		employeeCode: `EMP-${String(Math.floor(100 + Math.random() * 900))}`,
+		title: "አቶ",
+		firstName: "",
+		fatherName: "",
+		grandfatherName: "",
+		gender: "ወንድ",
+		birthDate: "",
+		nationality: "ኢትዮጵያዊ",
+		maritalStatus: "ያላገባ",
+		photoUrl: "",
+		phone: "+251",
+		email: "",
+		address: "",
+		jobTitle: "",
+		department: "",
+		hireDate: today,
+		employmentType: "FULL-TIME",
+		status: "ACTIVE",
+		bankName: "",
+		bankAccount: "",
+		secondaryBankName: "",
+		secondaryBankAccount: "",
+		tinNumber: "",
+		pensionId: "",
+		grossSalary: 0,
+		overtimeAllowance: 0,
+		transportAllowance: 0,
+		housingAllowance: 0,
+		phoneAllowance: 0,
+		bonusAllowance: 0,
+		incomeTaxDeduction: 0,
+		pensionDeduction: 0,
+		providentFundDeduction: 0,
+		penaltyOrLoanDeduction: 0,
+		emergencyTitle: "አቶ",
+		emergencyFirstName: "",
+		emergencyFatherName: "",
+		emergencyGrandfatherName: "",
+		emergencyRelationship: "",
+		emergencyPhone: "+251",
+		emergencyAddress: ""
+	};
+}
+function buildEmployeeFirestorePayload(form, userUid, isCreate) {
+	const cleanNum = (v) => {
+		const n = Number(v ?? 0);
+		if (!Number.isFinite(n) || n < 0) return 0;
+		return Math.min(1e7, Math.round(n * 100) / 100);
+	};
+	const firstName = form.firstName.trim().slice(0, 60);
+	const fatherName = form.fatherName.trim().slice(0, 60);
+	const grandfatherName = (form.grandfatherName || "").trim().slice(0, 60);
+	const fullName = [
+		form.title?.trim(),
+		firstName,
+		fatherName,
+		grandfatherName
+	].filter(Boolean).join(" ").slice(0, 180);
+	const payload = {
+		employeeCode: (form.employeeCode || "EMP-001").trim().slice(0, 40),
+		firstName,
+		fatherName,
+		fullName: fullName || `${firstName} ${fatherName}`.trim(),
+		gender: form.gender || "",
+		phone: (form.phone || "").trim().slice(0, 24),
+		jobTitle: (form.jobTitle || "ሰራተኛ").trim().slice(0, 120),
+		hireDate: (form.hireDate || "").trim().slice(0, 32),
+		employmentType: form.employmentType || "FULL-TIME",
+		status: form.status || "ACTIVE",
+		grossSalary: cleanNum(form.grossSalary),
+		overtimeAllowance: cleanNum(form.overtimeAllowance),
+		transportAllowance: cleanNum(form.transportAllowance),
+		housingAllowance: cleanNum(form.housingAllowance),
+		phoneAllowance: cleanNum(form.phoneAllowance),
+		bonusAllowance: cleanNum(form.bonusAllowance),
+		incomeTaxDeduction: cleanNum(form.incomeTaxDeduction),
+		pensionDeduction: cleanNum(form.pensionDeduction),
+		providentFundDeduction: cleanNum(form.providentFundDeduction),
+		penaltyOrLoanDeduction: cleanNum(form.penaltyOrLoanDeduction),
+		updatedAt: serverTimestamp()
+	};
+	if (isCreate) {
+		payload.createdByUid = userUid;
+		payload.createdAt = serverTimestamp();
+	}
+	const optStrings = [
+		[
+			"title",
+			form.title,
+			40
+		],
+		[
+			"grandfatherName",
+			grandfatherName,
+			60
+		],
+		[
+			"birthDate",
+			form.birthDate,
+			32
+		],
+		[
+			"nationality",
+			form.nationality,
+			60
+		],
+		[
+			"maritalStatus",
+			form.maritalStatus,
+			40
+		],
+		[
+			"photoUrl",
+			form.photoUrl,
+			25e4
+		],
+		[
+			"email",
+			form.email,
+			160
+		],
+		[
+			"address",
+			form.address,
+			200
+		],
+		[
+			"department",
+			form.department,
+			120
+		],
+		[
+			"bankName",
+			form.bankName,
+			100
+		],
+		[
+			"bankAccount",
+			form.bankAccount,
+			60
+		],
+		[
+			"secondaryBankName",
+			form.secondaryBankName,
+			100
+		],
+		[
+			"secondaryBankAccount",
+			form.secondaryBankAccount,
+			60
+		],
+		[
+			"tinNumber",
+			form.tinNumber,
+			40
+		],
+		[
+			"pensionId",
+			form.pensionId,
+			40
+		],
+		[
+			"emergencyTitle",
+			form.emergencyTitle,
+			40
+		],
+		[
+			"emergencyFirstName",
+			form.emergencyFirstName,
+			60
+		],
+		[
+			"emergencyFatherName",
+			form.emergencyFatherName,
+			60
+		],
+		[
+			"emergencyGrandfatherName",
+			form.emergencyGrandfatherName,
+			60
+		],
+		[
+			"emergencyRelationship",
+			form.emergencyRelationship,
+			60
+		],
+		[
+			"emergencyPhone",
+			form.emergencyPhone,
+			24
+		],
+		[
+			"emergencyAddress",
+			form.emergencyAddress,
+			200
+		]
+	];
+	for (const [key, val, max] of optStrings) {
+		const clean = (val || "").trim();
+		if (clean.length > 0 && clean.length <= max) payload[key] = clean;
+		else if (!isCreate) payload[key] = "";
+	}
+	return payload;
+}
+function fmtMoney(n) {
+	return n.toLocaleString("en-US", {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2
+	});
+}
+var HrPayrollManager = ({ userUid, onNotify }) => {
+	const [employees, setEmployees] = (0, import_react.useState)([]);
+	const [loading, setLoading] = (0, import_react.useState)(true);
+	const [search, setSearch] = (0, import_react.useState)("");
+	const [statusFilter, setStatusFilter] = (0, import_react.useState)("ALL");
+	const [selectedEmpId, setSelectedEmpId] = (0, import_react.useState)(null);
+	const [detailTab, setDetailTab] = (0, import_react.useState)("personal");
+	const [editDraft, setEditDraft] = (0, import_react.useState)(emptyFormState());
+	const [savingEdit, setSavingEdit] = (0, import_react.useState)(false);
+	const [confirmDelete, setConfirmDelete] = (0, import_react.useState)(false);
+	const [deleting, setDeleting] = (0, import_react.useState)(false);
+	const [modalOpen, setModalOpen] = (0, import_react.useState)(false);
+	const [modalStep, setModalStep] = (0, import_react.useState)(0);
+	const [form, setForm] = (0, import_react.useState)(emptyFormState());
+	const [savingNew, setSavingNew] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		setLoading(true);
+		const unsub = onSnapshot(query(collection(db, "hr_employees"), limit(200)), (snap) => {
+			const list = [];
+			snap.forEach((d) => list.push({
+				...d.data(),
+				id: d.id
+			}));
+			list.sort((a, b) => a.employeeCode.localeCompare(b.employeeCode, "en"));
+			setEmployees(list);
+			setLoading(false);
+		}, (err) => {
+			console.warn("hr_employees read error:", err.message);
+			setLoading(false);
+		});
+		return () => unsub();
+	}, []);
+	const selectedEmployee = (0, import_react.useMemo)(() => employees.find((e) => e.id === selectedEmpId) || null, [employees, selectedEmpId]);
+	(0, import_react.useEffect)(() => {
+		if (!selectedEmployee) return;
+		setEditDraft({
+			employeeCode: selectedEmployee.employeeCode || "",
+			title: selectedEmployee.title || "",
+			firstName: selectedEmployee.firstName || "",
+			fatherName: selectedEmployee.fatherName || "",
+			grandfatherName: selectedEmployee.grandfatherName || "",
+			gender: selectedEmployee.gender || "ወንድ",
+			birthDate: selectedEmployee.birthDate || "",
+			nationality: selectedEmployee.nationality || "",
+			maritalStatus: selectedEmployee.maritalStatus || "",
+			photoUrl: selectedEmployee.photoUrl || "",
+			phone: selectedEmployee.phone || "",
+			email: selectedEmployee.email || "",
+			address: selectedEmployee.address || "",
+			jobTitle: selectedEmployee.jobTitle || "",
+			department: selectedEmployee.department || "",
+			hireDate: selectedEmployee.hireDate || "",
+			employmentType: selectedEmployee.employmentType || "FULL-TIME",
+			status: selectedEmployee.status || "ACTIVE",
+			bankName: selectedEmployee.bankName || "",
+			bankAccount: selectedEmployee.bankAccount || "",
+			secondaryBankName: selectedEmployee.secondaryBankName || "",
+			secondaryBankAccount: selectedEmployee.secondaryBankAccount || "",
+			tinNumber: selectedEmployee.tinNumber || "",
+			pensionId: selectedEmployee.pensionId || "",
+			grossSalary: Number(selectedEmployee.grossSalary || 0),
+			overtimeAllowance: Number(selectedEmployee.overtimeAllowance || 0),
+			transportAllowance: Number(selectedEmployee.transportAllowance || 0),
+			housingAllowance: Number(selectedEmployee.housingAllowance || 0),
+			phoneAllowance: Number(selectedEmployee.phoneAllowance || 0),
+			bonusAllowance: Number(selectedEmployee.bonusAllowance || 0),
+			incomeTaxDeduction: Number(selectedEmployee.incomeTaxDeduction || 0),
+			pensionDeduction: Number(selectedEmployee.pensionDeduction || 0),
+			providentFundDeduction: Number(selectedEmployee.providentFundDeduction || 0),
+			penaltyOrLoanDeduction: Number(selectedEmployee.penaltyOrLoanDeduction || 0),
+			emergencyTitle: selectedEmployee.emergencyTitle || "",
+			emergencyFirstName: selectedEmployee.emergencyFirstName || "",
+			emergencyFatherName: selectedEmployee.emergencyFatherName || "",
+			emergencyGrandfatherName: selectedEmployee.emergencyGrandfatherName || "",
+			emergencyRelationship: selectedEmployee.emergencyRelationship || "",
+			emergencyPhone: selectedEmployee.emergencyPhone || "",
+			emergencyAddress: selectedEmployee.emergencyAddress || ""
+		});
+	}, [selectedEmployee]);
+	const stats = (0, import_react.useMemo)(() => {
+		const active = employees.filter((e) => e.status === "ACTIVE");
+		const former = employees.filter((e) => e.status === "FORMER");
+		let sumGross = 0;
+		let sumAllow = 0;
+		let sumDeduct = 0;
+		let sumNet = 0;
+		for (const e of active) {
+			const t = computePayrollTotals(e);
+			sumGross += t.gross;
+			sumAllow += t.totalAllowances;
+			sumDeduct += t.totalDeductions;
+			sumNet += t.netPay;
+		}
+		return {
+			total: employees.length,
+			activeCount: active.length,
+			formerCount: former.length,
+			sumGross,
+			sumAllow,
+			sumDeduct,
+			sumNet
+		};
+	}, [employees]);
+	const filteredEmployees = (0, import_react.useMemo)(() => {
+		const q = search.trim().toLowerCase();
+		return employees.filter((e) => {
+			if (statusFilter !== "ALL" && e.status !== statusFilter) return false;
+			if (!q) return true;
+			return e.fullName.toLowerCase().includes(q) || e.employeeCode.toLowerCase().includes(q) || e.jobTitle.toLowerCase().includes(q) || e.phone.toLowerCase().includes(q);
+		});
+	}, [
+		employees,
+		search,
+		statusFilter
+	]);
+	const handlePhotoUpload = async (file, setter) => {
+		if (!file) return;
+		try {
+			setter(await compressSquarePhoto(file, 300, .8));
+			onNotify("ፎቶው በተሳካ ሁኔታ ተዘጋጅቷል።");
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "ፎቶውን ማዘጋጀት አልተቻለም።", true);
+		}
+	};
+	const handleCreateEmployee = async () => {
+		if (!form.firstName.trim() || !form.fatherName.trim()) {
+			setModalStep(0);
+			onNotify("እባክዎ የሰራተኛውን ስም እና የአባት ስም ያስገቡ።", true);
+			return;
+		}
+		if (!form.jobTitle.trim()) {
+			setModalStep(2);
+			onNotify("እባክዎ የስራ ሃላፊነቱን (Job Title) ያስገቡ።", true);
+			return;
+		}
+		setSavingNew(true);
+		try {
+			const payload = buildEmployeeFirestorePayload(form, userUid, true);
+			await addDoc(collection(db, "hr_employees"), payload);
+			onNotify(`ሰራተኛው «${String(payload.fullName)}» በተሳካ ሁኔታ ተመዝግቧል!`);
+			setModalOpen(false);
+			setModalStep(0);
+			setForm(emptyFormState());
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "ሰራተኛውን መመዝገብ አልተቻለም።", true);
+		} finally {
+			setSavingNew(false);
+		}
+	};
+	const handleSaveDetailEdits = async () => {
+		if (!selectedEmployee) return;
+		if (!editDraft.firstName.trim() || !editDraft.fatherName.trim() || !editDraft.jobTitle.trim()) {
+			onNotify("ስም፣ የአባት ስም እና የስራ ሃላፊነት ባዶ መሆን አይችሉም።", true);
+			return;
+		}
+		setSavingEdit(true);
+		try {
+			const payload = buildEmployeeFirestorePayload(editDraft, userUid, false);
+			await updateDoc(doc(db, "hr_employees", selectedEmployee.id), payload);
+			onNotify("የሰራተኛው መረጃ ተዘምኗል!");
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "መረጃውን ማዘመን አልተቻለም።", true);
+		} finally {
+			setSavingEdit(false);
+		}
+	};
+	const handleToggleEmployeeStatus = async () => {
+		if (!selectedEmployee) return;
+		const nextStatus = selectedEmployee.status === "ACTIVE" ? "FORMER" : "ACTIVE";
+		try {
+			await updateDoc(doc(db, "hr_employees", selectedEmployee.id), {
+				status: nextStatus,
+				updatedAt: serverTimestamp()
+			});
+			onNotify(nextStatus === "ACTIVE" ? "ሰራተኛው ወደ ስራ ላይ (ACTIVE) ተመልሷል።" : "ሰራተኛው ወደ የቀድሞ (FORMER) ተቀይሯል።");
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "ሁኔታውን መቀየር አልተቻለም።", true);
+		}
+	};
+	const handleDeleteEmployee = async () => {
+		if (!selectedEmployee) return;
+		setDeleting(true);
+		try {
+			await deleteDoc(doc(db, "hr_employees", selectedEmployee.id));
+			onNotify(`«${selectedEmployee.fullName}» ከሰራተኞች መዝገብ ተሰርዟል።`);
+			setConfirmDelete(false);
+			setSelectedEmpId(null);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "መሰረዝ አልተቻለም።", true);
+		} finally {
+			setDeleting(false);
+		}
+	};
+	const handleExportPayroll = (format) => {
+		const headers = [
+			"የመታወቂያ ቁጥር",
+			"ሙሉ ስም",
+			"የስራ ሃላፊነት",
+			"የቅጥር አይነት",
+			"የደመወዝ ጣራ (Gross)",
+			"ጥቅማጥቅም (Allowances)",
+			"ተቀናሽ (Deductions)",
+			"የተጣራ (Net Pay)",
+			"ሁኔታ",
+			"የተቀጠረበት ቀን",
+			"ባንክ",
+			"አካውንት ቁጥር",
+			"ቲን (TIN)"
+		];
+		const rows = filteredEmployees.map((e) => {
+			const t = computePayrollTotals(e);
+			return [
+				e.employeeCode,
+				e.fullName,
+				e.jobTitle,
+				e.employmentType,
+				fmtMoney(t.gross),
+				fmtMoney(t.totalAllowances),
+				fmtMoney(t.totalDeductions),
+				fmtMoney(t.netPay),
+				e.status,
+				e.hireDate,
+				e.bankName || "—",
+				e.bankAccount || "—",
+				e.tinNumber || "—"
+			];
+		});
+		if (format === "csv") exportToCsv("church-hr-payroll", headers, rows);
+		else exportToExcel({
+			filename: "church-hr-payroll",
+			title: "የሰራተኞች እና የደመወዝ ክፍያ ዝርዝር (Payroll)",
+			headers,
+			rows,
+			summaryText: `ጠቅላላ የተጣራ (Active Net): ${fmtMoney(stats.sumNet)} ETB`
+		});
+		onNotify(`የደመወዝ ዝርዝር (${format.toUpperCase()}) ወርዷል።`);
+	};
+	const renderStepFields = (step, data, onChange) => {
+		const live = computePayrollTotals(data);
+		if (step === "personal") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "space-y-3.5",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-wrap items-center gap-4",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "relative w-20 h-20 rounded-full border-2 border-dashed border-[#7ee8d0]/45 bg-white/[0.06] flex flex-col items-center justify-center cursor-pointer overflow-hidden shrink-0 hover:bg-white/[0.1]",
+						children: [data.photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+							src: data.photoUrl,
+							alt: "Staff",
+							className: "w-full h-full object-cover"
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "w-5 h-5 text-[#8ef0d6]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[9px] text-white/65 mt-0.5",
+							children: "ፎቶ"
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "file",
+							accept: "image/*",
+							className: "hidden",
+							onChange: (e) => void handlePhotoUpload(e.target.files?.[0], (url) => onChange({ photoUrl: url }))
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex-1 min-w-[200px] grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "የመታወቂያ ቁጥር *"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: data.employeeCode,
+							onChange: (e) => onChange({ employeeCode: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "ማዕረግ"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+							value: data.title || "",
+							onChange: (e) => onChange({ title: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "",
+								children: "—"
+							}), TITLES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: t,
+								children: t
+							}, t))]
+						})] })]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "ስም *"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: data.firstName,
+							onChange: (e) => onChange({ firstName: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+						})] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "የአባት ስም *"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: data.fatherName,
+							onChange: (e) => onChange({ fatherName: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+						})] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "የአያት ስም"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: data.grandfatherName || "",
+							onChange: (e) => onChange({ grandfatherName: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+						})] })
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "ጾታ"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+							value: data.gender,
+							onChange: (e) => onChange({ gender: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "ወንድ",
+								children: "ወንድ"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "ሴት",
+								children: "ሴት"
+							})]
+						})] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "የትውልድ ቀን"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "date",
+							value: data.birthDate || "",
+							onChange: (e) => onChange({ birthDate: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+						})] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "ዜግነት"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: data.nationality || "",
+							onChange: (e) => onChange({ nationality: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+						})] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+							className: "block text-[11px] font-semibold text-white/75 mb-1",
+							children: "የጋብቻ ሁኔታ"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+							value: data.maritalStatus || "",
+							onChange: (e) => onChange({ maritalStatus: e.target.value }),
+							className: "w-full px-3 py-2 rounded-xl ecms-input text-xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "",
+								children: "—"
+							}), MARITAL_OPTIONS.map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: m,
+								children: m
+							}, m))]
+						})] })
+					]
+				})
+			]
+		});
+		if (step === "address") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ስልክ ቁጥር *"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "tel",
+					value: data.phone,
+					onChange: (e) => onChange({ phone: e.target.value }),
+					placeholder: "+2519...",
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ኢሜይል"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "email",
+					value: data.email || "",
+					onChange: (e) => onChange({ email: e.target.value }),
+					placeholder: "name@example.com",
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "sm:col-span-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+						className: "block text-[11px] font-semibold text-white/75 mb-1",
+						children: "የመኖሪያ አድራሻ"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "text",
+						value: data.address || "",
+						onChange: (e) => onChange({ address: e.target.value }),
+						placeholder: "ክ/ከተማ፣ ወረዳ፣ ሰፈር / የቤት ቁጥር",
+						className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+					})]
+				})
+			]
+		});
+		if (step === "job") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "የስራ ሃላፊነት (Job Title) *"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.jobTitle,
+					onChange: (e) => onChange({ jobTitle: e.target.value }),
+					placeholder: "ምሳሌ፡ ጽህፈት ቤት ኃላፊ / ሂሳብ ሹም / ጥበቃ",
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ክፍል / ዘርፍ"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.department || "",
+					onChange: (e) => onChange({ department: e.target.value }),
+					placeholder: "ምሳሌ፡ አስተዳደር / ፋይናንስ / ጥበቃ",
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "የተቀጠረበት ቀን"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "date",
+					value: data.hireDate,
+					onChange: (e) => onChange({ hireDate: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "የቅጥር አይነት"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+					value: data.employmentType,
+					onChange: (e) => onChange({ employmentType: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs",
+					children: HR_EMPLOYMENT_TYPES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: t.id,
+						children: t.label
+					}, t.id))
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ሁኔታ"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+					value: data.status,
+					onChange: (e) => onChange({ status: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "ACTIVE",
+						children: "ACTIVE (በስራ ላይ)"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "FORMER",
+						children: "FORMER (የቀድሞ)"
+					})]
+				})] })
+			]
+		});
+		if (step === "bank") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ዋና ባንክ ስም"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.bankName || "",
+					onChange: (e) => onChange({ bankName: e.target.value }),
+					placeholder: "ምሳሌ፡ የኢትዮጵያ ንግድ ባንክ (CBE)",
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ዋና ባንክ አካውንት ቁጥር"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.bankAccount || "",
+					onChange: (e) => onChange({ bankAccount: e.target.value }),
+					placeholder: "1000...",
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ተጨማሪ ባንክ ስም"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.secondaryBankName || "",
+					onChange: (e) => onChange({ secondaryBankName: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ተጨማሪ ባንክ አካውንት"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.secondaryBankAccount || "",
+					onChange: (e) => onChange({ secondaryBankAccount: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ቲን ቁጥር (TIN)"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.tinNumber || "",
+					onChange: (e) => onChange({ tinNumber: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "የጡረታ / መታወቂያ ቁጥር"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.pensionId || "",
+					onChange: (e) => onChange({ pensionId: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+				})] })
+			]
+		});
+		if (step === "compensation") {
+			const numInput = (key, label) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+				className: "block text-[11px] font-semibold text-white/75 mb-1",
+				children: label
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+				type: "number",
+				min: "0",
+				step: "0.01",
+				value: Number(data[key] ?? 0) === 0 ? "" : String(data[key]),
+				onChange: (e) => onChange({ [key]: e.target.value === "" ? 0 : Number(e.target.value) }),
+				placeholder: "0.00",
+				className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+			})] });
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-4",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+						children: numInput("grossSalary", "የደመወዝ ጣራ (Gross Salary — ETB) *")
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-[11px] font-bold text-[#8ef0d6] mb-2",
+						children: "ተጨማሪ / ጥቅማጥቅም (Allowances)"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-2 sm:grid-cols-3 gap-2.5",
+						children: [
+							numInput("overtimeAllowance", "ተጨማሪ ሰዓት"),
+							numInput("transportAllowance", "ትራንስፖርት"),
+							numInput("housingAllowance", "የቤት አበል"),
+							numInput("phoneAllowance", "ስልክ አበል"),
+							numInput("bonusAllowance", "ቦነስ")
+						]
+					})] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-[11px] font-bold text-rose-200 mb-2",
+						children: "ተቀናሾች (Deductions)"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5",
+						children: [
+							numInput("incomeTaxDeduction", "ግብር (Tax)"),
+							numInput("pensionDeduction", "ጡረታ"),
+							numInput("providentFundDeduction", "ፕሮቪደንት ፈንድ"),
+							numInput("penaltyOrLoanDeduction", "ቅጣት / ብድር")
+						]
+					})] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-2xl bg-[#3cc4b4]/15 border border-[#7ee8d0]/35 p-4 flex flex-wrap items-center justify-between gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "text-[11px] text-white/80 space-x-3 font-mono-num",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["ጠቅላላ ደመወዝ: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: fmtMoney(live.gross) })] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "text-[#8ef0d6]",
+									children: ["+ጥቅማጥቅም: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: fmtMoney(live.totalAllowances) })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "text-rose-200",
+									children: ["-ተቀናሽ: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: fmtMoney(live.totalDeductions) })]
+								})
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "text-right",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[10px] text-white/65",
+								children: "የተጣራ ደመወዝ (Net Pay)"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-lg font-bold text-[#8ef0d6] font-mono-num",
+								children: [fmtMoney(live.netPay), " ETB"]
+							})]
+						})]
+					})
+				]
+			});
+		}
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ማዕረግ"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+					value: data.emergencyTitle || "",
+					onChange: (e) => onChange({ emergencyTitle: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "",
+						children: "—"
+					}), TITLES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: t,
+						children: t
+					}, t))]
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ዝምድና (Relationship)"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.emergencyRelationship || "",
+					onChange: (e) => onChange({ emergencyRelationship: e.target.value }),
+					placeholder: "ምሳሌ፡ የትዳር አጋር / ወንድም / ወላጅ",
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ስም"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.emergencyFirstName || "",
+					onChange: (e) => onChange({ emergencyFirstName: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "የአባት ስም"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.emergencyFatherName || "",
+					onChange: (e) => onChange({ emergencyFatherName: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "የአያት ስም"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: data.emergencyGrandfatherName || "",
+					onChange: (e) => onChange({ emergencyGrandfatherName: e.target.value }),
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-white/75 mb-1",
+					children: "ስልክ ቁጥር"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "tel",
+					value: data.emergencyPhone || "",
+					onChange: (e) => onChange({ emergencyPhone: e.target.value }),
+					placeholder: "+2519...",
+					className: "w-full px-3 py-2 rounded-xl ecms-input text-xs font-mono-num"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "sm:col-span-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+						className: "block text-[11px] font-semibold text-white/75 mb-1",
+						children: "አድራሻ"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "text",
+						value: data.emergencyAddress || "",
+						onChange: (e) => onChange({ emergencyAddress: e.target.value }),
+						className: "w-full px-3 py-2 rounded-xl ecms-input text-xs"
+					})]
+				})
+			]
+		});
+	};
+	if (selectedEmployee) {
+		const totals = computePayrollTotals(selectedEmployee);
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "space-y-5",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					onClick: () => {
+						setSelectedEmpId(null);
+						setConfirmDelete(false);
+					},
+					className: "inline-flex items-center gap-1.5 text-xs font-semibold text-[#8ef0d6] hover:text-white cursor-pointer",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "w-4 h-4" }), "ወደ ሰራተኞች ዝርዝር ተመለስ"]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+					className: "glass-panel rounded-[24px] p-6 space-y-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-start justify-between gap-4",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center gap-4",
+								children: [selectedEmployee.photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+									src: selectedEmployee.photoUrl,
+									alt: selectedEmployee.fullName,
+									className: "w-20 h-20 rounded-full object-cover border-2 border-[#7ee8d0]/50 shadow-md"
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "w-20 h-20 rounded-full bg-gradient-to-br from-[#13747c] to-[#3cc4b4] border-2 border-white/20 text-white text-2xl font-bold flex items-center justify-center",
+									children: selectedEmployee.firstName.charAt(0)
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-wrap items-center gap-2",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+												className: "text-xl font-bold text-white",
+												children: selectedEmployee.fullName
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: `px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${selectedEmployee.status === "ACTIVE" ? "bg-emerald-500/20 text-[#8ef0d6] border-[#7ee8d0]/40" : "bg-rose-500/20 text-rose-200 border-rose-300/40"}`,
+												children: selectedEmployee.status
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-xs font-semibold text-[#8ef0d6]",
+											children: [
+												selectedEmployee.jobTitle,
+												" · ",
+												selectedEmployee.employmentType
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/75 font-mono-num",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["ID: ", selectedEmployee.employeeCode] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["ስልክ: ", selectedEmployee.phone] }),
+												selectedEmployee.email && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["ኢሜይል: ", selectedEmployee.email] }),
+												selectedEmployee.birthDate && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["ትውልድ: ", selectedEmployee.birthDate] }),
+												selectedEmployee.nationality && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["ዜግነት: ", selectedEmployee.nationality] }),
+												selectedEmployee.maritalStatus && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: selectedEmployee.maritalStatus })
+											]
+										})
+									]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: handleToggleEmployeeStatus,
+									className: "min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white text-xs font-semibold cursor-pointer",
+									children: selectedEmployee.status === "ACTIVE" ? "ወደ FORMER ቀይር" : "ወደ ACTIVE መልስ"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => setConfirmDelete(true),
+									className: "min-h-[38px] px-3.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-300/40 text-rose-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), "Delete"]
+								})]
+							})]
+						}),
+						confirmDelete && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "rounded-xl bg-rose-500/20 border border-rose-300/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs font-semibold text-rose-100",
+								children: "ይህን ሰራተኛ በቋሚነት መሰረዝ ይፈልጋሉ?"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setConfirmDelete(false),
+									className: "px-3 py-1 rounded-lg border border-white/20 text-xs text-white cursor-pointer",
+									children: "ሰርዝ"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									disabled: deleting,
+									onClick: handleDeleteEmployee,
+									className: "px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer disabled:opacity-60",
+									children: deleting ? "በመሰረዝ ላይ..." : "አዎ፣ ሰርዝ"
+								})]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-white/12",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-[10.5px] text-white/60",
+									children: "የደመወዝ ጣራ (Gross)"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-sm font-bold text-white font-mono-num",
+									children: [fmtMoney(totals.gross), " ETB"]
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-[10.5px] text-white/60",
+									children: "ጥቅማጥቅም (Allowances)"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-sm font-bold text-[#8ef0d6] font-mono-num",
+									children: [
+										"+",
+										fmtMoney(totals.totalAllowances),
+										" ETB"
+									]
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-[10.5px] text-white/60",
+									children: "ተቀናሽ (Deductions)"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-sm font-bold text-rose-200 font-mono-num",
+									children: [
+										"-",
+										fmtMoney(totals.totalDeductions),
+										" ETB"
+									]
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-[10.5px] text-white/60",
+									children: "የተጣራ (Net Pay)"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-base font-bold text-[#e3fbb0] font-mono-num",
+									children: [fmtMoney(totals.netPay), " ETB"]
+								})] })
+							]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-1 lg:grid-cols-12 gap-5 items-start",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("aside", {
+						className: "lg:col-span-3 glass-panel rounded-[24px] p-3 space-y-1",
+						children: HR_STEPS.map((st) => {
+							const Icon = st.icon;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => setDetailTab(st.id),
+								className: `w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer ${detailTab === st.id ? "bg-[#3cc4b4]/25 border border-[#7ee8d0]/45 text-[#8ef0d6]" : "text-white/75 hover:bg-white/[0.08] hover:text-white border border-transparent"}`,
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "truncate",
+										children: st.label
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[10px] text-white/50 truncate",
+										children: st.enLabel
+									})]
+								})]
+							}, st.id);
+						})
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: "lg:col-span-9 glass-panel rounded-[24px] p-6 space-y-5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between border-b border-white/12 pb-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-sm font-bold text-white",
+								children: HR_STEPS.find((s) => s.id === detailTab)?.label
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-white/55",
+								children: HR_STEPS.find((s) => s.id === detailTab)?.enLabel
+							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								disabled: savingEdit,
+								onClick: handleSaveDetailEdits,
+								className: "min-h-[40px] px-4 py-2 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-3.5 h-3.5" }), savingEdit ? "በማስቀመጥ ላይ..." : "ለውጦችን አስቀምጥ"]
+							})]
+						}), renderStepFields(detailTab, editDraft, (patch) => setEditDraft((prev) => ({
+							...prev,
+							...patch
+						})))]
+					})]
+				})
+			]
+		});
+	}
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-5",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "grid grid-cols-1 sm:grid-cols-3 gap-4",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-2xl p-5 flex items-center justify-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-white/70",
+							children: "ጠቅላላ ሰራተኞች"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-3xl font-bold text-white font-mono-num mt-1",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
+								value: stats.total,
+								duration: 650
+							})
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "w-11 h-11 rounded-2xl bg-[#3cc4b4]/20 border border-[#7ee8d0]/35 flex items-center justify-center",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-5 h-5 text-[#8ef0d6]" })
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-2xl p-5 flex items-center justify-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-white/70",
+							children: "ጠቅላላ በስራ ላይ ያሉ ሰራተኞች"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-3xl font-bold text-[#8ef0d6] font-mono-num mt-1",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
+								value: stats.activeCount,
+								duration: 650
+							})
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-300/35 flex items-center justify-center",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Briefcase, { className: "w-5 h-5 text-emerald-200" })
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-2xl p-5 flex items-center justify-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-white/70",
+							children: "ጠቅላላ የቀድሞ ሰራተኞች"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-3xl font-bold text-rose-200 font-mono-num mt-1",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
+								value: stats.formerCount,
+								duration: 650
+							})
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-300/35 flex items-center justify-center",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-5 h-5 text-rose-200" })
+						})]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "glass-panel rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "font-bold text-white/90",
+					children: "ወርሃዊ የደመወዝ ድምር (Active Staff Only)"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-wrap gap-x-5 gap-y-1 font-mono-num",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-white/75",
+							children: ["Gross: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+								className: "text-white",
+								children: fmtMoney(stats.sumGross)
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-[#8ef0d6]",
+							children: ["Allowances: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: ["+", fmtMoney(stats.sumAllow)] })]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-rose-200",
+							children: ["Deductions: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: ["-", fmtMoney(stats.sumDeduct)] })]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-[#e3fbb0]",
+							children: ["Net Pay: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [fmtMoney(stats.sumNet), " ETB"] })]
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex flex-wrap items-center justify-between gap-3",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-wrap items-center gap-2 flex-1 min-w-[240px]",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative flex-1 min-w-[200px] max-w-sm",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-white/55 absolute left-3.5 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: search,
+							onChange: (e) => setSearch(e.target.value),
+							placeholder: "ሰራተኛ ይፈልጉ (ስም፣ ID፣ ሃላፊነት)...",
+							className: "w-full pl-10 pr-4 py-2.5 rounded-xl ecms-input text-xs"
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+						value: statusFilter,
+						onChange: (e) => setStatusFilter(e.target.value),
+						className: "px-3 py-2.5 rounded-xl ecms-input text-xs",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "ALL",
+								children: "ሁሉም"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "ACTIVE",
+								children: "ACTIVE (በስራ ላይ)"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: "FORMER",
+								children: "FORMER (የቀድሞ)"
+							})
+						]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-wrap items-center gap-2",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => handleExportPayroll("excel"),
+							className: "min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileSpreadsheet, { className: "w-3.5 h-3.5 text-[#8ef0d6]" }), "Excel"]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => handleExportPayroll("csv"),
+							className: "min-h-[40px] px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/15 text-white/85 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), "CSV"]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => {
+								setForm(emptyFormState());
+								setModalStep(0);
+								setModalOpen(true);
+							},
+							className: "min-h-[42px] px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-2 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-4 h-4" }), "ሰራተኛ ጨምር"]
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "glass-panel rounded-[24px] overflow-hidden",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "px-5 py-3.5 bg-gradient-to-r from-[#13747c]/80 to-[#1f9b94]/70 border-b border-white/12",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+						className: "text-sm font-bold text-white",
+						children: "የሰራተኞች ዝርዝር"
+					})
+				}), loading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "py-12 text-center text-xs text-white/65",
+					children: "የሰራተኞችን መረጃ በመጫን ላይ..."
+				}) : filteredEmployees.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "py-12 text-center text-xs text-white/60",
+					children: "ገና የተመዘገበ ሰራተኛ የለም። «+ ሰራተኛ ጨምር» በመጫን ይመዝግቡ።"
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "overflow-x-auto",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", {
+						className: "w-full text-left border-collapse text-xs",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+							className: "bg-white/[0.04] border-b border-white/12 text-[#8ef0d6] whitespace-nowrap",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-4",
+									children: "የመታወቂያ ቁጥር"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-3",
+									children: "ስም"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-3",
+									children: "የደመወዝ ጣራ"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-3",
+									children: "ተቀናሽ"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-3",
+									children: "ተጨማሪ"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-3",
+									children: "የተጣራ"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-3",
+									children: "ሁኔታ"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-3",
+									children: "ቀን"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									className: "py-3 px-4 text-right",
+									children: "ክወናዎች"
+								})
+							]
+						}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", {
+							className: "divide-y divide-white/10",
+							children: filteredEmployees.map((emp) => {
+								const t = computePayrollTotals(emp);
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+									className: "hover:bg-white/[0.05] whitespace-nowrap",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-4 font-mono-num text-[#8ef0d6] font-semibold",
+											children: emp.employeeCode
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-3",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-2.5",
+												children: [emp.photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+													src: emp.photoUrl,
+													alt: emp.fullName,
+													className: "w-8 h-8 rounded-full object-cover border border-white/20 shrink-0"
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "w-8 h-8 rounded-full bg-[#3cc4b4]/25 border border-[#7ee8d0]/30 text-[#8ef0d6] font-bold text-xs flex items-center justify-center shrink-0",
+													children: emp.firstName.charAt(0)
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "font-semibold text-white",
+													children: emp.fullName
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "text-[10px] text-white/55",
+													children: emp.jobTitle
+												})] })]
+											})
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-3 font-mono-num text-white",
+											children: fmtMoney(t.gross)
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-3 font-mono-num text-rose-200",
+											children: fmtMoney(t.totalDeductions)
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-3 font-mono-num text-[#8ef0d6]",
+											children: fmtMoney(t.totalAllowances)
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-3 font-mono-num font-bold text-[#e3fbb0]",
+											children: fmtMoney(t.netPay)
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-3",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: `px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${emp.status === "ACTIVE" ? "bg-emerald-500/20 text-[#8ef0d6] border-[#7ee8d0]/35" : "bg-rose-500/20 text-rose-200 border-rose-300/35"}`,
+												children: emp.status
+											})
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-3 font-mono-num text-white/65",
+											children: emp.hireDate || "—"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+											className: "py-3 px-4 text-right",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												type: "button",
+												onClick: () => {
+													setSelectedEmpId(emp.id);
+													setDetailTab("personal");
+													setConfirmDelete(false);
+												},
+												className: "p-2 rounded-lg hover:bg-[#3cc4b4]/20 text-[#8ef0d6] inline-flex items-center gap-1 cursor-pointer",
+												title: "ዝርዝር ይመልከቱ",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "w-4 h-4" })
+											})
+										})
+									]
+								}, emp.id);
+							})
+						})]
+					})
+				})]
+			}),
+			modalOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "glass-panel rounded-[24px] max-w-3xl w-full overflow-hidden shadow-2xl my-auto",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "bg-gradient-to-r from-[#13747c] to-[#239c96] px-5 py-3.5 flex items-center justify-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-sm font-bold text-white",
+								children: "Employee Registration · የሰራተኛ መረጃ ይሙሉ"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-[11px] text-[#c7f9ea]",
+								children: [
+									"ደረጃ ",
+									modalStep + 1,
+									" / ",
+									HR_STEPS.length,
+									" — ",
+									HR_STEPS[modalStep].label
+								]
+							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setModalOpen(false),
+								className: "text-white/80 hover:text-white cursor-pointer",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-5 h-5" })
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "px-4 py-2.5 bg-white/[0.04] border-b border-white/12 flex items-center gap-1.5 overflow-x-auto no-scrollbar",
+							children: HR_STEPS.map((st, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => setModalStep(idx),
+								className: `px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${modalStep === idx ? "bg-[#3cc4b4]/25 border border-[#7ee8d0]/45 text-[#8ef0d6]" : "text-white/65 hover:text-white border border-transparent"}`,
+								children: [
+									idx + 1,
+									". ",
+									st.label
+								]
+							}, st.id))
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "p-5 max-h-[60vh] overflow-y-auto",
+							children: renderStepFields(HR_STEPS[modalStep].id, form, (patch) => setForm((prev) => ({
+								...prev,
+								...patch
+							})))
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "px-5 py-3.5 border-t border-white/12 bg-black/15 flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								disabled: modalStep === 0,
+								onClick: () => setModalStep((s) => Math.max(0, s - 1)),
+								className: "px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/85 disabled:opacity-40 cursor-pointer",
+								children: "ቀዳሚ (Previous)"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setModalOpen(false),
+									className: "px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/75 cursor-pointer",
+									children: "ሰርዝ"
+								}), modalStep < HR_STEPS.length - 1 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setModalStep((s) => Math.min(HR_STEPS.length - 1, s + 1)),
+									className: "px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold cursor-pointer",
+									children: "ቀጣይ (Next)"
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									disabled: savingNew,
+									onClick: handleCreateEmployee,
+									className: "px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold disabled:opacity-60 cursor-pointer",
+									children: savingNew ? "በመመዝገብ ላይ..." : "ሰራተኛውን መዝግብ"
+								})]
+							})]
+						})
+					]
+				})
+			})
+		]
+	});
+};
 // src/components/FinancePortal.tsx
 var EXPENSE_CATEGORIES = [
 	"የአገልግሎት ወጪ",
@@ -113274,7 +115353,7 @@ var EXPENSE_CATEGORIES = [
 	"የቢሮ እና መገልገያ",
 	"ልዩ ወጪ"
 ];
-var FinancePortal = ({ receipts, expenses, blockedFraudCount, isPastor, onUpdateReceiptStatus, onCreateExpense, onDecideExpense, onNotify }) => {
+var FinancePortal = ({ receipts, expenses, blockedFraudCount, isPastor, onUpdateReceiptStatus, onCreateExpense, onDecideExpense, userUid = "", onNotify }) => {
 	const [tab, setTab] = (0, import_react.useState)("income");
 	const [filter, setFilter] = (0, import_react.useState)("all");
 	const [search, setSearch] = (0, import_react.useState)("");
@@ -113637,31 +115716,44 @@ var FinancePortal = ({ receipts, expenses, blockedFraudCount, isPastor, onUpdate
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex items-center gap-1 p-1 rounded-[24px] bg-white/[0.08] border border-white/12 w-full sm:w-fit overflow-x-auto no-scrollbar",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					type: "button",
-					onClick: () => setTab("income"),
-					className: `min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${tab === "income" ? "bg-white text-[#0c2b27] shadow-sm" : "text-white/72 hover:text-white"}`,
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-						"የገቢ ደረሰኞች (",
-						receipts.length,
-						")"
-					] }), receipts.filter((r) => r.status === "pending").length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center",
-						children: receipts.filter((r) => r.status === "pending").length
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					type: "button",
-					onClick: () => setTab("expenses"),
-					className: `min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${tab === "expenses" ? "bg-white text-[#0c2b27] shadow-sm" : "text-white/72 hover:text-white"}`,
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-						"ወጪዎች እና የርህራሄ እርዳታ (",
-						expenses.length,
-						")"
-					] }), expenses.filter((e) => e.status === "pending_pastor").length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-[#0c2b27] text-[10px] font-bold font-mono-num inline-flex items-center justify-center",
-						children: expenses.filter((e) => e.status === "pending_pastor").length
-					})]
-				})]
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => setTab("income"),
+						className: `min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${tab === "income" ? "bg-white text-[#0c2b27] shadow-sm" : "text-white/72 hover:text-white"}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+							"የገቢ ደረሰኞች (",
+							receipts.length,
+							")"
+						] }), receipts.filter((r) => r.status === "pending").length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center",
+							children: receipts.filter((r) => r.status === "pending").length
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => setTab("expenses"),
+						className: `min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${tab === "expenses" ? "bg-white text-[#0c2b27] shadow-sm" : "text-white/72 hover:text-white"}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+							"ወጪዎች እና የርህራሄ እርዳታ (",
+							expenses.length,
+							")"
+						] }), expenses.filter((e) => e.status === "pending_pastor").length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500 text-[#0c2b27] text-[10px] font-bold font-mono-num inline-flex items-center justify-center",
+							children: expenses.filter((e) => e.status === "pending_pastor").length
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setTab("payroll"),
+						className: `min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${tab === "payroll" ? "bg-white text-[#0c2b27] shadow-sm" : "text-white/72 hover:text-white"}`,
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "የሰራተኞች ደመወዝ (HR / Payroll)" })
+					})
+				]
+			}),
+			tab === "payroll" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HrPayrollManager, {
+				userUid,
+				onNotify
 			}),
 			tab === "income" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 				className: "glass-panel rounded-3xl overflow-hidden",
@@ -114114,106 +116206,6 @@ var FinancePortal = ({ receipts, expenses, blockedFraudCount, isPastor, onUpdate
 		]
 	});
 };
-// src/utils/exportExcel.ts
-function escapeHtml$1(val) {
-	return String(val ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-/**
-* Generates an Excel-compatible (.xls) HTML table workbook with UTF-8 Amharic font support,
-* official Bole FGBC letterhead, borders, and alternating rows. Zero external dependencies.
-*/
-function exportToExcel(opts) {
-	const { filename, title, subtitle, headers, rows, summaryText } = opts;
-	const today = (/* @__PURE__ */ new Date()).toLocaleDateString("en-GB", {
-		year: "numeric",
-		month: "long",
-		day: "numeric"
-	});
-	const thead = headers.map((h) => `<th style="background:#0f766e;color:#ffffff;font-weight:bold;padding:8px 10px;border:1px solid #0d5e57;text-align:left;font-size:11pt;">${escapeHtml$1(h)}</th>`).join("");
-	const tbody = rows.length === 0 ? `<tr><td colspan="${headers.length}" style="padding:14px;border:1px solid #cbd5e1;text-align:center;color:#64748b;">ምንም መረጃ አልተገኘም።</td></tr>` : rows.map((row, idx) => {
-		const bg = idx % 2 === 1 ? "#f1f5f9" : "#ffffff";
-		return `<tr>${row.map((c) => `<td style="background:${bg};padding:6px 9px;border:1px solid #cbd5e1;color:#0f172a;font-size:10pt;mso-number-format:'\\@';">${escapeHtml$1(c)}</td>`).join("")}</tr>`;
-	}).join("");
-	const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
-xmlns:x="urn:schemas-microsoft-com:office:excel"
-xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml$1(title)}</title>
-  <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
-  <x:Name>Members</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
-  </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
-  <style>
-    body { font-family: "Ebrima","Nyala","Noto Sans Ethiopic","Segoe UI",Arial,sans-serif; }
-    table { border-collapse: collapse; width: 100%; }
-  </style>
-</head>
-<body>
-  <table>
-    <tr><td colspan="${headers.length}" style="font-size:14pt;font-weight:bold;color:#0c4a43;padding:8px 4px;">${escapeHtml$1(CHURCH_OFFICIAL_NAME)}</td></tr>
-    <tr><td colspan="${headers.length}" style="font-size:12pt;font-weight:bold;color:#1e293b;padding:4px;">${escapeHtml$1(title)}${subtitle ? " — " + escapeHtml$1(subtitle) : ""}</td></tr>
-    <tr><td colspan="${headers.length}" style="font-size:9pt;color:#64748b;padding:2px 4px 10px 4px;">ቀን፡ ${escapeHtml$1(today)}${summaryText ? " · " + escapeHtml$1(summaryText) : ""}</td></tr>
-    <thead><tr>${thead}</tr></thead>
-    <tbody>${tbody}</tbody>
-  </table>
-</body>
-</html>`;
-	const blob = new Blob(["﻿" + html], { type: "application/vnd.ms-excel;charset=utf-8;" });
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement("a");
-	a.href = url;
-	a.download = filename.endsWith(".xls") ? filename : `${filename}.xls`;
-	document.body.appendChild(a);
-	a.click();
-	document.body.removeChild(a);
-	URL.revokeObjectURL(url);
-}
-/**
-* Opens a clean, printable A4 report sheet (User clicks Save as PDF or Print).
-* Avoids window.open() so it works smoothly inside sandboxed iFrames too.
-*/
-function printTableAsPdf(opts) {
-	const { title, subtitle, headers, rows, summaryText, orientation = "landscape" } = opts;
-	const existing = document.getElementById("printable-blank-form");
-	if (existing) existing.remove();
-	const wrap = document.createElement("div");
-	wrap.id = "printable-blank-form";
-	wrap.className = "hidden print:block";
-	const today = (/* @__PURE__ */ new Date()).toLocaleDateString("en-GB", {
-		year: "numeric",
-		month: "short",
-		day: "numeric"
-	});
-	const thead = headers.map((h) => `<th style="background:#0f766e;color:#fff;padding:6px 8px;border:1px solid #0d5e57;text-align:left;font-size:9.5pt;">${escapeHtml$1(h)}</th>`).join("");
-	const tbody = rows.map((r, i) => {
-		const bg = i % 2 === 1 ? "#f8fafc" : "#ffffff";
-		return `<tr>${r.map((c) => `<td style="background:${bg};padding:5px 7px;border:1px solid #cbd5e1;color:#0f172a;font-size:9pt;">${escapeHtml$1(c)}</td>`).join("")}</tr>`;
-	}).join("");
-	wrap.innerHTML = `<style>@page { size: A4 ${orientation}; margin: 1.2cm; }</style>
-    <div style="font-family:'Noto Sans Ethiopic','Ebrima',Arial,sans-serif;color:#0f172a;">
-      <div style="border-bottom:2px solid #0f766e;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;">
-        <div>
-          <div style="font-size:14pt;font-weight:bold;color:#0f766e;">${escapeHtml$1(CHURCH_OFFICIAL_NAME)}</div>
-          <div style="font-size:11pt;font-weight:bold;margin-top:2px;">${escapeHtml$1(title)}${subtitle ? " — " + escapeHtml$1(subtitle) : ""}</div>
-        </div>
-        <div style="font-size:9pt;color:#475569;text-align:right;">
-          <div>ቀን፡ ${escapeHtml$1(today)}</div>
-          ${summaryText ? `<div>${escapeHtml$1(summaryText)}</div>` : ""}
-        </div>
-      </div>
-      <table style="border-collapse:collapse;width:100%;">
-        <thead><tr>${thead}</tr></thead>
-        <tbody>${tbody}</tbody>
-      </table>
-    </div>`;
-	document.body.appendChild(wrap);
-	document.body.classList.add("print-blank-form-mode");
-	window.print();
-	setTimeout(() => {
-		document.body.classList.remove("print-blank-form-mode");
-		wrap.remove();
-	}, 600);
-}
 // src/components/FamilyLinkInput.tsx
 function computeSimilarity(query, target) {
 	const q = query.trim().toLowerCase();
@@ -116499,6 +118491,1367 @@ var ExtendedMemberForm = ({ mode, inline = false, existingMember, initialProfile
 		})
 	});
 };
+// src/components/GroupsManager.tsx
+var ROLE_BADGE_MAP = {
+	member: {
+		label: "MEMBER",
+		cls: "bg-[#3cc4b4]/20 text-[#8ef0d6] border-[#7ee8d0]/35"
+	},
+	chairperson: {
+		label: "ሰብሳቢ",
+		cls: "bg-amber-500/20 text-[#fde68a] border-amber-300/40"
+	},
+	vice_chairperson: {
+		label: "ም/ሰብሳቢ",
+		cls: "bg-sky-500/20 text-sky-200 border-sky-300/40"
+	},
+	secretary: {
+		label: "ጸሃፊ",
+		cls: "bg-violet-500/20 text-violet-200 border-violet-300/40"
+	}
+};
+var TYPE_LABEL_MAP = {
+	cell_group: "Cell Group",
+	ministry: "Ministry",
+	committee: "Committee / Leadership"
+};
+function sanitizeGroupId(raw) {
+	return raw.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+}
+var GroupsManager = ({ members, userUid, userEmail, senderDisplayName = "ጽህፈት ቤት / አስተዳደር", onNotify }) => {
+	const [groups, setGroups] = (0, import_react.useState)([]);
+	const [loadingGroups, setLoadingGroups] = (0, import_react.useState)(true);
+	const [groupSearch, setGroupSearch] = (0, import_react.useState)("");
+	const [collapsedTypes, setCollapsedTypes] = (0, import_react.useState)({});
+	const [selectedGroupId, setSelectedGroupId] = (0, import_react.useState)(null);
+	const [groupMembers, setGroupMembers] = (0, import_react.useState)([]);
+	const [loadingMembers, setLoadingMembers] = (0, import_react.useState)(false);
+	const [memberTab, setMemberTab] = (0, import_react.useState)("active");
+	const [memberSearch, setMemberSearch] = (0, import_react.useState)("");
+	const [bannerMenuOpen, setBannerMenuOpen] = (0, import_react.useState)(false);
+	const [confirmDeleteGroup, setConfirmDeleteGroup] = (0, import_react.useState)(false);
+	const [deletingGroup, setDeletingGroup] = (0, import_react.useState)(false);
+	const [formOpen, setFormOpen] = (0, import_react.useState)(false);
+	const [editingGroup, setEditingGroup] = (0, import_react.useState)(null);
+	const [formName, setFormName] = (0, import_react.useState)("");
+	const [formParentId, setFormParentId] = (0, import_react.useState)("");
+	const [formType, setFormType] = (0, import_react.useState)("cell_group");
+	const [formDescription, setFormDescription] = (0, import_react.useState)("");
+	const [savingGroup, setSavingGroup] = (0, import_react.useState)(false);
+	const [addModalOpen, setAddModalOpen] = (0, import_react.useState)(false);
+	const [addSearch, setAddSearch] = (0, import_react.useState)("");
+	const [selectedToAdd, setSelectedToAdd] = (0, import_react.useState)([]);
+	const [addingMembers, setAddingMembers] = (0, import_react.useState)(false);
+	const [roleTarget, setRoleTarget] = (0, import_react.useState)(null);
+	const [roleDraft, setRoleDraft] = (0, import_react.useState)("member");
+	const [savingRole, setSavingRole] = (0, import_react.useState)(false);
+	const [msgModalMode, setMsgModalMode] = (0, import_react.useState)(null);
+	const [msgSingleTarget, setMsgSingleTarget] = (0, import_react.useState)(null);
+	const [msgSubject, setMsgSubject] = (0, import_react.useState)("");
+	const [msgBody, setMsgBody] = (0, import_react.useState)("");
+	const [sendingMsg, setSendingMsg] = (0, import_react.useState)(false);
+	const [sharePayload, setSharePayload] = (0, import_react.useState)(null);
+	(0, import_react.useEffect)(() => {
+		setLoadingGroups(true);
+		const unsub = onSnapshot(query(collection(db, "church_groups"), limit(200)), (snap) => {
+			const list = [];
+			snap.forEach((d) => list.push({
+				...d.data(),
+				id: d.id
+			}));
+			list.sort((a, b) => a.name.localeCompare(b.name, "am"));
+			setGroups(list);
+			setLoadingGroups(false);
+		}, (err) => {
+			console.warn("church_groups read error:", err.message);
+			setLoadingGroups(false);
+		});
+		return () => unsub();
+	}, []);
+	const selectedGroup = (0, import_react.useMemo)(() => groups.find((g) => g.id === selectedGroupId) || null, [groups, selectedGroupId]);
+	(0, import_react.useEffect)(() => {
+		if (!selectedGroupId) {
+			setGroupMembers([]);
+			return;
+		}
+		setLoadingMembers(true);
+		const unsub = onSnapshot(query(collection(db, "church_groups", selectedGroupId, "members"), limit(500)), (snap) => {
+			const list = [];
+			snap.forEach((d) => list.push({
+				...d.data(),
+				id: d.id
+			}));
+			list.sort((a, b) => {
+				const order = {
+					chairperson: 0,
+					vice_chairperson: 1,
+					secretary: 2,
+					member: 3
+				};
+				const diff = (order[a.role] ?? 9) - (order[b.role] ?? 9);
+				return diff !== 0 ? diff : a.fullName.localeCompare(b.fullName, "am");
+			});
+			setGroupMembers(list);
+			setLoadingMembers(false);
+		}, (err) => {
+			console.warn("group members read error:", err.message);
+			setLoadingMembers(false);
+		});
+		return () => unsub();
+	}, [selectedGroupId]);
+	const activeGroupMemberCount = (0, import_react.useMemo)(() => groupMembers.filter((m) => m.status === "active").length, [groupMembers]);
+	const groupTypeStats = (0, import_react.useMemo)(() => ({
+		total: groups.length,
+		cell_group: groups.filter((g) => g.type === "cell_group").length,
+		ministry: groups.filter((g) => g.type === "ministry").length,
+		committee: groups.filter((g) => g.type === "committee").length
+	}), [groups]);
+	const filteredGroups = (0, import_react.useMemo)(() => {
+		const q = groupSearch.trim().toLowerCase();
+		if (!q) return groups;
+		return groups.filter((g) => g.name.toLowerCase().includes(q) || (g.description || "").toLowerCase().includes(q) || (g.parentGroupName || "").toLowerCase().includes(q));
+	}, [groups, groupSearch]);
+	const filteredGroupMembers = (0, import_react.useMemo)(() => {
+		const q = memberSearch.trim().toLowerCase();
+		return groupMembers.filter((m) => {
+			if (m.status !== memberTab) return false;
+			if (!q) return true;
+			return m.fullName.toLowerCase().includes(q) || (m.phone || "").toLowerCase().includes(q) || (m.email || "").toLowerCase().includes(q);
+		});
+	}, [
+		groupMembers,
+		memberTab,
+		memberSearch
+	]);
+	const existingMemberIdsSet = (0, import_react.useMemo)(() => new Set(groupMembers.filter((gm) => gm.status === "active").map((gm) => gm.memberId)), [groupMembers]);
+	const availableMembersToAdd = (0, import_react.useMemo)(() => {
+		const q = addSearch.trim().toLowerCase();
+		return members.filter((m) => {
+			if (m.active === false) return false;
+			if (existingMemberIdsSet.has(m.id)) return false;
+			if (!q) return true;
+			return m.fullName.toLowerCase().includes(q) || m.phone.toLowerCase().includes(q) || (m.zone || "").toLowerCase().includes(q);
+		});
+	}, [
+		members,
+		existingMemberIdsSet,
+		addSearch
+	]);
+	const openCreateModal = (defaultType = "cell_group") => {
+		setEditingGroup(null);
+		setFormName("");
+		setFormParentId("");
+		setFormType(defaultType);
+		setFormDescription("");
+		setFormOpen(true);
+	};
+	const openEditModal = (group) => {
+		setEditingGroup(group);
+		setFormName(group.name);
+		setFormParentId(group.parentGroupId || "");
+		setFormType(group.type);
+		setFormDescription(group.description || "");
+		setBannerMenuOpen(false);
+		setFormOpen(true);
+	};
+	const handleSaveGroup = async (e) => {
+		e.preventDefault();
+		const cleanName = formName.trim().slice(0, 120);
+		if (!cleanName) {
+			onNotify("እባክዎ የቡድኑን ስም ያስገቡ።", true);
+			return;
+		}
+		if (!userUid) {
+			onNotify("እባክዎ መጀመሪያ በአስተዳዳሪ መለያ ይግቡ።", true);
+			return;
+		}
+		setSavingGroup(true);
+		try {
+			const parentObj = formParentId ? groups.find((g) => g.id === formParentId) : void 0;
+			if (editingGroup) {
+				await updateDoc(doc(db, "church_groups", editingGroup.id), {
+					name: cleanName,
+					type: formType,
+					parentGroupId: parentObj ? parentObj.id : "",
+					parentGroupName: parentObj ? parentObj.name.slice(0, 120) : "",
+					description: formDescription.trim().slice(0, 600),
+					updatedAt: serverTimestamp()
+				});
+				onNotify(`«${cleanName}» በተሳካ ሁኔታ ተዘምኗል።`);
+			} else {
+				const payload = {
+					name: cleanName,
+					type: formType,
+					memberCount: 0,
+					createdByUid: userUid,
+					createdAt: serverTimestamp(),
+					updatedAt: serverTimestamp()
+				};
+				if (parentObj) {
+					payload.parentGroupId = parentObj.id;
+					payload.parentGroupName = parentObj.name.slice(0, 120);
+				}
+				if (formDescription.trim()) payload.description = formDescription.trim().slice(0, 600);
+				const ref = await addDoc(collection(db, "church_groups"), payload);
+				onNotify(`«${cleanName}» ቡድን በተሳካ ሁኔታ ተፈጥሯል!`);
+				setSelectedGroupId(ref.id);
+				setMemberTab("active");
+			}
+			setFormOpen(false);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "ቡድኑን ማስቀመጥ አልተቻለም።", true);
+		} finally {
+			setSavingGroup(false);
+		}
+	};
+	const syncParentCount = async (groupId, nextCount) => {
+		try {
+			await updateDoc(doc(db, "church_groups", groupId), {
+				memberCount: Math.max(0, Math.min(1e4, Math.round(nextCount))),
+				updatedAt: serverTimestamp()
+			});
+		} catch (err) {
+			console.warn("memberCount sync skipped:", err);
+		}
+	};
+	const handleDeleteGroup = async () => {
+		if (!selectedGroup) return;
+		setDeletingGroup(true);
+		try {
+			const mSnap = await getDocs(query(collection(db, "church_groups", selectedGroup.id, "members"), limit(500)));
+			for (const d of mSnap.docs) await deleteDoc(doc(db, "church_groups", selectedGroup.id, "members", d.id));
+			await deleteDoc(doc(db, "church_groups", selectedGroup.id));
+			onNotify(`«${selectedGroup.name}» ተሰርዟል።`);
+			setConfirmDeleteGroup(false);
+			setBannerMenuOpen(false);
+			setSelectedGroupId(null);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "ቡድኑን መሰረዝ አልተቻለም።", true);
+		} finally {
+			setDeletingGroup(false);
+		}
+	};
+	const handleBulkAddMembers = async () => {
+		if (!selectedGroup || selectedToAdd.length === 0) return;
+		setAddingMembers(true);
+		try {
+			let added = 0;
+			const existingAllIds = new Set(groupMembers.map((gm) => gm.memberId));
+			for (const rawId of selectedToAdd) {
+				const m = members.find((x) => x.id === rawId);
+				if (!m) continue;
+				const docId = sanitizeGroupId(m.id);
+				if (existingAllIds.has(docId)) await updateDoc(doc(db, "church_groups", selectedGroup.id, "members", docId), {
+					fullName: m.fullName.slice(0, 120),
+					phone: (m.phone || "").slice(0, 24),
+					status: "active",
+					updatedAt: serverTimestamp()
+				});
+				else {
+					const payload = {
+						groupId: selectedGroup.id,
+						memberId: docId,
+						fullName: m.fullName.slice(0, 120),
+						phone: (m.phone || "").slice(0, 24),
+						role: "member",
+						status: "active",
+						addedByUid: userUid,
+						joinedAt: serverTimestamp(),
+						updatedAt: serverTimestamp()
+					};
+					if (m.photoUrl && m.photoUrl.length <= 25e4) payload.photoUrl = m.photoUrl;
+					await setDoc(doc(db, "church_groups", selectedGroup.id, "members", docId), payload);
+				}
+				added += 1;
+			}
+			const nextActiveCount = activeGroupMemberCount + added;
+			await syncParentCount(selectedGroup.id, nextActiveCount);
+			onNotify(`${added} አባላት ወደ «${selectedGroup.name}» ተጨምረዋል!`);
+			setSelectedToAdd([]);
+			setAddSearch("");
+			setAddModalOpen(false);
+			setMemberTab("active");
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "አባላትን መጨመር አልተቻለም።", true);
+		} finally {
+			setAddingMembers(false);
+		}
+	};
+	const handleAssignRole = async () => {
+		if (!selectedGroup || !roleTarget) return;
+		setSavingRole(true);
+		try {
+			await updateDoc(doc(db, "church_groups", selectedGroup.id, "members", roleTarget.id), {
+				role: roleDraft,
+				updatedAt: serverTimestamp()
+			});
+			const rLabel = CHURCH_GROUP_ROLES.find((r) => r.id === roleDraft)?.label || roleDraft;
+			onNotify(`${roleTarget.fullName} — ሚና ወደ «${rLabel}» ተቀይሯል።`);
+			setRoleTarget(null);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "ሚና መቀየር አልተቻለም።", true);
+		} finally {
+			setSavingRole(false);
+		}
+	};
+	const handleChangeMemberStatus = async (gm, nextStatus) => {
+		if (!selectedGroup) return;
+		try {
+			await updateDoc(doc(db, "church_groups", selectedGroup.id, "members", gm.id), {
+				status: nextStatus,
+				updatedAt: serverTimestamp()
+			});
+			const delta = gm.status === "active" && nextStatus !== "active" ? -1 : gm.status !== "active" && nextStatus === "active" ? 1 : 0;
+			if (delta !== 0) await syncParentCount(selectedGroup.id, activeGroupMemberCount + delta);
+			onNotify(nextStatus === "active" ? `${gm.fullName} ወደ ንቁ አባላት ተመልሷል።` : `${gm.fullName} ወደ የቀድሞ አባላት ተዛውሯል።`);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "ሁኔታውን መቀየር አልተቻለም።", true);
+		}
+	};
+	const handleRemoveMemberForever = async (gm) => {
+		if (!selectedGroup) return;
+		try {
+			await deleteDoc(doc(db, "church_groups", selectedGroup.id, "members", gm.id));
+			if (gm.status === "active") await syncParentCount(selectedGroup.id, activeGroupMemberCount - 1);
+			onNotify(`${gm.fullName} ከቡድኑ ተወግዷል።`);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "አባሉን ማስወገድ አልተቻለም።", true);
+		}
+	};
+	const handleExportGroupMembers = (format) => {
+		if (!selectedGroup) return;
+		const rows = groupMembers.filter((m) => m.status === memberTab).map((m, idx) => [
+			idx + 1,
+			m.fullName,
+			m.gender || "—",
+			CHURCH_GROUP_ROLES.find((r) => r.id === m.role)?.label || m.role,
+			m.phone || "—",
+			m.email || "—",
+			m.status === "active" ? "ንቁ" : m.status === "former" ? "የቀድሞ" : "ታሳቢ"
+		]);
+		const headers = [
+			"ተ.ቁ",
+			"ሙሉ ስም",
+			"ጾታ",
+			"ሚና",
+			"ስልክ",
+			"ኢሜይል",
+			"ሁኔታ"
+		];
+		const safeFile = `group-${selectedGroup.id}-${memberTab}`;
+		if (format === "csv") exportToCsv(safeFile, headers, rows);
+		else exportToExcel({
+			filename: safeFile,
+			title: `${selectedGroup.name} — የቡድን አባላት ዝርዝር`,
+			subtitle: TYPE_LABEL_MAP[selectedGroup.type],
+			headers,
+			rows,
+			summaryText: `ጠቅላላ: ${rows.length} አባላት`
+		});
+		onNotify(`የ${selectedGroup.name} አባላት ዝርዝር (${format.toUpperCase()}) ወርዷል።`);
+	};
+	const openMessageModal = (mode, single) => {
+		if (!selectedGroup) return;
+		setMsgModalMode(mode);
+		setMsgSingleTarget(single || null);
+		setMsgSubject(mode === "leaders" ? `ለ${selectedGroup.name} መሪዎች` : mode === "single" && single ? `ለ${single.fullName}` : `ለ${selectedGroup.name} አባላት`);
+		setMsgBody("");
+		setSharePayload(null);
+	};
+	const handleSendGroupMessage = async (e) => {
+		e.preventDefault();
+		if (!selectedGroup || !msgBody.trim() || !msgModalMode) return;
+		const targets = msgModalMode === "single" && msgSingleTarget ? [msgSingleTarget] : msgModalMode === "leaders" ? groupMembers.filter((m) => m.status === "active" && m.role !== "member") : groupMembers.filter((m) => m.status === "active");
+		if (targets.length === 0) {
+			onNotify(msgModalMode === "leaders" ? "በዚህ ቡድን ውስጥ የተመደበ መሪ (ሰብሳቢ/ም/ሰብሳቢ/ጸሃፊ) የለም።" : "በዚህ ቡድን ውስጥ ምንም ንቁ አባል የለም።", true);
+			return;
+		}
+		setSendingMsg(true);
+		try {
+			const cleanSubject = (msgSubject.trim() || selectedGroup.name).slice(0, 160);
+			const cleanBody = msgBody.trim().slice(0, 1500);
+			const combined = `${cleanSubject}\n\n${cleanBody}`.slice(0, 1500);
+			let delivered = 0;
+			const phones = [];
+			for (const gm of targets) {
+				if (gm.phone) phones.push(gm.phone);
+				if (!gm.memberId.startsWith("m_")) try {
+					await addDoc(collection(db, "members", gm.memberId, "direct_messages"), {
+						memberId: gm.memberId,
+						senderUid: userUid,
+						senderName: senderDisplayName.slice(0, 120),
+						text: combined,
+						read: false,
+						createdAt: serverTimestamp()
+					});
+					delivered += 1;
+				} catch (err) {
+					console.warn("Group DM failed for", gm.memberId, err);
+				}
+			}
+			try {
+				await addDoc(collection(db, "broadcast_logs"), {
+					subject: cleanSubject,
+					body: cleanBody.slice(0, 2e3),
+					channel: delivered > 0 ? "in_app" : "share_link",
+					status: "sent",
+					recipientType: "departments",
+					recipientCount: targets.length,
+					recipientSummary: `${selectedGroup.name} (${msgModalMode === "leaders" ? "መሪዎች" : msgModalMode === "single" ? "1 አባል" : "ሁሉም አባላት"})`.slice(0, 400),
+					sentByUid: userUid,
+					sentByEmail: userEmail.slice(0, 200),
+					createdAt: serverTimestamp(),
+					updatedAt: serverTimestamp()
+				});
+			} catch {}
+			setSharePayload({
+				text: combined,
+				phones: Array.from(new Set(phones.filter(Boolean)))
+			});
+			onNotify(delivered > 0 ? `መልዕክቱ ለ${delivered} ተቀባዮች በቀጥታ ተልኳል!` : "መልዕክቱ ተዘጋጅቷል፤ ከታች በSMS/Telegram ያጋሩ።");
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : "መልዕክቱን መላክ አልተቻለም።", true);
+		} finally {
+			setSendingMsg(false);
+		}
+	};
+	if (selectedGroup) {
+		const activeCount = loadingMembers ? selectedGroup.memberCount : activeGroupMemberCount;
+		const leadersCount = groupMembers.filter((m) => m.status === "active" && m.role !== "member").length;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "space-y-5",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					onClick: () => {
+						setSelectedGroupId(null);
+						setBannerMenuOpen(false);
+						setConfirmDeleteGroup(false);
+					},
+					className: "inline-flex items-center gap-1.5 text-xs font-semibold text-[#8ef0d6] hover:text-white cursor-pointer",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "w-4 h-4" }), "ወደ ቡድኖች ዝርዝር ተመለስ"]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+					className: "glass-panel rounded-[24px] overflow-hidden",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "relative bg-gradient-to-br from-[#0e5c63] via-[#13747c] to-[#1d8e8c] px-6 py-10 text-center border-b border-white/15",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "absolute top-3 right-3 flex items-center gap-1.5",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "relative",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => setBannerMenuOpen((v) => !v),
+											className: "p-2 rounded-xl bg-black/20 hover:bg-black/35 text-white cursor-pointer",
+											"aria-label": "የቡድን አማራጮች",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EllipsisVertical, { className: "w-4 h-4" })
+										}), bannerMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "absolute right-0 mt-1.5 w-40 rounded-xl bg-[#0d2724]/95 border border-white/20 shadow-xl py-1 z-20 text-left",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => openEditModal(selectedGroup),
+												className: "w-full px-3.5 py-2 text-xs text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PenLine, { className: "w-3.5 h-3.5 text-[#8ef0d6]" }), "አስተካክል"]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => {
+													setBannerMenuOpen(false);
+													setConfirmDeleteGroup(true);
+												},
+												className: "w-full px-3.5 py-2 text-xs text-rose-200 hover:bg-rose-500/20 flex items-center gap-2 cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), "ቡድኑን ሰርዝ"]
+											})]
+										})]
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+									className: "text-2xl sm:text-3xl font-bold text-white tracking-tight",
+									children: selectedGroup.name
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-[#c7f9ea] mt-1.5",
+									children: TYPE_LABEL_MAP[selectedGroup.type]
+								})
+							]
+						}),
+						confirmDeleteGroup && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "px-5 py-3 bg-rose-500/20 border-b border-rose-300/35 flex flex-wrap items-center justify-between gap-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs font-semibold text-rose-100",
+								children: [
+									"«",
+									selectedGroup.name,
+									"» እና የአባላት ዝርዝሩ በቋሚነት ይሰረዙ?"
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setConfirmDeleteGroup(false),
+									className: "px-3 py-1.5 rounded-lg border border-white/20 text-xs text-white cursor-pointer",
+									children: "ሰርዝ"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									disabled: deletingGroup,
+									onClick: handleDeleteGroup,
+									className: "px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60",
+									children: deletingGroup ? "በመሰረዝ ላይ..." : "አዎ፣ ሰርዝ"
+								})]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "lg:col-span-4 space-y-2 text-xs",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "font-bold text-white/90 mb-2",
+											children: "የቡድኑ መግለጫ"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-3",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-white/60 w-28",
+												children: "የቡድኑ ተጠሪነት"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-semibold text-[#8ef0d6]",
+												children: selectedGroup.parentGroupName || "— (ዋና ቡድን)"
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-3",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-white/60 w-28",
+												children: "የቡድኑ አይነት"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-semibold text-sky-200",
+												children: TYPE_LABEL_MAP[selectedGroup.type]
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-3",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-white/60 w-28",
+												children: "የአባላት ቁጥር"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "font-bold text-white font-mono-num",
+												children: [
+													activeCount,
+													" (",
+													leadersCount,
+													" መሪዎች)"
+												]
+											})]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "lg:col-span-4 lg:border-x lg:border-white/12 lg:px-5 space-y-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs font-bold text-white/90",
+										children: "ስለ ቡድኑ"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs text-white/75 leading-relaxed",
+										children: selectedGroup.description || "ስለዚህ ቡድን የተጻፈ ተጨማሪ መግለጫ የለም።"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "lg:col-span-4 flex flex-col gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => openMessageModal("all"),
+										className: "min-h-[40px] w-full px-4 py-2 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquare, { className: "w-4 h-4" }), "ለቡድኑ መልእክት ላክ"]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => openMessageModal("leaders"),
+										className: "min-h-[40px] w-full px-4 py-2 rounded-xl bg-white/10 hover:bg-white/18 border border-white/20 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "w-3.5 h-3.5 text-[#8ef0d6]" }), "ለመሪዎች መልእክት ላክ"]
+									})]
+								})
+							]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-wrap items-center justify-end gap-2",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => {
+								setSelectedToAdd([]);
+								setAddSearch("");
+								setAddModalOpen(true);
+							},
+							className: "min-h-[40px] px-4 py-2 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-4 h-4" }), "የቡድን አባል ጨምር"]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => handleExportGroupMembers("excel"),
+							className: "min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FileSpreadsheet, { className: "w-3.5 h-3.5 text-[#8ef0d6]" }), "የቡድን አባላትን ዝርዝር አስወጣ (Excel)"]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => handleExportGroupMembers("csv"),
+							className: "min-h-[40px] px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/15 text-white/85 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), "CSV"]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+					className: "glass-panel rounded-[24px] overflow-hidden",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "bg-gradient-to-r from-[#13747c]/80 to-[#1f9b94]/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "flex items-center gap-1 p-1 rounded-xl bg-black/20",
+							children: [
+								["active", `አባላት (${groupMembers.filter((m) => m.status === "active").length})`],
+								["former", `የቀድሞ አባላት (${groupMembers.filter((m) => m.status === "former").length})`],
+								["pending", `ታሳቢ አባላት (${groupMembers.filter((m) => m.status === "pending").length})`]
+							].map(([id, label]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setMemberTab(id),
+								className: `px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${memberTab === id ? "bg-white text-[#0c2b27] shadow-sm" : "text-white/85 hover:text-white"}`,
+								children: label
+							}, id))
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "relative min-w-[210px] flex-1 sm:flex-none",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-3.5 h-3.5 text-white/60 absolute left-3 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								value: memberSearch,
+								onChange: (e) => setMemberSearch(e.target.value),
+								placeholder: "አባል ይፈልጉ...",
+								className: "w-full pl-8 pr-3 py-2 rounded-xl bg-black/25 border border-white/25 text-white placeholder-white/60 text-xs focus:outline-none focus:border-[#8ef0d6]"
+							})]
+						})]
+					}), loadingMembers ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "py-12 text-center text-xs text-white/65",
+						children: "የቡድን አባላትን በመጫን ላይ..."
+					}) : filteredGroupMembers.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "py-12 text-center text-xs text-white/60",
+						children: "ምንም ይዘት የለም።"
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "overflow-x-auto",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", {
+							className: "w-full text-left border-collapse text-xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+								className: "bg-white/[0.04] border-b border-white/12 text-[#8ef0d6]",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+										className: "py-3 px-4",
+										children: "ስም"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+										className: "py-3 px-3",
+										children: "ጾታ"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+										className: "py-3 px-3",
+										children: "ሚና"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+										className: "py-3 px-3",
+										children: "ስልክ"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+										className: "py-3 px-3",
+										children: "ኢሜይል"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+										className: "py-3 px-4 text-right",
+										children: "ድርጊቶች"
+									})
+								]
+							}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", {
+								className: "divide-y divide-white/10",
+								children: filteredGroupMembers.map((gm) => {
+									const rb = ROLE_BADGE_MAP[gm.role] || ROLE_BADGE_MAP.member;
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+										className: "hover:bg-white/[0.05]",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-3 px-4",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-2.5",
+													children: [gm.photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+														src: gm.photoUrl,
+														alt: gm.fullName,
+														className: "w-8 h-8 rounded-full object-cover border border-white/20 shrink-0"
+													}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "w-8 h-8 rounded-full bg-[#3cc4b4]/25 border border-[#7ee8d0]/30 text-[#8ef0d6] font-bold text-xs flex items-center justify-center shrink-0",
+														children: gm.fullName.charAt(0)
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "font-semibold text-white",
+														children: gm.fullName
+													})]
+												})
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-3 px-3 text-white/75",
+												children: gm.gender || "—"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-3 px-3",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: `inline-block px-2.5 py-0.5 rounded-full border text-[10.5px] font-bold ${rb.cls}`,
+													children: rb.label
+												})
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-3 px-3 font-mono-num text-white/80",
+												children: gm.phone || "—"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-3 px-3 text-white/70",
+												children: gm.email || "—"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-3 px-4",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center justify-end gap-1.5",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => openMessageModal("single", gm),
+															className: "p-1.5 rounded-lg hover:bg-white/12 text-white/80 hover:text-[#8ef0d6] cursor-pointer",
+															title: "መልዕክት ላክ",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquare, { className: "w-3.5 h-3.5" })
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => {
+																setRoleTarget(gm);
+																setRoleDraft(gm.role);
+															},
+															className: "p-1.5 rounded-lg hover:bg-white/12 text-white/80 hover:text-amber-200 cursor-pointer",
+															title: "የቡድን መሪ መድብ",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, { className: "w-3.5 h-3.5" })
+														}),
+														gm.status === "active" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => handleChangeMemberStatus(gm, "former"),
+															className: "p-1.5 rounded-lg hover:bg-amber-500/20 text-white/70 hover:text-amber-200 cursor-pointer",
+															title: "ወደ የቀድሞ አባላት አዛውር",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserMinus, { className: "w-3.5 h-3.5" })
+														}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => handleChangeMemberStatus(gm, "active"),
+															className: "p-1.5 rounded-lg hover:bg-emerald-500/20 text-white/70 hover:text-emerald-200 cursor-pointer",
+															title: "ወደ ንቁ አባላት መልስ",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-3.5 h-3.5" })
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															type: "button",
+															onClick: () => handleRemoveMemberForever(gm),
+															className: "p-1.5 rounded-lg hover:bg-rose-500/20 text-white/60 hover:text-rose-200 cursor-pointer",
+															title: "ከቡድኑ አስወግድ",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" })
+														})
+													]
+												})
+											})
+										]
+									}, gm.id);
+								})
+							})]
+						})
+					})]
+				}),
+				formOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						onSubmit: handleSaveGroup,
+						className: "glass-panel rounded-[24px] max-w-md w-full overflow-hidden shadow-2xl",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "bg-gradient-to-r from-[#13747c] to-[#239c96] px-5 py-3.5 flex items-center justify-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-sm font-bold text-white",
+								children: editingGroup ? "ቡድን አስተካክል" : "ቡድን ፍጠር"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setFormOpen(false),
+								className: "text-white/80 hover:text-white cursor-pointer",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-5 space-y-3.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+									className: "block text-xs font-semibold text-white/85 mb-1",
+									children: "የቡድኑ ስም *"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "text",
+									required: true,
+									value: formName,
+									onChange: (e) => setFormName(e.target.value),
+									placeholder: "ምሳሌ፡ የታዳጊዎች አገልግሎት ክፍል ዘርፍ",
+									className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs"
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+									className: "block text-xs font-semibold text-white/85 mb-1",
+									children: "የቡድኑ ተጠሪነት"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+									value: formParentId,
+									onChange: (e) => setFormParentId(e.target.value),
+									className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "",
+										children: "None (ዋና ቡድን)"
+									}), groups.filter((g) => !editingGroup || g.id !== editingGroup.id).map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: g.id,
+										children: g.name
+									}, g.id))]
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+									className: "block text-xs font-semibold text-white/85 mb-1",
+									children: "የቡድኑ አይነት *"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+									value: formType,
+									onChange: (e) => setFormType(e.target.value),
+									className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs",
+									children: CHURCH_GROUP_TYPES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("option", {
+										value: t.id,
+										children: [
+											t.title,
+											" — ",
+											t.englishLabel
+										]
+									}, t.id))
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+									className: "block text-xs font-semibold text-white/85 mb-1",
+									children: "የቡድኑ መግለጫ"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
+									rows: 3,
+									value: formDescription,
+									onChange: (e) => setFormDescription(e.target.value),
+									placeholder: "ስለ ቡድኑ አላማና የስብሰባ ጊዜ...",
+									className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs"
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex justify-end gap-2 pt-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setFormOpen(false),
+										className: "px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/85 hover:bg-white/10 cursor-pointer",
+										children: "መሰረዝ"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "submit",
+										disabled: savingGroup,
+										className: "px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold disabled:opacity-60 cursor-pointer",
+										children: savingGroup ? "በማስቀመጥ ላይ..." : editingGroup ? "አዘምን" : "ፍጠር"
+									})]
+								})
+							]
+						})]
+					})
+				}),
+				addModalOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-[24px] max-w-lg w-full overflow-hidden shadow-2xl",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "bg-gradient-to-r from-[#13747c] to-[#239c96] px-5 py-3.5 flex items-center justify-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-sm font-bold text-white",
+								children: "አባል ይጨምሩ"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setAddModalOpen(false),
+								className: "text-white/80 hover:text-white cursor-pointer",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 space-y-3",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "relative",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-3.5 h-3.5 text-white/55 absolute left-3 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										value: addSearch,
+										onChange: (e) => setAddSearch(e.target.value),
+										placeholder: "ቡድኑ ውስጥ የሚያስገቡትን አባል ይፈልጉ...",
+										className: "w-full pl-9 pr-3 py-2.5 rounded-xl ecms-input text-xs"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "max-h-72 overflow-y-auto divide-y divide-white/10 rounded-xl border border-white/12 bg-black/15",
+									children: availableMembersToAdd.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "py-8 text-center text-xs text-white/60",
+										children: "ሊጨመሩ የሚችሉ ተጨማሪ ንቁ አባላት አልተገኙም።"
+									}) : availableMembersToAdd.map((m) => {
+										const checked = selectedToAdd.includes(m.id);
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+											className: `px-3.5 py-2.5 flex items-center gap-3 cursor-pointer hover:bg-white/[0.06] ${checked ? "bg-[#3cc4b4]/15" : ""}`,
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "checkbox",
+													checked,
+													onChange: () => setSelectedToAdd((prev) => prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id])
+												}),
+												m.photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+													src: m.photoUrl,
+													alt: m.fullName,
+													className: "w-8 h-8 rounded-full object-cover border border-white/20 shrink-0"
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "w-8 h-8 rounded-full bg-white/12 text-[#8ef0d6] font-bold text-xs flex items-center justify-center shrink-0",
+													children: m.fullName.charAt(0)
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "min-w-0 flex-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+														className: "text-xs font-semibold text-white truncate",
+														children: m.fullName
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+														className: "text-[10px] text-white/55 font-mono-num truncate",
+														children: [
+															m.phone,
+															" ",
+															m.zone ? `· ${m.zone}` : ""
+														]
+													})]
+												})
+											]
+										}, m.id);
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									disabled: addingMembers || selectedToAdd.length === 0,
+									onClick: handleBulkAddMembers,
+									className: "w-full min-h-[42px] rounded-xl spatial-mint-btn text-xs font-bold disabled:opacity-50 cursor-pointer",
+									children: addingMembers ? "በመጨመር ላይ..." : `ጨምር (Add${selectedToAdd.length > 0 ? ` ${selectedToAdd.length}` : ""})`
+								})
+							]
+						})]
+					})
+				}),
+				roleTarget && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-[24px] max-w-sm w-full overflow-hidden shadow-2xl",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "bg-gradient-to-r from-[#13747c] to-[#239c96] px-5 py-3.5 flex items-center justify-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-sm font-bold text-white",
+								children: "የቡድን መሪ መድብ"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setRoleTarget(null),
+								className: "text-white/80 hover:text-white cursor-pointer",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-5 space-y-3",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-white/80 font-semibold",
+									children: roleTarget.fullName
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "space-y-2",
+									children: CHURCH_GROUP_ROLES.map((r) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+										className: `flex items-center gap-3 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-colors ${roleDraft === r.id ? "bg-[#3cc4b4]/20 border-[#7ee8d0]/50 text-[#8ef0d6]" : "bg-white/[0.04] border-white/12 text-white/85 hover:bg-white/[0.08]"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "radio",
+											name: "group-role",
+											checked: roleDraft === r.id,
+											onChange: () => setRoleDraft(r.id)
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-xs font-semibold",
+											children: r.label
+										})]
+									}, r.id))
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex justify-end gap-2 pt-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setRoleTarget(null),
+										className: "px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/80 cursor-pointer",
+										children: "ሰርዝ"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										disabled: savingRole,
+										onClick: handleAssignRole,
+										className: "px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold cursor-pointer disabled:opacity-60",
+										children: savingRole ? "በማስቀመጥ ላይ..." : "አስቀምጥ"
+									})]
+								})
+							]
+						})]
+					})
+				}),
+				msgModalMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						onSubmit: handleSendGroupMessage,
+						className: "glass-panel rounded-[24px] max-w-md w-full overflow-hidden shadow-2xl",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "bg-gradient-to-r from-[#13747c] to-[#239c96] px-5 py-3.5 flex items-center justify-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-sm font-bold text-white",
+								children: msgModalMode === "leaders" ? "ለመሪዎች መልእክት ላክ" : msgModalMode === "single" && msgSingleTarget ? `መልእክት ለ${msgSingleTarget.fullName}` : "ለቡድኑ መልእክት ላክ"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setMsgModalMode(null),
+								className: "text-white/80 hover:text-white cursor-pointer",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-5 space-y-3",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "text",
+									value: msgSubject,
+									onChange: (e) => setMsgSubject(e.target.value),
+									placeholder: "ርዕስ",
+									className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
+									rows: 4,
+									required: true,
+									value: msgBody,
+									onChange: (e) => setMsgBody(e.target.value),
+									placeholder: "የሚላከውን መልዕክት ይጻፉ...",
+									className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs"
+								}),
+								sharePayload && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3 rounded-xl bg-[#3cc4b4]/12 border border-[#7ee8d0]/35 space-y-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+										className: "text-[11px] font-bold text-[#8ef0d6] flex items-center gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Share2, { className: "w-3.5 h-3.5" }), "በስልክ SMS / Telegram / WhatsApp ያጋሩ"]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap gap-1.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+												href: `https://t.me/share/url?url=&text=${encodeURIComponent(sharePayload.text)}`,
+												target: "_blank",
+												rel: "noreferrer",
+												className: "px-2.5 py-1 rounded-lg bg-sky-500/25 border border-sky-300/40 text-[11px] font-semibold text-sky-100",
+												children: "Telegram"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+												href: `https://wa.me/?text=${encodeURIComponent(sharePayload.text)}`,
+												target: "_blank",
+												rel: "noreferrer",
+												className: "px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-300/40 text-[11px] font-semibold text-emerald-100",
+												children: "WhatsApp"
+											}),
+											sharePayload.phones.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+												href: `sms:${sharePayload.phones.slice(0, 15).join(",")}?body=${encodeURIComponent(sharePayload.text)}`,
+												className: "px-2.5 py-1 rounded-lg bg-amber-500/25 border border-amber-300/40 text-[11px] font-semibold text-amber-100",
+												children: [
+													"SMS (",
+													sharePayload.phones.length,
+													")"
+												]
+											})
+										]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex justify-end gap-2 pt-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setMsgModalMode(null),
+										className: "px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/80 cursor-pointer",
+										children: "ዝጋ"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "submit",
+										disabled: sendingMsg,
+										className: "px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "w-3.5 h-3.5" }), sendingMsg ? "በመላክ ላይ..." : "ላክ"]
+									})]
+								})
+							]
+						})]
+					})
+				})
+			]
+		});
+	}
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-5",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "grid grid-cols-2 lg:grid-cols-4 gap-3",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-2xl p-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-white/65",
+							children: "ጠቅላላ ቡድኖች"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-2xl font-bold text-[#8ef0d6] font-mono-num mt-1",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
+								value: groupTypeStats.total,
+								duration: 600
+							})
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-2xl p-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-white/65",
+							children: "Cell Group"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-2xl font-bold text-white font-mono-num mt-1",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
+								value: groupTypeStats.cell_group,
+								duration: 600
+							})
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-2xl p-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-white/65",
+							children: "Ministry"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-2xl font-bold text-sky-200 font-mono-num mt-1",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
+								value: groupTypeStats.ministry,
+								duration: 600
+							})
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "glass-panel rounded-2xl p-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-white/65",
+							children: "Committee / Leadership"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-2xl font-bold text-[#fde68a] font-mono-num mt-1",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatedCounter, {
+								value: groupTypeStats.committee,
+								duration: 600
+							})
+						})]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex flex-wrap items-center justify-between gap-3",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "relative flex-1 min-w-[220px] max-w-md",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-white/55 absolute left-3.5 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "text",
+						value: groupSearch,
+						onChange: (e) => setGroupSearch(e.target.value),
+						placeholder: "ቡድን ይፈልጉ...",
+						className: "w-full pl-10 pr-4 py-2.5 rounded-xl ecms-input text-xs"
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					onClick: () => openCreateModal("cell_group"),
+					className: "min-h-[42px] px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold inline-flex items-center gap-2 cursor-pointer",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-4 h-4" }), "ቡድን ፍጠር"]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "rounded-xl bg-[#3cc4b4]/12 border border-[#7ee8d0]/25 px-4 py-2.5 text-xs font-semibold text-[#c7f9ea]",
+				children: "በቤተክርስቲያን ውስጥ ያሉ ሶስት የቡድን አይነቶች (Cell Group · Ministry · Committee / Leadership)"
+			}),
+			loadingGroups ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "glass-panel rounded-[24px] py-14 text-center text-xs text-white/65",
+				children: "ቡድኖችን በመጫን ላይ..."
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "space-y-6",
+				children: CHURCH_GROUP_TYPES.map((gType) => {
+					const list = filteredGroups.filter((g) => g.type === gType.id);
+					const isCollapsed = Boolean(collapsedTypes[gType.id]);
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: "space-y-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => setCollapsedTypes((prev) => ({
+								...prev,
+								[gType.id]: !prev[gType.id]
+							})),
+							className: "w-full flex items-start justify-between gap-2 text-left cursor-pointer group",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+										className: "text-sm font-bold text-white",
+										children: gType.title
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-xs text-[#8ef0d6] font-semibold",
+										children: [
+											"(",
+											gType.englishLabel,
+											")"
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[11px] font-mono-num px-2 py-0.5 rounded-full bg-white/10 text-white/80",
+										children: list.length
+									}),
+									isCollapsed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "w-4 h-4 text-white/60" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronUp, { className: "w-4 h-4 text-white/60" })
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-white/62 mt-0.5",
+								children: gType.description
+							})] })
+						}), !isCollapsed && (list.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "glass-panel rounded-2xl p-6 flex flex-wrap items-center justify-between gap-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs text-white/60",
+								children: [
+									"በ",
+									gType.title,
+									" ምድብ ገና የተፈጠረ ቡድን የለም።"
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => openCreateModal(gType.id),
+								className: "px-3.5 py-1.5 rounded-lg border border-[#7ee8d0]/40 text-[#8ef0d6] hover:bg-[#3cc4b4]/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" }),
+									"አዲስ ",
+									gType.title,
+									" ፍጠር"
+								]
+							})]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4",
+							children: list.map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									setSelectedGroupId(g.id);
+									setMemberTab("active");
+									setMemberSearch("");
+									setBannerMenuOpen(false);
+									setConfirmDeleteGroup(false);
+								},
+								className: "group text-left rounded-2xl overflow-hidden border border-white/15 hover:border-[#8ef0d6]/60 transition-all shadow-lg hover:-translate-y-0.5 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "h-24 bg-gradient-to-br from-[#0e565e] via-[#14747d] to-[#1e938e] flex items-center justify-center relative",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-3xl font-light text-black/40 select-none",
+										children: "✝"
+									}), g.parentGroupName && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/30 text-[10px] text-[#c7f9ea] truncate max-w-[140px]",
+										children: ["ተጠሪ፡ ", g.parentGroupName]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "bg-[#1b8a8f]/85 group-hover:bg-[#1f9a9f]/90 px-4 py-3.5 text-white transition-colors",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-sm font-bold truncate",
+										children: g.name
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+										className: "text-xs text-[#e0fbf4] font-mono-num mt-0.5 flex items-center gap-1.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-3.5 h-3.5" }),
+											g.memberCount || 0,
+											" አባላት"
+										]
+									})]
+								})]
+							}, g.id))
+						}))]
+					}, gType.id);
+				})
+			}),
+			formOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+					onSubmit: handleSaveGroup,
+					className: "glass-panel rounded-[24px] max-w-md w-full overflow-hidden shadow-2xl",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "bg-gradient-to-r from-[#13747c] to-[#239c96] px-5 py-3.5 flex items-center justify-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+							className: "text-sm font-bold text-white",
+							children: editingGroup ? "ቡድን አስተካክል" : "ቡድን ፍጠር"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => setFormOpen(false),
+							className: "text-white/80 hover:text-white cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-5 space-y-3.5",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-xs font-semibold text-white/85 mb-1",
+								children: "የቡድኑ ስም *"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								required: true,
+								value: formName,
+								onChange: (e) => setFormName(e.target.value),
+								placeholder: "ምሳሌ፡ የታዳጊዎች አገልግሎት ክፍል ዘርፍ",
+								className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-xs font-semibold text-white/85 mb-1",
+								children: "የቡድኑ ተጠሪነት"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: formParentId,
+								onChange: (e) => setFormParentId(e.target.value),
+								className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "",
+									children: "None (ዋና ቡድን)"
+								}), groups.map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: g.id,
+									children: g.name
+								}, g.id))]
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-xs font-semibold text-white/85 mb-1",
+								children: "የቡድኑ አይነት *"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+								value: formType,
+								onChange: (e) => setFormType(e.target.value),
+								className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs",
+								children: CHURCH_GROUP_TYPES.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("option", {
+									value: t.id,
+									children: [
+										t.title,
+										" — ",
+										t.englishLabel
+									]
+								}, t.id))
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-xs font-semibold text-white/85 mb-1",
+								children: "የቡድኑ መግለጫ"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
+								rows: 3,
+								value: formDescription,
+								onChange: (e) => setFormDescription(e.target.value),
+								placeholder: "ስለ ቡድኑ አላማና የስብሰባ ጊዜ...",
+								className: "w-full px-3.5 py-2.5 rounded-xl ecms-input text-xs"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex justify-end gap-2 pt-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setFormOpen(false),
+									className: "px-4 py-2 rounded-xl border border-white/20 text-xs font-semibold text-white/85 hover:bg-white/10 cursor-pointer",
+									children: "መሰረዝ"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "submit",
+									disabled: savingGroup,
+									className: "px-5 py-2 rounded-xl spatial-mint-btn text-xs font-bold disabled:opacity-60 cursor-pointer",
+									children: savingGroup ? "በማስቀመጥ ላይ..." : "ፍጠር"
+								})]
+							})
+						]
+					})]
+				})
+			})
+		]
+	});
+};
 // src/components/MessagingHub.tsx
 var CHANNEL_LABELS = {
 	in_app: "የውስጥ መልዕክት (App)",
@@ -116526,7 +119879,9 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 	const [recipientSearch, setRecipientSearch] = (0, import_react.useState)("");
 	const [selectedMemberIds, setSelectedMemberIds] = (0, import_react.useState)([]);
 	const [selectedDeptIds, setSelectedDeptIds] = (0, import_react.useState)([]);
+	const [selectedGroupIds, setSelectedGroupIds] = (0, import_react.useState)([]);
 	const [selectedPartnerKeys, setSelectedPartnerKeys] = (0, import_react.useState)([]);
+	const [churchGroups, setChurchGroups] = (0, import_react.useState)([]);
 	const [subject, setSubject] = (0, import_react.useState)("");
 	const [body, setBody] = (0, import_react.useState)("");
 	const [eventTime, setEventTime] = (0, import_react.useState)("");
@@ -116566,9 +119921,19 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 			}));
 			setTemplates(list);
 		}, (err) => console.warn("message_templates read skipped:", err.message));
+		const unsubGroups = onSnapshot(query(collection(db, "church_groups"), limit(200)), (snap) => {
+			const list = [];
+			snap.forEach((d) => list.push({
+				...d.data(),
+				id: d.id
+			}));
+			list.sort((a, b) => a.name.localeCompare(b.name, "am"));
+			setChurchGroups(list);
+		}, (err) => console.warn("church_groups read skipped:", err.message));
 		return () => {
 			unsubLogs();
 			unsubTemplates();
+			unsubGroups();
 		};
 	}, []);
 	(0, import_react.useEffect)(() => {
@@ -116587,14 +119952,19 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 		const q = recipientSearch.trim().toLowerCase();
 		return partners.filter((p) => !q || p.name.toLowerCase().includes(q) || p.phone.toLowerCase().includes(q) || p.memberName.toLowerCase().includes(q));
 	}, [partners, recipientSearch]);
-	const totalSelectedCount = selectedMemberIds.length + selectedDeptIds.length + selectedPartnerKeys.length;
+	const filteredGroups = (0, import_react.useMemo)(() => {
+		const q = recipientSearch.trim().toLowerCase();
+		return churchGroups.filter((g) => !q || g.name.toLowerCase().includes(q) || (g.description || "").toLowerCase().includes(q));
+	}, [churchGroups, recipientSearch]);
+	const totalSelectedCount = selectedMemberIds.length + selectedDeptIds.length + selectedGroupIds.length + selectedPartnerKeys.length;
 	const recipientType = (0, import_react.useMemo)(() => {
-		if ((selectedMemberIds.length > 0 ? 1 : 0) + (selectedDeptIds.length > 0 ? 1 : 0) + (selectedPartnerKeys.length > 0 ? 1 : 0) > 1) return "mixed";
-		if (selectedDeptIds.length > 0) return "departments";
+		if ((selectedMemberIds.length > 0 ? 1 : 0) + (selectedDeptIds.length > 0 || selectedGroupIds.length > 0 ? 1 : 0) + (selectedPartnerKeys.length > 0 ? 1 : 0) > 1) return "mixed";
+		if (selectedDeptIds.length > 0 || selectedGroupIds.length > 0) return "departments";
 		if (selectedPartnerKeys.length > 0) return "partners";
 		return "members";
 	}, [
 		selectedDeptIds.length,
+		selectedGroupIds.length,
 		selectedMemberIds.length,
 		selectedPartnerKeys.length
 	]);
@@ -116605,16 +119975,23 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 			const names = selectedDeptIds.map((id) => departments.find((d) => d.id === id)?.name || id).slice(0, 2).join(", ");
 			parts.push(selectedDeptIds.length > 2 ? `${selectedDeptIds.length} ህብረቶች (${names}...)` : `ህብረት: ${names}`);
 		}
+		if (selectedGroupIds.length > 0) {
+			const gNames = selectedGroupIds.map((id) => churchGroups.find((g) => g.id === id)?.name || id).slice(0, 2).join(", ");
+			parts.push(selectedGroupIds.length > 2 ? `${selectedGroupIds.length} ቡድኖች (${gNames}...)` : `ቡድን: ${gNames}`);
+		}
 		if (selectedPartnerKeys.length > 0) parts.push(`${selectedPartnerKeys.length} አጋሮች`);
 		return parts.join(" · ").slice(0, 400) || "ምንም ተቀባይ አልተመረጠም";
 	}, [
+		churchGroups,
 		departments,
 		selectedDeptIds,
+		selectedGroupIds,
 		selectedMemberIds.length,
 		selectedPartnerKeys.length
 	]);
 	const toggleMember = (id) => setSelectedMemberIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 	const toggleDept = (id) => setSelectedDeptIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+	const toggleGroup = (id) => setSelectedGroupIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 	const togglePartner = (key) => setSelectedPartnerKeys((prev) => prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]);
 	const resetCompose = () => {
 		setSubject("");
@@ -116623,6 +120000,7 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 		setEditingDraftId(null);
 		setSelectedMemberIds([]);
 		setSelectedDeptIds([]);
+		setSelectedGroupIds([]);
 		setSelectedPartnerKeys([]);
 	};
 	const buildLogPayload = (status, channel, overrideScheduled) => ({
@@ -116691,6 +120069,31 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 				deliveredDepts += 1;
 			} catch (err) {
 				console.warn("Dept message failed for", dId, err);
+			}
+			const sentMemberIdsSet = new Set(memberTargets.map((m) => m.id));
+			for (const gId of selectedGroupIds) try {
+				const gmSnap = await getDocs(query(collection(db, "church_groups", gId, "members"), limit(500)));
+				for (const d of gmSnap.docs) {
+					const gm = d.data();
+					if (gm.status !== "active") continue;
+					if (gm.phone) phonesToShare.push(gm.phone);
+					if (!sentMemberIdsSet.has(gm.memberId) && !gm.memberId.startsWith("m_")) try {
+						await addDoc(collection(db, "members", gm.memberId, "direct_messages"), {
+							memberId: gm.memberId,
+							senderUid: userUid,
+							senderName: senderDisplayName.slice(0, 120),
+							text: messageText,
+							read: false,
+							createdAt: serverTimestamp()
+						});
+						sentMemberIdsSet.add(gm.memberId);
+						deliveredMembers += 1;
+					} catch (err) {
+						console.warn("Group member DM failed for", gm.memberId, err);
+					}
+				}
+			} catch (err) {
+				console.warn("Failed reading group members for", gId, err);
 			}
 			selectedPartnerKeys.forEach((k) => {
 				const p = partners.find((x) => x.key === k);
@@ -116943,6 +120346,7 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 											onClick: () => {
 												setSelectedMemberIds([]);
 												setSelectedDeptIds([]);
+												setSelectedGroupIds([]);
 												setSelectedPartnerKeys([]);
 											},
 											className: "text-white/60 hover:text-white cursor-pointer",
@@ -116967,6 +120371,19 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 													})
 												]
 											}, dId)),
+											selectedGroupIds.map((gId) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/20 border border-violet-300/35 text-[10px] text-violet-100",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-3 h-3" }),
+													churchGroups.find((g) => g.id === gId)?.name || gId,
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => toggleGroup(gId),
+														className: "cursor-pointer",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3 h-3" })
+													})
+												]
+											}, gId)),
 											selectedMemberIds.slice(0, 12).map((id) => {
 												const m = members.find((x) => x.id === id);
 												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -117181,7 +120598,40 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 											})]
 										}, m.id);
 									})] }),
-									recipientTab === "departments" && filteredDepts.map((d) => {
+									recipientTab === "departments" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [filteredGroups.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "px-3 py-1.5 bg-violet-500/10 text-[10.5px] font-bold text-violet-200",
+											children: "የተፈጠሩ ቡድኖች (Cell Groups / Ministries / Committees)"
+										}),
+										filteredGroups.map((g) => {
+											const checked = selectedGroupIds.includes(g.id);
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+												className: `px-3 py-2.5 flex items-center gap-2.5 text-xs cursor-pointer hover:bg-white/[0.06] ${checked ? "bg-violet-500/15" : ""}`,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "checkbox",
+													checked,
+													onChange: () => toggleGroup(g.id)
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "min-w-0 flex-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+														className: "font-semibold text-white truncate",
+														children: g.name
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+														className: "text-[10px] text-white/55 truncate",
+														children: [
+															g.memberCount || 0,
+															" አባላት · ",
+															g.type
+														]
+													})]
+												})]
+											}, g.id);
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "px-3 py-1.5 bg-sky-500/10 text-[10.5px] font-bold text-sky-200",
+											children: "ዋና የአገልግሎት ዘርፎች (Departments)"
+										})
+									] }), filteredDepts.map((d) => {
 										const checked = selectedDeptIds.includes(d.id);
 										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
 											className: `px-3 py-2.5 flex items-center gap-2.5 text-xs cursor-pointer hover:bg-white/[0.06] ${checked ? "bg-sky-500/15" : ""}`,
@@ -117200,7 +120650,7 @@ var MessagingHub = ({ members, departments, partners, onEnsurePartnersLoaded, lo
 												})]
 											})]
 										}, d.id);
-									}),
+									})] }),
 									recipientTab === "partners" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: loadingPartners ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 										className: "py-8 text-center text-xs text-white/65",
 										children: "የአጋሮች መረጃ በመጫን ላይ..."
@@ -118858,6 +122308,16 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 						pendingApplications.length
 					],
 					[
+						"groups",
+						"ቡድን (Groups)",
+						0
+					],
+					[
+						"hr",
+						"የሰው ሀይል (HR)",
+						0
+					],
+					[
 						"messaging",
 						"መልዕክት (Messaging)",
 						0
@@ -119836,6 +123296,16 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 						]
 					})]
 				})]
+			}),
+			deskTab === "groups" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GroupsManager, {
+				members: activeRegistryMembers,
+				userUid,
+				userEmail,
+				onNotify
+			}),
+			deskTab === "hr" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HrPayrollManager, {
+				userUid,
+				onNotify
 			}),
 			deskTab === "messaging" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessagingHub, {
 				members: activeRegistryMembers,
@@ -127381,6 +130851,7 @@ function AppContent() {
 							onUpdateReceiptStatus: handleUpdateReceiptStatus,
 							onCreateExpense: handleCreateExpense,
 							onDecideExpense: handleDecideExpense,
+							userUid: user?.uid || "",
 							onNotify: showToast
 						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AccessDeniedPanel, { onSignOut: handleSignOut })),
 						route === "membership-admin" && (isMembershipAdmin ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MembershipAdminPortal, {

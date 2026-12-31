@@ -819,3 +819,175 @@ export function formatTimestamp(ts: unknown): string {
   }
   return 'አሁን';
 }
+
+// ================= CHURCH GROUPS MODULE (Cell Groups, Ministries, Committees) =================
+export type ChurchGroupType = 'cell_group' | 'ministry' | 'committee';
+export type ChurchGroupRole = 'member' | 'chairperson' | 'vice_chairperson' | 'secretary';
+export type ChurchGroupMemberStatus = 'active' | 'former' | 'pending';
+
+export interface ChurchGroup {
+  id: string;
+  name: string;
+  type: ChurchGroupType;
+  parentGroupId?: string;
+  parentGroupName?: string;
+  description?: string;
+  memberCount: number;
+  createdByUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ChurchGroupMember {
+  id: string;
+  groupId: string;
+  memberId: string;
+  fullName: string;
+  gender?: 'ወንድ' | 'ሴት' | '';
+  phone?: string;
+  email?: string;
+  photoUrl?: string;
+  role: ChurchGroupRole;
+  status: ChurchGroupMemberStatus;
+  addedByUid: string;
+  joinedAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export const CHURCH_GROUP_TYPES: {
+  id: ChurchGroupType;
+  title: string;
+  englishLabel: string;
+  description: string;
+}[] = [
+  {
+    id: 'cell_group',
+    title: 'Cell Group',
+    englishLabel: 'የህዋስ / የቤት ህብረት ቡድን',
+    description: 'ለህብረት፣ ለጸሎት እና ለመንፈሳዊ እድገት በየሳምንቱ የሚሰባሰቡ ትንንሽ የቤተክርስቲያን ቡድኖች።',
+  },
+  {
+    id: 'ministry',
+    title: 'Ministry',
+    englishLabel: 'የአገልግሎት ክፍል',
+    description: 'በአንድ ልዩ ተልዕኮ እና የአገልግሎት መስክ ላይ ያተኮሩ የቤተክርስቲያን አገልግሎት ክፍሎች።',
+  },
+  {
+    id: 'committee',
+    title: 'Committee / Leadership',
+    englishLabel: 'ኮሚቴ / አመራር ቡድን',
+    description: 'የቤተክርስቲያን አስተዳደር፣ የሽማግሌዎች እና ልዩ የሥራ ኮሚቴዎች።',
+  },
+];
+
+export const CHURCH_GROUP_ROLES: {
+  id: ChurchGroupRole;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { id: 'member', label: 'አባል', shortLabel: 'MEMBER' },
+  { id: 'chairperson', label: 'ሰብሳቢ', shortLabel: 'ሰብሳቢ' },
+  { id: 'vice_chairperson', label: 'ምክትል ሰብሳቢ', shortLabel: 'ም/ሰብሳቢ' },
+  { id: 'secretary', label: 'ጸሃፊ', shortLabel: 'ጸሃፊ' },
+];
+
+// ================= HR / STAFF & PAYROLL MODULE =================
+export type HrEmploymentType =
+  | 'FULL-TIME'
+  | 'PART-TIME'
+  | 'TEMPORARY'
+  | 'CONTRACT'
+  | 'VOLUNTEER';
+
+export type HrEmployeeStatus = 'ACTIVE' | 'FORMER';
+
+export interface HrEmployee {
+  id: string;
+  employeeCode: string;
+  // Step 1: Personal
+  title?: string;
+  firstName: string;
+  fatherName: string;
+  grandfatherName?: string;
+  fullName: string;
+  gender: 'ወንድ' | 'ሴት' | '';
+  birthDate?: string;
+  nationality?: string;
+  maritalStatus?: 'ያላገባ' | 'ያገባ' | 'የተፋታ' | 'አጋሩን በሞት የተለየ' | '';
+  photoUrl?: string;
+  // Step 2: Address
+  phone: string;
+  email?: string;
+  address?: string;
+  // Step 3: Job
+  jobTitle: string;
+  department?: string;
+  hireDate: string;
+  employmentType: HrEmploymentType;
+  status: HrEmployeeStatus;
+  // Step 4: Bank & TIN
+  bankName?: string;
+  bankAccount?: string;
+  secondaryBankName?: string;
+  secondaryBankAccount?: string;
+  tinNumber?: string;
+  pensionId?: string;
+  // Step 5: Compensations / Payroll
+  grossSalary: number;
+  overtimeAllowance?: number;
+  transportAllowance?: number;
+  housingAllowance?: number;
+  phoneAllowance?: number;
+  bonusAllowance?: number;
+  incomeTaxDeduction?: number;
+  pensionDeduction?: number;
+  providentFundDeduction?: number;
+  penaltyOrLoanDeduction?: number;
+  // Step 6: Emergency Contact
+  emergencyTitle?: string;
+  emergencyFirstName?: string;
+  emergencyFatherName?: string;
+  emergencyGrandfatherName?: string;
+  emergencyRelationship?: string;
+  emergencyPhone?: string;
+  emergencyAddress?: string;
+  // Audit
+  createdByUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export const HR_EMPLOYMENT_TYPES: { id: HrEmploymentType; label: string }[] = [
+  { id: 'FULL-TIME', label: 'ሙሉ ጊዜ (FULL-TIME)' },
+  { id: 'PART-TIME', label: 'ትርፍ ጊዜ (PART-TIME)' },
+  { id: 'CONTRACT', label: 'ኮንትራት (CONTRACT)' },
+  { id: 'TEMPORARY', label: 'ጊዜያዊ (TEMPORARY)' },
+  { id: 'VOLUNTEER', label: 'በጎ ፈቃደኛ (VOLUNTEER)' },
+];
+
+export function computePayrollTotals(emp: Partial<HrEmployee>): {
+  gross: number;
+  totalAllowances: number;
+  totalDeductions: number;
+  netPay: number;
+} {
+  const num = (v: unknown) => {
+    const n = Number(v ?? 0);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  };
+  const gross = num(emp.grossSalary);
+  const totalAllowances =
+    num(emp.overtimeAllowance) +
+    num(emp.transportAllowance) +
+    num(emp.housingAllowance) +
+    num(emp.phoneAllowance) +
+    num(emp.bonusAllowance);
+  const totalDeductions =
+    num(emp.incomeTaxDeduction) +
+    num(emp.pensionDeduction) +
+    num(emp.providentFundDeduction) +
+    num(emp.penaltyOrLoanDeduction);
+  const netPay = gross + totalAllowances - totalDeductions;
+  return { gross, totalAllowances, totalDeductions, netPay };
+}
+
