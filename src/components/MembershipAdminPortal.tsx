@@ -730,8 +730,9 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
 
   const copySlipText = () => {
     if (!credentialSlip) return;
-    const emailLine = credentialSlip.loginEmail ? `\nመግቢያ ኢሜይል: ${credentialSlip.loginEmail}` : '';
-    const text = `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nUsername: ${credentialSlip.username}${emailLine}\nPassword: ${credentialSlip.password}`;
+    const text = credentialSlip.loginEmail
+      ? `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nመግቢያ ኢሜይል (በዚህ ይግቡ): ${credentialSlip.loginEmail}\nPassword: ${credentialSlip.password}\nUsername (ለመገለጫ ብቻ): ${credentialSlip.username}`
+      : `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nUsername (በዚህ ይግቡ): ${credentialSlip.username}\nPassword: ${credentialSlip.password}`;
     navigator.clipboard?.writeText(text);
     setCopiedSlip(true);
     onNotify('የአባሉ የመግቢያ መረጃ ተቀድቷል!');
@@ -2703,14 +2704,21 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
                 <span className="text-white/62 font-sans">ባጅ፡ </span>
                 <strong>{credentialSlip.badgeCode}</strong>
               </p>
-              <p>
-                <span className="text-white/62 font-sans">Username: </span>
-                <strong className="text-[#8ef0d6]">{credentialSlip.username}</strong>
-              </p>
-              {credentialSlip.loginEmail && (
+              {credentialSlip.loginEmail ? (
+                <>
+                  <p>
+                    <span className="text-white/62 font-sans">መግቢያ ኢሜይል (በዚህ ይግቡ)፡ </span>
+                    <strong className="text-[#8ef0d6]">{credentialSlip.loginEmail}</strong>
+                  </p>
+                  <p>
+                    <span className="text-white/62 font-sans">Username (ለመገለጫ ብቻ)፡ </span>
+                    <strong className="text-white/75">{credentialSlip.username}</strong>
+                  </p>
+                </>
+              ) : (
                 <p>
-                  <span className="text-white/62 font-sans">መግቢያ ኢሜይል፡ </span>
-                  <strong className="text-emerald-200">{credentialSlip.loginEmail}</strong>
+                  <span className="text-white/62 font-sans">Username (በዚህ ይግቡ)፡ </span>
+                  <strong className="text-[#8ef0d6]">{credentialSlip.username}</strong>
                 </p>
               )}
               <p>
@@ -2720,7 +2728,7 @@ export const MembershipAdminPortal: React.FC<MembershipAdminPortalProps> = ({
             </div>
             <p className="text-[11px] text-white/62 leading-relaxed">
               {credentialSlip.loginEmail
-                ? 'አባሉ በኢሜይላቸው ገብተው ፓስወርድ ቢረሱ እራሳቸው በኢሜይል ሪሴት ማድረግ ይችላሉ። ይህንን መረጃ አሁን ቀድተው ለአባሉ ይስጡ።'
+                ? `አባሉ በUsername ሳይሆን በኢሜይላቸው (${credentialSlip.loginEmail}) መግባት አለባቸው፤ ፓስወርድ ቢረሱም በራሳቸው በኢሜይል ሪሴት ማድረግ ይችላሉ።`
                 : 'አባሉ በUsername ይገባሉ፤ የይለፍ ቃሉ በደህንነት ስለሚቀመጥ እንደገና አይታይም። እባክዎ አሁን ቀድተው ለአባሉ ይስጡ።'}
             </p>
             <div className="flex gap-2">

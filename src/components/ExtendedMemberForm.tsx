@@ -575,7 +575,7 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
 
     let cleanUser: string | undefined;
     let cleanPass: string | undefined;
-    const effectiveRealEmail = (realEmail || (hasSmartphone ? email : '')).trim().toLowerCase();
+    const effectiveRealEmail = realEmail.trim().toLowerCase();
     if (hasSmartphone) {
       const suffix = String(Math.floor(1000 + Math.random() * 9000));
       const rawUser = username.trim();
@@ -1430,6 +1430,11 @@ export const ExtendedMemberForm: React.FC<ExtendedMemberFormProps> = ({
                       />
                     </div>
                   </div>
+                  <p className="text-[11px] text-white/68 leading-relaxed">
+                    {realEmail.trim()
+                      ? `አባሉ በUsername ሳይሆን በኢሜይሉ (${realEmail.trim().toLowerCase()}) ይገባሉ፤ ፓስወርድ ቢረሱም በራሳቸው በኢሜይል ሪሴት ማድረግ ይችላሉ።`
+                      : '«እውነተኛ ኢሜይል» ባዶ ከተዉት አባሉ በUsername ይገባሉ። ኢሜይል ካስገቡ ግን በኢሜይሉ ብቻ ይገባሉ (Username ለመገለጫ ብቻ ይሆናል)።'}
+                  </p>
                 </div>
               )}
             </div>

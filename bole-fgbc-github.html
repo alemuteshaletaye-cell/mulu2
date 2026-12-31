@@ -114762,7 +114762,7 @@ var ExtendedMemberForm = ({ mode, inline = false, existingMember, initialProfile
 		}
 		let cleanUser;
 		let cleanPass;
-		const effectiveRealEmail = (realEmail || (hasSmartphone ? email : "")).trim().toLowerCase();
+		const effectiveRealEmail = realEmail.trim().toLowerCase();
 		if (hasSmartphone) {
 			const suffix = String(Math.floor(1e3 + Math.random() * 9e3));
 			const rawUser = username.trim();
@@ -115534,50 +115534,57 @@ var ExtendedMemberForm = ({ mode, inline = false, existingMember, initialProfile
 								}),
 								mode === "create" && hasSmartphone && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "p-4 rounded-2xl bg-[#3cc4b4]/10 border border-[#7ee8d0]/30 space-y-2.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "text-xs font-bold text-[#8ef0d6] inline-flex items-center gap-1.5",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3.5 h-3.5" }), "የሞባይል መግቢያ (Username & Password)"]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: () => {
-												const suffix = String(Math.floor(1e3 + Math.random() * 9e3));
-												setUsername(suggestUsername(composedFullName || "member", suffix));
-												setPassword(generateOfficePassword(8));
-											},
-											className: "text-[11px] font-semibold text-white/85 hover:text-[#8ef0d6] inline-flex items-center gap-1 cursor-pointer",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3 h-3" }), "በራስ-ሰር ፍጠር"]
-										})]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "grid grid-cols-1 sm:grid-cols-3 gap-2",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												type: "text",
-												value: username,
-												onChange: (e) => setUsername(e.target.value),
-												placeholder: "Username (ባዶ ከሆነ ይፈጠራል)",
-												className: `${inputCls} font-mono-num`
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-												type: "text",
-												value: password,
-												onChange: (e) => setPassword(e.target.value),
-												placeholder: "Password *",
-												className: `${inputCls} font-mono-num`
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "relative",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mail, { className: "w-3.5 h-3.5 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-													type: "email",
-													value: realEmail,
-													onChange: (e) => setRealEmail(e.target.value),
-													placeholder: "እውነተኛ ኢሜይል (አማራጭ)",
-													className: `${inputCls} font-mono-num pl-8`
-												})]
-											})
-										]
-									})]
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center justify-between gap-2",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "text-xs font-bold text-[#8ef0d6] inline-flex items-center gap-1.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3.5 h-3.5" }), "የሞባይል መግቢያ (Username & Password)"]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => {
+													const suffix = String(Math.floor(1e3 + Math.random() * 9e3));
+													setUsername(suggestUsername(composedFullName || "member", suffix));
+													setPassword(generateOfficePassword(8));
+												},
+												className: "text-[11px] font-semibold text-white/85 hover:text-[#8ef0d6] inline-flex items-center gap-1 cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3 h-3" }), "በራስ-ሰር ፍጠር"]
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-3 gap-2",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: username,
+													onChange: (e) => setUsername(e.target.value),
+													placeholder: "Username (ባዶ ከሆነ ይፈጠራል)",
+													className: `${inputCls} font-mono-num`
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "text",
+													value: password,
+													onChange: (e) => setPassword(e.target.value),
+													placeholder: "Password *",
+													className: `${inputCls} font-mono-num`
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "relative",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mail, { className: "w-3.5 h-3.5 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+														type: "email",
+														value: realEmail,
+														onChange: (e) => setRealEmail(e.target.value),
+														placeholder: "እውነተኛ ኢሜይል (አማራጭ)",
+														className: `${inputCls} font-mono-num pl-8`
+													})]
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-[11px] text-white/68 leading-relaxed",
+											children: realEmail.trim() ? `አባሉ በUsername ሳይሆን በኢሜይሉ (${realEmail.trim().toLowerCase()}) ይገባሉ፤ ፓስወርድ ቢረሱም በራሳቸው በኢሜይል ሪሴት ማድረግ ይችላሉ።` : "«እውነተኛ ኢሜይል» ባዶ ከተዉት አባሉ በUsername ይገባሉ። ኢሜይል ካስገቡ ግን በኢሜይሉ ብቻ ይገባሉ (Username ለመገለጫ ብቻ ይሆናል)።"
+										})
+									]
 								})
 							]
 						}),
@@ -118484,8 +118491,7 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 	};
 	const copySlipText = () => {
 		if (!credentialSlip) return;
-		const emailLine = credentialSlip.loginEmail ? `\nመግቢያ ኢሜይል: ${credentialSlip.loginEmail}` : "";
-		const text = `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nUsername: ${credentialSlip.username}${emailLine}\nPassword: ${credentialSlip.password}`;
+		const text = credentialSlip.loginEmail ? `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nመግቢያ ኢሜይል (በዚህ ይግቡ): ${credentialSlip.loginEmail}\nPassword: ${credentialSlip.password}\nUsername (ለመገለጫ ብቻ): ${credentialSlip.username}` : `የቦሌ አጥቢያ አባል መግቢያ\nስም: ${credentialSlip.fullName}\nባጅ: ${credentialSlip.badgeCode}\nUsername (በዚህ ይግቡ): ${credentialSlip.username}\nPassword: ${credentialSlip.password}`;
 		navigator.clipboard?.writeText(text);
 		setCopiedSlip(true);
 		onNotify("የአባሉ የመግቢያ መረጃ ተቀድቷል!");
@@ -120622,19 +120628,24 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 									className: "text-white/62 font-sans",
 									children: "ባጅ፡ "
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: credentialSlip.badgeCode })] }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								credentialSlip.loginEmail ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "text-white/62 font-sans",
-									children: "Username: "
+									children: "መግቢያ ኢሜይል (በዚህ ይግቡ)፡ "
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+									className: "text-[#8ef0d6]",
+									children: credentialSlip.loginEmail
+								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-white/62 font-sans",
+									children: "Username (ለመገለጫ ብቻ)፡ "
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+									className: "text-white/75",
+									children: credentialSlip.username
+								})] })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-white/62 font-sans",
+									children: "Username (በዚህ ይግቡ)፡ "
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
 									className: "text-[#8ef0d6]",
 									children: credentialSlip.username
-								})] }),
-								credentialSlip.loginEmail && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-white/62 font-sans",
-									children: "መግቢያ ኢሜይል፡ "
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-									className: "text-emerald-200",
-									children: credentialSlip.loginEmail
 								})] }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "text-white/62 font-sans",
@@ -120647,7 +120658,7 @@ var MembershipAdminPortal = ({ members, departments, deptRoster = {}, assets, na
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-[11px] text-white/62 leading-relaxed",
-							children: credentialSlip.loginEmail ? "አባሉ በኢሜይላቸው ገብተው ፓስወርድ ቢረሱ እራሳቸው በኢሜይል ሪሴት ማድረግ ይችላሉ። ይህንን መረጃ አሁን ቀድተው ለአባሉ ይስጡ።" : "አባሉ በUsername ይገባሉ፤ የይለፍ ቃሉ በደህንነት ስለሚቀመጥ እንደገና አይታይም። እባክዎ አሁን ቀድተው ለአባሉ ይስጡ።"
+							children: credentialSlip.loginEmail ? `አባሉ በUsername ሳይሆን በኢሜይላቸው (${credentialSlip.loginEmail}) መግባት አለባቸው፤ ፓስወርድ ቢረሱም በራሳቸው በኢሜይል ሪሴት ማድረግ ይችላሉ።` : "አባሉ በUsername ይገባሉ፤ የይለፍ ቃሉ በደህንነት ስለሚቀመጥ እንደገና አይታይም። እባክዎ አሁን ቀድተው ለአባሉ ይስጡ።"
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex gap-2",
